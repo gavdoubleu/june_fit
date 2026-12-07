@@ -1,0 +1,21 @@
+# Fake SEIR backend config template. Rendered by june-fit per Trial.
+# Fit parameters: beta, ignition_offset. Nation B's transmission is Linked to beta.
+start_date: {{ '2020-02-18' | shift_days(ignition_offset) }}
+end_date: 2020-07-31
+dt: 1
+coupling: 0.05
+rates:
+  latent: 0.25
+  infectious: 0.2
+  hospital: 0.125
+probabilities:
+  hospitalisation: 0.05
+  death_in_hospital: 0.25
+nations:
+  A: {{ beta }}
+  B: {{ 0.8 * beta }}
+regions:
+  - {name: A1, nation: A, population: 1000000, seed_date: {{ '2020-02-20' | shift_days(ignition_offset) }}, seed_count: 10}
+  - {name: A2, nation: A, population: 400000, seed_date: {{ '2020-02-27' | shift_days(ignition_offset) }}, seed_count: 10}
+  - {name: B1, nation: B, population: 300000, seed_date: {{ '2020-03-01' | shift_days(ignition_offset) }}, seed_count: 10}
+  - {name: B2, nation: B, population: 100000, seed_date: {{ '2020-03-05' | shift_days(ignition_offset) }}, seed_count: 10}

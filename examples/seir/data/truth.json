@@ -1,0 +1,8 @@
+{
+  "config": "truth_seir.yaml",
+  "parameters": {
+    "beta": 0.5,
+    "ignition_offset": 0
+  },
+  "seed": 20200101
+}

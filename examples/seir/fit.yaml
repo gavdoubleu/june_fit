@@ -1,0 +1,25 @@
+# Fake SEIR backend: recover beta and the Ignition offset from synthetic Targets.
+# Commands run in this file's directory (the default workdir).
+name: seir_recovery
+templates: templates
+render_glob: ["seir.yaml"]
+seed: 42
+
+params:
+  beta: {bounds: [0.25, 1.0], scale: log, initial: 0.75}
+  ignition_offset: {bounds: [-14, 14], type: int, initial: 7}
+
+run_vars:
+  data_dir: data
+
+run: python model.py --config {config_dir}/seir.yaml --out {trial_dir}/output --seed {seed}
+evaluate: python evaluate.py --trial-dir {trial_dir} --data {data_dir}
+
+execution:
+  backend: local
+  max_concurrent: 1
+  poll_interval: 1
+
+minimiser:
+  sampler: GPSampler
+  n_trials: 40

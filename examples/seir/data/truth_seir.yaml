@@ -1,0 +1,22 @@
+# Hand-written truth config: templates/seir.yaml filled in at the Truth parameters
+# (beta = 0.5, ignition_offset = 0). Keep in step with the template by hand;
+# after changing either, rerun make_data.py and commit data/.
+start_date: 2020-02-18
+end_date: 2020-07-31
+dt: 1
+coupling: 0.05
+rates:
+  latent: 0.25
+  infectious: 0.2
+  hospital: 0.125
+probabilities:
+  hospitalisation: 0.05
+  death_in_hospital: 0.25
+nations:
+  A: 0.5
+  B: 0.4
+regions:
+  - {name: A1, nation: A, population: 1000000, seed_date: 2020-02-20, seed_count: 10}
+  - {name: A2, nation: A, population: 400000, seed_date: 2020-02-27, seed_count: 10}
+  - {name: B1, nation: B, population: 300000, seed_date: 2020-03-01, seed_count: 10}
+  - {name: B2, nation: B, population: 100000, seed_date: 2020-03-05, seed_count: 10}

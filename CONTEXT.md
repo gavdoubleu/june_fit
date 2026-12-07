@@ -12,6 +12,10 @@ _Avoid_: engine, simulator (when meaning the pluggable unit)
 A cheap, stochastic, seeded compartmental model that stands in for JUNE2 while developing and testing the fitter.
 _Avoid_: toy model, mock, SEIR sim
 
+**Truth parameters**:
+The known **Fit parameter** values the **Fake SEIR backend** is run at, with a different seed from the fit, to make synthetic **Targets**; a fit passes the recovery test if it finds them again.
+_Avoid_: true values, ground truth (unqualified)
+
 **Population size** (of the **Fake SEIR backend**):
 The knob setting how noisy the **Fake SEIR backend** is; larger means closer to deterministic.
 
