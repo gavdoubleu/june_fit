@@ -40,7 +40,7 @@ The fraction of the total loss a **Data source** is given; shares sum to 1 and a
 _Avoid_: weight (a weight is the raw multiplier a share is turned into)
 
 **Ignition offset**:
-A **Fit parameter** of the JUNE2 COVID fit: the number of days by which every Ignition (per-**Region** seeding event) is moved together, with calendar-dated policies left in place.
+A **Fit parameter** of the JUNE2 COVID fit: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition.
 _Avoid_: start date, day-0 shift, time shift
 
 **Nation**:
