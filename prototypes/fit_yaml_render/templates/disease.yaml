@@ -1,0 +1,6 @@
+transmission:
+  max_infectiousness:
+    type: gamma
+    scale: {{ infectiousness_scale }}
+  # linked parameter: fixed ratio to the fit parameter
+  asymptomatic_scale: {{ (0.8 * infectiousness_scale) | round(4) }}

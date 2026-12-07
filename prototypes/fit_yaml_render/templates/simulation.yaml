@@ -1,0 +1,10 @@
+time:
+  start_date: 2020-02-28
+  total_days: 120
+config_paths:
+  disease_file: "{{ config_dir }}/disease.yaml"
+  infection_seeds_file: "{{ config_dir }}/infection_seeds.csv"
+  contact_matrices_file: "{{ config_dir }}/contact_matrices.yaml"
+output:
+  recorded_event_types: [deaths, hospital_admissions]
+  save_full_person_details_for: event_people

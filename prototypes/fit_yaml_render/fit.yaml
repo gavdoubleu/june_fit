@@ -1,0 +1,28 @@
+# PROTOTYPE fit.yaml (throwaway). Mimics a small JUNE2-like fit.
+name: covid_wave1
+templates: templates            # relative to this file
+trial_root: trials              # shared filesystem in real use
+
+params:
+  infectiousness_scale:
+    bounds: [20.0, 60.0]
+    scale: linear
+    initial: 39.8
+  seed_multiplier:
+    bounds: [0.1, 10.0]
+    scale: log
+    initial: 1.0
+
+# Built-ins every template may use without declaring: config_dir, trial_dir, seed.
+run: >-
+  mpirun -n 32 disease_sim --config {config_dir}/simulation.yaml
+  --world {world} --runs-dir {trial_dir} --run-id {trial_id} --seed {seed}
+run_vars:                       # user constants for the run command only
+  world: /nobackup/worlds/england.h5
+
+evaluate: >-
+  uv run evaluate_wave1 --run-dir {trial_dir} --out {trial_dir}/result.json
+
+seed: {policy: fixed, value: 42}
+slurm: {partition: cpu, ntasks: 32, time: "05:00:00", max_concurrent: 3}
+minimiser: {sampler: gp, n_trials: 60}
