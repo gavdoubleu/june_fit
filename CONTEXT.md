@@ -54,6 +54,10 @@ _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sampl
 The fitter's authoritative record of every **Trial**: its parameter values, status, loss and provenance.
 _Avoid_: study (the **Study** is a derived copy)
 
+**Status snapshot**:
+A read-only copy of the **Trial database**, plus the fitter's start time and failure streak, published by the running fitter (`status.json`) so that `status` and `best` work while the fitter holds the database exclusively.
+_Avoid_: cache, status file
+
 **Study**:
 The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**.
 _Avoid_: trial database, fit history

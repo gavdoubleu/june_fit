@@ -1,0 +1,40 @@
+[project]
+name = "june-fit"
+version = "0.1.0"
+description = "Bayesian-optimisation fitter for opaque, expensive simulation models"
+readme = "README.md"
+authors = [
+    { name = "gavdoubleu" }
+]
+requires-python = ">=3.11"
+dependencies = [
+    "greenlet>=3.5.6",
+    "jinja2>=3.1",
+    "numpy>=2.0",
+    "optuna>=5.0",
+    "pyyaml>=6.0",
+    "scipy>=1.17.1",
+    "torch>=2.15.0",
+]
+
+[project.scripts]
+june-fit = "june_fit.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.12.0"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+# GPSampler needs torch; the CPU wheels avoid pulling CUDA onto login and compute nodes.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

@@ -1,0 +1,441 @@
+"""TrialStore: the SQLite Trial database, the record of truth for every Trial.
+
+Rollback journal (no WAL), synchronous=FULL and exclusive locking, so it is safe on a
+network filesystem with one fitter. Trial states only move forward:
+rendered -> submitted -> complete | failed | cancelled.
+"""
+
+from __future__ import annotations
+
+import fcntl
+import json
+import os
+import socket
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+DATABASE_FILE = "trials.sqlite"
+LOCK_FILE = "fit.lock"
+TAKEOVER_GUARD_FILE = "fit.lock.takeover"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS studies (
+    study_name TEXT PRIMARY KEY,
+    spec_hash TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS trials (
+    id INTEGER PRIMARY KEY,
+    trial_number INTEGER NOT NULL UNIQUE,
+    optuna_trial_number INTEGER,
+    study_name TEXT NOT NULL REFERENCES studies(study_name),
+    params TEXT NOT NULL,
+    seed INTEGER NOT NULL,
+    state TEXT NOT NULL,
+    job_id TEXT,
+    job_name TEXT NOT NULL,
+    retry_of INTEGER REFERENCES trials(id),
+    failure_class TEXT,
+    failure_reason TEXT,
+    config_hash TEXT,
+    spec_hash TEXT,
+    model_version TEXT,
+    host TEXT,
+    rendered_at TEXT NOT NULL,
+    submitted_at TEXT,
+    ended_at TEXT,
+    wall_time REAL
+);
+CREATE TABLE IF NOT EXISTS scores (
+    trial_id INTEGER NOT NULL REFERENCES trials(id),
+    evaluator_id TEXT NOT NULL,
+    loss REAL NOT NULL,
+    terms TEXT,
+    status TEXT NOT NULL,
+    scored_at TEXT NOT NULL,
+    UNIQUE (trial_id, evaluator_id)
+);
+"""
+
+NEXT_STATES = {
+    "rendered": {"submitted", "failed", "cancelled"},
+    "submitted": {"complete", "failed", "cancelled"},
+    "complete": set(),
+    "failed": set(),
+    "cancelled": set(),
+}
+FINAL_STATES = frozenset({"complete", "failed", "cancelled"})
+
+
+class TrialStoreError(Exception):
+    pass
+
+
+class SpecMismatch(TrialStoreError):
+    """The fit's spec hash differs from the one its Study was started with."""
+
+
+class LockHeld(TrialStoreError):
+    """Another fitter holds the lockfile in trial_root."""
+
+
+class FitLock:
+    """O_EXCL lockfile holding 'host:pid', so two fitters never drive the same fit.
+
+    A lock left by a dead fitter on this host is reported and taken over; one from another
+    host cannot be checked from here, so it is refused and must be deleted by hand.
+
+    Taking over is check-then-unlink-then-create, so it runs under flock on a guard file that
+    is never deleted, and the holder is read again inside it: two fitters that both saw the
+    same stale holder cannot both take over. Only fitters on the holder's host take over, so
+    a host-local flock is enough.
+    """
+
+    def __init__(self, trial_root: Path, report: Callable[[str], None] = print):
+        self.path = Path(trial_root) / LOCK_FILE
+        self.takeover_guard_path = Path(trial_root) / TAKEOVER_GUARD_FILE
+        self.host = socket.gethostname()
+        self.owner = f"{self.host}:{os.getpid()}"
+        self.report = report
+
+    def acquire(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        if self.try_create():
+            return
+        if not self.is_stale(self.holder()):
+            raise self.held_error(self.holder())
+        with self.takeover_guard():
+            if self.try_create():
+                return
+            holder = self.holder()
+            if not self.is_stale(holder):
+                raise self.held_error(holder)
+            self.report(f"stale lock {holder} (no such process on this host); taking it over")
+            self.path.unlink(missing_ok=True)
+            if not self.try_create():
+                raise LockHeld(f"fit is locked by {self.holder()} ({self.path})")
+
+    def held_error(self, holder: str) -> LockHeld:
+        return LockHeld(f"fit is locked by {holder}; delete {self.path} if that fitter is gone")
+
+    @contextmanager
+    def takeover_guard(self) -> Iterator[None]:
+        with open(self.takeover_guard_path, "a") as guard_file:
+            fcntl.flock(guard_file, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(guard_file, fcntl.LOCK_UN)
+
+    def try_create(self) -> bool:
+        try:
+            descriptor = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+        except FileExistsError:
+            return False
+        with os.fdopen(descriptor, "w") as lock_file:
+            lock_file.write(self.owner + "\n")
+            lock_file.flush()
+            os.fsync(lock_file.fileno())
+        return True
+
+    def is_stale(self, holder: str) -> bool:
+        """True only if holder is a fitter on this host whose pid is gone."""
+        host, _, pid = holder.rpartition(":")
+        if host != self.host or not pid.isdigit():
+            return False
+        try:
+            os.kill(int(pid), 0)
+        except ProcessLookupError:
+            return True
+        except PermissionError:
+            return False
+        return False
+
+    def is_held(self) -> bool:
+        """Whether a fitter may be driving this fit: the lockfile exists and is not provably stale."""
+        return self.path.exists() and not self.is_stale(self.holder())
+
+    def holder(self) -> str:
+        try:
+            return self.path.read_text().strip() or "unknown"
+        except OSError:
+            return "unknown"
+
+    def release(self) -> None:
+        if self.holder() == self.owner:
+            self.path.unlink(missing_ok=True)
+
+    def __enter__(self) -> FitLock:
+        self.acquire()
+        return self
+
+    def __exit__(self, *exception) -> None:
+        self.release()
+
+
+@dataclass(frozen=True)
+class TrialRecord:
+    id: int
+    trial_number: int
+    optuna_trial_number: int | None
+    params: dict[str, Any]
+    seed: int
+    state: str
+    job_id: str | None
+    job_name: str
+    retry_of: int | None
+    failure_class: str | None
+    failure_reason: str | None
+    config_hash: str | None
+    spec_hash: str | None
+    model_version: str | None
+    rendered_at: str
+    submitted_at: str | None
+    ended_at: str | None
+
+
+@dataclass(frozen=True)
+class ScoreRecord:
+    trial_id: int
+    evaluator_id: str
+    loss: float
+    status: str
+    scored_at: str
+
+
+@dataclass(frozen=True)
+class ScoredTrial:
+    trial: TrialRecord
+    loss: float
+    evaluator_id: str
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+class TrialStore:
+    def __init__(self, trial_root: Path):
+        trial_root.mkdir(parents=True, exist_ok=True)
+        self.connection = sqlite3.connect(trial_root / DATABASE_FILE, isolation_level=None)
+        self.connection.row_factory = sqlite3.Row
+        self.connection.execute("PRAGMA journal_mode=DELETE")
+        self.connection.execute("PRAGMA synchronous=FULL")
+        self.connection.execute("PRAGMA locking_mode=EXCLUSIVE")
+        self.connection.execute("PRAGMA foreign_keys=ON")
+        self.connection.executescript(SCHEMA)
+
+    def close(self) -> None:
+        self.connection.close()
+
+    def __enter__(self) -> TrialStore:
+        return self
+
+    def __exit__(self, *exception) -> None:
+        self.close()
+
+    def ensure_study(self, study_name: str, spec_hash: str) -> None:
+        """Record a new Study, or check an existing one was started with the same spec hash."""
+        row = self.connection.execute(
+            "SELECT spec_hash FROM studies WHERE study_name = ?", (study_name,)
+        ).fetchone()
+        if row is None:
+            self.connection.execute(
+                "INSERT INTO studies (study_name, spec_hash, created_at) VALUES (?, ?, ?)",
+                (study_name, spec_hash, now()),
+            )
+        elif row["spec_hash"] != spec_hash:
+            raise SpecMismatch(
+                f"spec hash {spec_hash} differs from {row['spec_hash']}, which Study '{study_name}' was started "
+                "with: Fit parameters, templates, render_glob, run command, run_vars or seed changed. "
+                "Resume refused; restore the spec or start a new Study."
+            )
+
+    def next_trial_number(self) -> int:
+        (highest,) = self.connection.execute("SELECT MAX(trial_number) FROM trials").fetchone()
+        return 1 if highest is None else highest + 1
+
+    def add_rendered(
+        self,
+        trial_number: int,
+        optuna_trial_number: int,
+        study_name: str,
+        params: dict[str, Any],
+        seed: int,
+        job_name: str,
+        config_hash: str | None,
+        spec_hash: str,
+        model_version: str | None,
+        retry_of: int | None = None,
+    ) -> int:
+        cursor = self.connection.execute(
+            """INSERT INTO trials (trial_number, optuna_trial_number, study_name, params, seed, state,
+                   job_name, config_hash, spec_hash, model_version, retry_of, host, rendered_at)
+               VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                trial_number,
+                optuna_trial_number,
+                study_name,
+                json.dumps(params),
+                seed,
+                job_name,
+                config_hash,
+                spec_hash,
+                model_version,
+                retry_of,
+                socket.gethostname(),
+                now(),
+            ),
+        )
+        return cursor.lastrowid
+
+    def add_render_failed(
+        self,
+        trial_number: int,
+        optuna_trial_number: int,
+        study_name: str,
+        params: dict[str, Any],
+        seed: int,
+        job_name: str,
+        spec_hash: str,
+        failure_reason: str,
+        retry_of: int | None = None,
+    ) -> int:
+        """Record a Trial whose configs failed to render: a Model failure that never had a job."""
+        with self.transaction():
+            trial_id = self.add_rendered(
+                trial_number, optuna_trial_number, study_name, params, seed, job_name, None, spec_hash, None, retry_of
+            )
+            self.mark_failed(trial_id, "model", failure_reason)
+        return trial_id
+
+    def mark_submitted(self, trial_id: int, job_id: str) -> None:
+        self.move(trial_id, "submitted", job_id=job_id, submitted_at=now())
+
+    def mark_complete(self, trial_id: int, evaluator_id: str, loss: float, status: str, terms: Any) -> None:
+        with self.transaction():
+            self.connection.execute(
+                "INSERT INTO scores (trial_id, evaluator_id, loss, terms, status, scored_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (trial_id, evaluator_id, loss, json.dumps(terms), status, now()),
+            )
+            self.move(trial_id, "complete", ended_at=now())
+
+    def mark_failed(self, trial_id: int, failure_class: str, failure_reason: str) -> None:
+        self.move(trial_id, "failed", failure_class=failure_class, failure_reason=failure_reason, ended_at=now())
+
+    def move(self, trial_id: int, new_state: str, **columns: Any) -> None:
+        """Change a Trial's state, refusing any move that is not forward."""
+        row = self.connection.execute("SELECT state FROM trials WHERE id = ?", (trial_id,)).fetchone()
+        if row is None:
+            raise TrialStoreError(f"no Trial with id {trial_id}")
+        if new_state not in NEXT_STATES[row["state"]]:
+            raise TrialStoreError(f"Trial {trial_id}: cannot move from {row['state']} to {new_state}")
+        if new_state in ("complete", "failed", "cancelled"):
+            columns["wall_time"] = self.wall_time(trial_id, columns.get("ended_at"))
+        assignments = ", ".join(f"{column} = ?" for column in ["state", *columns])
+        self.connection.execute(
+            f"UPDATE trials SET {assignments} WHERE id = ?", (new_state, *columns.values(), trial_id)
+        )
+
+    def wall_time(self, trial_id: int, ended_at: str | None) -> float | None:
+        (submitted_at,) = self.connection.execute(
+            "SELECT submitted_at FROM trials WHERE id = ?", (trial_id,)
+        ).fetchone()
+        if submitted_at is None or ended_at is None:
+            return None
+        return (datetime.fromisoformat(ended_at) - datetime.fromisoformat(submitted_at)).total_seconds()
+
+    @contextmanager
+    def transaction(self) -> Iterator[None]:
+        self.connection.execute("BEGIN IMMEDIATE")
+        try:
+            yield
+        except BaseException:
+            self.connection.execute("ROLLBACK")
+            raise
+        self.connection.execute("COMMIT")
+
+    def trials(self) -> list[TrialRecord]:
+        rows = self.connection.execute("SELECT * FROM trials ORDER BY trial_number").fetchall()
+        return [to_record(row) for row in rows]
+
+    def scores(self) -> list[ScoreRecord]:
+        rows = self.connection.execute(
+            "SELECT trial_id, evaluator_id, loss, status, scored_at FROM scores ORDER BY rowid"
+        ).fetchall()
+        return [ScoreRecord(**dict(row)) for row in rows]
+
+    def change_count(self) -> int:
+        """Rows changed through this connection so far; it moves whenever the database does."""
+        return self.connection.total_changes
+
+    def trial(self, trial_id: int) -> TrialRecord:
+        row = self.connection.execute("SELECT * FROM trials WHERE id = ?", (trial_id,)).fetchone()
+        if row is None:
+            raise TrialStoreError(f"no Trial with id {trial_id}")
+        return to_record(row)
+
+    def retried_trials(self, trial_id: int) -> list[TrialRecord]:
+        """The Trials this one retries, following retry_of back to the original; oldest first."""
+        chain = []
+        retry_of = self.trial(trial_id).retry_of
+        while retry_of is not None:
+            chain.append(self.trial(retry_of))
+            retry_of = chain[-1].retry_of
+        return chain[::-1]
+
+    def told_loss(self, trial_id: int) -> float:
+        """The loss the fit told Optuna for a complete Trial: its first score."""
+        row = self.connection.execute(
+            "SELECT loss FROM scores WHERE trial_id = ? ORDER BY scored_at, rowid LIMIT 1", (trial_id,)
+        ).fetchone()
+        if row is None:
+            raise TrialStoreError(f"Trial {trial_id} has no score")
+        return row["loss"]
+
+    def is_retried(self, trial_id: int) -> bool:
+        row = self.connection.execute("SELECT 1 FROM trials WHERE retry_of = ? LIMIT 1", (trial_id,)).fetchone()
+        return row is not None
+
+    def count_complete(self) -> int:
+        (count,) = self.connection.execute("SELECT COUNT(*) FROM trials WHERE state = 'complete'").fetchone()
+        return count
+
+    def best(self, evaluator_id: str) -> ScoredTrial | None:
+        row = self.connection.execute(
+            """SELECT trials.*, scores.loss, scores.evaluator_id FROM trials
+               JOIN scores ON scores.trial_id = trials.id
+               WHERE scores.evaluator_id = ? AND trials.state = 'complete'
+               ORDER BY scores.loss, trials.trial_number LIMIT 1""",
+            (evaluator_id,),
+        ).fetchone()
+        if row is None:
+            return None
+        return ScoredTrial(to_record(row), row["loss"], row["evaluator_id"])
+
+
+def to_record(row: sqlite3.Row) -> TrialRecord:
+    return TrialRecord(
+        id=row["id"],
+        trial_number=row["trial_number"],
+        optuna_trial_number=row["optuna_trial_number"],
+        params=json.loads(row["params"]),
+        seed=row["seed"],
+        state=row["state"],
+        job_id=row["job_id"],
+        job_name=row["job_name"],
+        retry_of=row["retry_of"],
+        failure_class=row["failure_class"],
+        failure_reason=row["failure_reason"],
+        config_hash=row["config_hash"],
+        spec_hash=row["spec_hash"],
+        model_version=row["model_version"],
+        rendered_at=row["rendered_at"],
+        submitted_at=row["submitted_at"],
+        ended_at=row["ended_at"],
+    )
