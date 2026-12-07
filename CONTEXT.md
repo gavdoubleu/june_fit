@@ -1,0 +1,76 @@
+# june_fit
+
+Fits a handful of marked parameters of an opaque simulation model (JUNE2, or a stand-in) so its output matches real-world epidemic data.
+
+## Language
+
+**Backend**:
+A model plus its run command, config templates and evaluator, interchangeable from the fitter's point of view.
+_Avoid_: engine, simulator (when meaning the pluggable unit)
+
+**Fake SEIR backend**:
+A cheap, stochastic, seeded compartmental model that stands in for JUNE2 while developing and testing the fitter.
+_Avoid_: toy model, mock, SEIR sim
+
+**Population size** (of the **Fake SEIR backend**):
+The knob setting how noisy the **Fake SEIR backend** is; larger means closer to deterministic.
+
+**Fit parameter**:
+A named model input the fitter varies within bounds, marked by a placeholder in the config templates.
+_Avoid_: free parameter, knob, variable
+
+**Linked parameter**:
+A config value computed by arithmetic from a **Fit parameter** in the template (e.g. `0.8 * beta`), never fitted itself.
+_Avoid_: derived parameter, tied parameter
+
+**Region**:
+The finest geographic unit a target is reported at; XLGU in JUNE2.
+_Avoid_: area, locality, XLGU (outside JUNE2-specific talk)
+
+**Target**:
+A real-world daily series (e.g. deaths in one **Region**, admissions in one **Nation**) that a model output series is compared against in the loss.
+_Avoid_: observable, data series, objective
+
+**Data source**:
+A family of **Targets** from one kind of real-world data (e.g. deaths, hospital admissions), with its own likelihood, normalised before combining.
+_Avoid_: target type, dataset
+
+**Share**:
+The fraction of the total loss a **Data source** is given; shares sum to 1 and are set per fit.
+_Avoid_: weight (a weight is the raw multiplier a share is turned into)
+
+**Ignition offset**:
+A **Fit parameter** of the JUNE2 COVID fit: the number of days by which every Ignition (per-**Region** seeding event) is moved together, with calendar-dated policies left in place.
+_Avoid_: start date, day-0 shift, time shift
+
+**Nation**:
+A grouping of **Regions**; the coarser geographic unit a target is reported at.
+
+**Trial**:
+One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own trial directory.
+_Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sample
+
+**Trial database**:
+The fitter's authoritative record of every **Trial**: its parameter values, status, loss and provenance.
+_Avoid_: study (the **Study** is a derived copy)
+
+**Study**:
+The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**.
+_Avoid_: trial database, fit history
+
+**Infrastructure failure**:
+A **Trial** that failed for reasons unrelated to its parameter values (node loss, pre-emption, submission error); retried.
+_Avoid_: crash, error (unqualified)
+
+**Model failure**:
+A **Trial** that failed because of the model, its configs or its parameter values (crash, bad result, non-finite loss); never retried.
+_Avoid_: crash, error (unqualified)
+
+## Relationships
+
+- The fitter drives exactly one **Backend** per fit
+- The **Fake SEIR backend** is one **Backend**; JUNE2 is another
+- A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
+- A **Nation** contains one or more **Regions**; the **Fake SEIR backend** has 4 **Regions** in 2 **Nations**
+
+## Flagged ambiguities
