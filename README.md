@@ -16,6 +16,8 @@ june-fit validate fit.yaml          # every load and render check; never runs th
 june-fit render fit.yaml --out DIR  # render the templates with the initial values into DIR
 ```
 
+`june-fit rescore fit.yaml` scores every complete Trial not yet scored by the current evaluate command (its `evaluator_id`), as evaluate-only jobs through the configured backend. The model is not rerun, no Trial is added and the Study is untouched. Each job runs in `trial-NNNN/rescore/<evaluator_id>/` with `{result_path}` pointing there, so the Trial's own `result.json` and logs are kept. A failed evaluation is reported, left unscored and makes the exit code 1; the next `rescore` evaluates that Trial again from scratch, as it does any rescore left by an interrupted run. `status` and `best` then rank by the new scores.
+
 `render --out DIR` treats DIR as the config dir: `{{ config_dir }}` and `{{ trial_dir }}` both resolve to DIR and `trial_id` is `render`. DIR must be absent or empty.
 
 ## fit.yaml
@@ -38,10 +40,10 @@ run_vars:                         # user constants, usable in commands and templ
   world: /nobackup/worlds/england.h5
 
 run: disease_sim --config {config_dir}/simulation.yaml --world {world} --seed {seed}
-evaluate: python evaluate.py --run-dir {trial_dir} --out {trial_dir}/result.json
+evaluate: python evaluate.py --run-dir {trial_dir} --out {result_path}
 ```
 
-Built-ins `trial_dir`, `config_dir`, `seed` and `trial_id` are available in templates and commands and cannot be redeclared. Commands may use only built-ins and `run_vars` as `{name}` placeholders.
+Built-ins `trial_dir`, `config_dir`, `seed`, `trial_id` and `result_path` are available in templates and commands and cannot be redeclared. The evaluate command must write its result to `{result_path}` (in a Trial, `{trial_dir}/result.json`), so `rescore` can send it elsewhere. Commands may use only built-ins and `run_vars` as `{name}` placeholders.
 
 ## Templates
 

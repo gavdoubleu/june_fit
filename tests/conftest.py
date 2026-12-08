@@ -17,7 +17,7 @@ GOOD_FIT = {
     },
     "run_vars": {"world": "/nobackup/worlds/england.h5"},
     "run": "disease_sim --config {config_dir}/simulation.yaml --world {world} --seed {seed}",
-    "evaluate": "python evaluate.py --run-dir {trial_dir} --out {trial_dir}/result.json",
+    "evaluate": "python evaluate.py --run-dir {trial_dir} --out {result_path}",
 }
 
 TEMPLATES = {

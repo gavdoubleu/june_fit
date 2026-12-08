@@ -30,6 +30,16 @@ def test_trial_dir_layout_is_pinned(spec):
     )
 
 
+def test_rescore_dir_sits_under_the_trial_dir_per_evaluator(spec):
+    root = spec.paths.trial_root / "trial-0007" / "rescore" / "abc123"
+    rescore_dir = TrialDir.of(spec, 7).rescore("abc123")
+    assert rescore_dir.path == root
+    assert rescore_dir.result == root / "result.json"
+    assert rescore_dir.job_files() == JobFiles(
+        script=root / "job.sh", stdout=root / "job.out", stderr=root / "job.err", exit_codes=root / "exit_codes.json"
+    )
+
+
 def test_trial_dir_is_a_value_that_need_not_exist(spec):
     assert TrialDir.of(spec, 3) == TrialDir.of(spec, 3)
     assert not TrialDir.of(spec, 3).path.exists()

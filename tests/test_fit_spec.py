@@ -50,6 +50,10 @@ REJECTED = {
     "unknown run placeholder": (add_to_command("run", " --nodes {nodes}"), "run: unknown placeholder(s) ['nodes']"),
     "unknown evaluate placeholder": (add_to_command("evaluate", " {beta}"), "evaluate: unknown placeholder(s) ['beta']"),
     "unbalanced quote in evaluate": (add_to_command("evaluate", " 'oops"), "evaluate: cannot split into words: No closing quotation"),
+    "evaluate ignores result_path": (
+        lambda fit: fit.update(evaluate="python evaluate.py --out {trial_dir}/result.json"),
+        "evaluate: must write its result to {result_path}",
+    ),
     "fit param in command": (add_to_command("run", " {seed_multiplier}"), "run: unknown placeholder(s) ['seed_multiplier']"),
     "missing name": (remove("name"), "missing required key 'name'"),
     "missing render_glob": (remove("render_glob"), "missing required key 'render_glob'"),

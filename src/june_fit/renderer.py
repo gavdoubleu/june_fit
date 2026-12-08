@@ -87,12 +87,19 @@ class RenderTarget:
             "config_dir": str(trial_dir.config_dir),
             "seed": spec.seed,
             "trial_id": trial_id,
+            "result_path": str(trial_dir.result),
         }
         return cls(trial_dir.config_dir, builtins, fit_owned=True)
 
     @classmethod
     def hand_rendered(cls, out_dir: Path, seed: int, trial_id: str) -> RenderTarget:
-        builtins = {"trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": seed, "trial_id": trial_id}
+        builtins = {
+            "trial_dir": str(out_dir),
+            "config_dir": str(out_dir),
+            "seed": seed,
+            "trial_id": trial_id,
+            "result_path": str(TrialDir(out_dir).result),
+        }
         return cls(out_dir, builtins, fit_owned=False)
 
 

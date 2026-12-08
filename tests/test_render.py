@@ -203,7 +203,8 @@ def test_trial_target_renders_into_its_config_dir_as_the_fit(fit_dir):
     target = RenderTarget.trial(spec, trial_dir)
     assert (target.out_dir, target.fit_owned) == (trial_dir.config_dir, True)
     assert target.builtins == {
-        "trial_dir": str(trial_dir.path), "config_dir": str(trial_dir.config_dir), "seed": spec.seed, "trial_id": "trial-0007"
+        "trial_dir": str(trial_dir.path), "config_dir": str(trial_dir.config_dir), "seed": spec.seed, "trial_id": "trial-0007",
+        "result_path": str(trial_dir.result),
     }
 
 
@@ -214,7 +215,8 @@ def test_validate_target_renders_into_scratch_config_as_the_fit(fit_dir, tmp_pat
     config_dir = TrialDir(scratch).config_dir
     assert (target.out_dir, target.fit_owned) == (config_dir, True)
     assert target.builtins == {
-        "trial_dir": str(scratch), "config_dir": str(config_dir), "seed": spec.seed, "trial_id": "validate"
+        "trial_dir": str(scratch), "config_dir": str(config_dir), "seed": spec.seed, "trial_id": "validate",
+        "result_path": str(TrialDir(scratch).result),
     }
 
 
@@ -223,7 +225,10 @@ def test_by_hand_target_points_both_dirs_at_out_dir(fit_dir, tmp_path):
     out_dir = tmp_path / "out"
     target = RenderTarget.by_hand(spec, out_dir)
     assert (target.out_dir, target.fit_owned) == (out_dir, False)
-    assert target.builtins == {"trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": spec.seed, "trial_id": "render"}
+    assert target.builtins == {
+        "trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": spec.seed, "trial_id": "render",
+        "result_path": str(out_dir / "result.json"),
+    }
 
 
 def test_replay_target_uses_the_trials_seed_and_name(fit_dir, tmp_path):
@@ -232,7 +237,8 @@ def test_replay_target_uses_the_trials_seed_and_name(fit_dir, tmp_path):
     target = RenderTarget.replay(spec, trial_record(spec, 4, spec.seed + 1, spec.spec_hash()), out_dir)
     assert (target.out_dir, target.fit_owned) == (out_dir, False)
     assert target.builtins == {
-        "trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": spec.seed + 1, "trial_id": TrialDir.of(spec, 4).name
+        "trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": spec.seed + 1, "trial_id": TrialDir.of(spec, 4).name,
+        "result_path": str(out_dir / "result.json"),
     }
 
 

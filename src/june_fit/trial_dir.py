@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from june_fit.fit_spec import FitSpec
 
 _CONFIG_DIR = "config"
+_RESCORE_DIR = "rescore"
 _JOB_SCRIPT = "job.sh"
 _MANIFEST_FILE = "manifest.json"
 _RESULT_FILE = "result.json"
@@ -25,28 +26,18 @@ _STDERR_FILE = "job.err"
 
 
 @dataclass(frozen=True)
-class TrialDir:
-    path: Path
+class JobDir:
+    """A dir one job runs in: its script, logs, exit codes and result. A value; the dir need not exist."""
 
-    @classmethod
-    def of(cls, spec: FitSpec, trial_number: int) -> TrialDir:
-        return cls(spec.paths.trial_root / f"trial-{trial_number:04d}")
+    path: Path
 
     @property
     def name(self) -> str:
         return self.path.name
 
     @property
-    def config_dir(self) -> Path:
-        return self.path / _CONFIG_DIR
-
-    @property
     def job_script(self) -> Path:
         return self.path / _JOB_SCRIPT
-
-    @property
-    def manifest(self) -> Path:
-        return self.path / _MANIFEST_FILE
 
     @property
     def result(self) -> Path:
@@ -72,6 +63,27 @@ class TrialDir:
     def job_files(self) -> JobFiles:
         """The paths a backend is handed: it must run, log and read exit codes exactly here."""
         return JobFiles(script=self.job_script, stdout=self.stdout, stderr=self.stderr, exit_codes=self.exit_codes)
+
+
+@dataclass(frozen=True)
+class TrialDir(JobDir):
+    """A Trial's dir: its job's files plus its rendered configs, manifest and rescores."""
+
+    @classmethod
+    def of(cls, spec: FitSpec, trial_number: int) -> TrialDir:
+        return cls(spec.paths.trial_root / f"trial-{trial_number:04d}")
+
+    @property
+    def config_dir(self) -> Path:
+        return self.path / _CONFIG_DIR
+
+    @property
+    def manifest(self) -> Path:
+        return self.path / _MANIFEST_FILE
+
+    def rescore(self, evaluator_id: str) -> JobDir:
+        """Where an evaluate-only job by evaluator_id runs, so the Trial's own result and logs are never overwritten."""
+        return JobDir(self.path / _RESCORE_DIR / evaluator_id)
 
 
 def unrecorded_after(spec: FitSpec, last_number: int) -> Iterator[TrialDir]:

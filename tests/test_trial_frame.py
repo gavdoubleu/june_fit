@@ -92,8 +92,8 @@ def test_failed_job_with_result_is_still_model_failure(tmp_path):
     assert collect(TrialDir(tmp_path), JobStatus(JobState.FAILED, "evaluate command exited 1")).failure_class == "model"
 
 
-def evaluator_spec(workdir, evaluate):
-    return SimpleNamespace(paths=SimpleNamespace(workdir=workdir), evaluate=evaluate)
+def evaluator_spec(workdir, evaluate, run_vars=None):
+    return SimpleNamespace(paths=SimpleNamespace(workdir=workdir), evaluate=evaluate, run_vars=run_vars or {})
 
 
 @pytest.mark.parametrize(
@@ -162,4 +162,29 @@ def test_editing_a_symlinked_script_outside_workdir_changes_evaluator_id(tmp_pat
     spec = evaluator_spec(workdir, ".venv/bin/python evaluate.py {trial_dir}")
     before = evaluator_id(spec)
     shared_script.write_text("loss = 2\n")
+    assert evaluator_id(spec) != before
+
+
+def test_changing_a_run_var_the_evaluate_command_uses_changes_evaluator_id(tmp_path):
+    (tmp_path / "evaluate.py").write_text("loss = 1\n")
+    evaluate = "python evaluate.py --data {data_dir} {trial_dir} {result_path}"
+    first_data = evaluator_spec(tmp_path, evaluate, {"data_dir": "data_v1"})
+    second_data = evaluator_spec(tmp_path, evaluate, {"data_dir": "data_v2"})
+    assert evaluator_id(first_data) != evaluator_id(second_data)
+
+
+def test_run_vars_the_evaluate_command_does_not_use_leave_evaluator_id_alone(tmp_path):
+    (tmp_path / "evaluate.py").write_text("loss = 1\n")
+    evaluate = "python evaluate.py {trial_dir} {result_path}"
+    without_run_vars = evaluator_spec(tmp_path, evaluate)
+    with_model_run_var = evaluator_spec(tmp_path, evaluate, {"world": "london"})
+    assert evaluator_id(with_model_run_var) == evaluator_id(without_run_vars)
+
+
+def test_script_named_through_a_run_var_is_hashed(tmp_path):
+    script = tmp_path / "evaluate.py"
+    script.write_text("loss = 1\n")
+    spec = evaluator_spec(tmp_path, "python {evaluator} {trial_dir}", {"evaluator": "evaluate.py"})
+    before = evaluator_id(spec)
+    script.write_text("loss = 2\n")
     assert evaluator_id(spec) != before

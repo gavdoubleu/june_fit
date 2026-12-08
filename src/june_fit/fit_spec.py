@@ -17,7 +17,7 @@ import yaml
 
 from june_fit.fit_paths import FitPaths
 
-BUILT_INS = frozenset({"trial_dir", "config_dir", "seed", "trial_id"})
+BUILT_INS = frozenset({"trial_dir", "config_dir", "seed", "trial_id", "result_path"})
 REQUIRED_KEYS = ("name", "templates", "render_glob", "seed", "params", "run", "evaluate")
 OPTIONAL_KEYS = (
     "run_vars",
@@ -162,6 +162,7 @@ def load(path: str | Path) -> FitSpec:
     for key in ("run", "evaluate"):
         if key in raw:
             problems += check_command(key, raw[key], BUILT_INS | set(run_vars))
+    problems += check_result_path(raw.get("evaluate"))
 
     paths, path_problems = FitPaths.from_raw(base, raw)
     problems += path_problems
@@ -324,6 +325,19 @@ def check_command(key: str, command: Any, allowed: set[str]) -> list[str]:
     if unknown := used - allowed:
         return [f"{key}: unknown placeholder(s) {sorted(unknown)}; allowed {sorted(allowed)}"]
     return []
+
+
+def check_result_path(evaluate: Any) -> list[str]:
+    """The evaluator must write where it is told, so a rescore can put its result beside the original."""
+    if not isinstance(evaluate, str):
+        return []
+    try:
+        used = command_placeholders(evaluate)
+    except ValueError:
+        return []  # reported by check_command
+    if "result_path" in used:
+        return []
+    return ["evaluate: must write its result to {result_path}, not a fixed path, so rescore never overwrites it"]
 
 
 def command_placeholders(command: str) -> set[str]:

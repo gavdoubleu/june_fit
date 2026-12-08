@@ -13,7 +13,7 @@ run_vars:
   data_dir: data
 
 run: python model.py --config {config_dir}/seir.yaml --out {trial_dir}/output --seed {seed}
-evaluate: python evaluate.py --trial-dir {trial_dir} --data {data_dir}
+evaluate: python evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path}
 
 execution:
   backend: local

@@ -9,7 +9,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, trial_frame, trial_store
+from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, rescore, trial_frame, trial_store
 
 
 def validate(arguments: argparse.Namespace) -> int:
@@ -126,6 +126,22 @@ def apply_best(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def rescore_trials(arguments: argparse.Namespace) -> int:
+    spec = fit_spec.load(arguments.fit_path)
+    try:
+        summary = rescore.run_rescore(spec)
+    except KeyboardInterrupt:
+        print("june-fit rescore: interrupted; run rescore again to finish", file=sys.stderr)
+        return 130
+    print(f"rescored {summary.scored} Trial(s) with evaluator {summary.evaluator_id}")
+    if summary.failures:
+        print(f"june-fit rescore: {len(summary.failures)} Trial(s) not scored:", file=sys.stderr)
+        for failure in summary.failures:
+            print(f"  {failure}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def add_evaluator_option(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--evaluator-id", help="rank by scores from this evaluator_id instead of the current evaluate command's"
@@ -166,6 +182,11 @@ def build_parser() -> argparse.ArgumentParser:
     apply_best_parser.add_argument("--out", type=Path, required=True, help="empty or absent dir to write configs into, as config_dir")
     add_evaluator_option(apply_best_parser)
     apply_best_parser.set_defaults(handler=apply_best)
+    rescore_parser = subcommands.add_parser(
+        "rescore", help="score complete Trials with the current evaluate command, without rerunning the model"
+    )
+    rescore_parser.add_argument("fit_path", type=Path)
+    rescore_parser.set_defaults(handler=rescore_trials)
     return parser
 
 

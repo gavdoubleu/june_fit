@@ -14,7 +14,6 @@ from typing import Any
 
 import numpy as np
 
-from june_fit.trial_dir import TrialDir
 
 MU_FLOOR = 1.0
 SHARE_TOLERANCE = 1e-9
@@ -70,8 +69,8 @@ def combine(
     )
 
 
-def write_result(trial_dir: Path | str, loss: float, terms: Any = None, diagnostics: Any = None) -> Path:
-    """Write an ok result.json to the trial dir atomically; numpy scalars and arrays become plain JSON."""
+def write_result(result_path: Path | str, loss: float, terms: Any = None, diagnostics: Any = None) -> Path:
+    """Write an ok result to result_path (the evaluate command's {result_path}) atomically; numpy scalars and arrays become plain JSON."""
     if not math.isfinite(loss):
         raise ValueError(f"loss must be finite, got {loss}; use write_failure for a failed evaluation")
     payload: dict[str, Any] = {"loss": float(loss), "status": "ok"}
@@ -79,13 +78,13 @@ def write_result(trial_dir: Path | str, loss: float, terms: Any = None, diagnost
         payload["terms"] = terms
     if diagnostics is not None:
         payload["diagnostics"] = diagnostics
-    return _write_atomically(TrialDir(Path(trial_dir)).result, payload)
+    return _write_atomically(Path(result_path), payload)
 
 
-def write_failure(trial_dir: Path | str, reason: str) -> Path:
-    """Write a failed result.json with the reason; the fitter records the Trial as a Model failure."""
+def write_failure(result_path: Path | str, reason: str) -> Path:
+    """Write a failed result to result_path with the reason; the fitter records the Trial as a Model failure."""
     return _write_atomically(
-        TrialDir(Path(trial_dir)).result, {"loss": None, "status": FAILED_STATUS, "diagnostics": {"reason": reason}}
+        Path(result_path), {"loss": None, "status": FAILED_STATUS, "diagnostics": {"reason": reason}}
     )
 
 

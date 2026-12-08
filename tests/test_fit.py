@@ -47,7 +47,7 @@ def write_model_fit(root: Path, n_trials: int = 6) -> Path:
         },
         "run_vars": {"python": sys.executable},
         "run": "{python} model.py {config_dir}/model.yaml {trial_dir}/output.json",
-        "evaluate": "{python} evaluate.py {trial_dir}/output.json {trial_dir}/result.json",
+        "evaluate": "{python} evaluate.py {trial_dir}/output.json {result_path}",
         "execution": {"backend": "local", "max_concurrent": 1, "poll_interval": 0.02},
         "minimiser": {"sampler": "GPSampler", "n_trials": n_trials},
         "model_version_command": "echo toy-model 1.2",

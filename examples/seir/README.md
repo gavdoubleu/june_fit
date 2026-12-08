@@ -6,7 +6,7 @@ june-fit recovers known Truth parameters (`beta`, `ignition_offset`) from synthe
 | File | Role |
 |---|---|
 | `model.py` | The Model: reads a rendered `seir.yaml`, writes `output/daily.csv` |
-| `evaluate.py` | The evaluator: scores `daily.csv` against `data/` and writes `result.json` |
+| `evaluate.py` | The evaluator: scores `daily.csv` against `data/` and writes `result.json` to `{result_path}` |
 | `templates/seir.yaml` | Jinja template june-fit renders per Trial |
 | `data/truth_seir.yaml` | Hand-written config at the Truth parameters |
 | `data/truth.json` | Truth parameters, truth seed and truth config name |

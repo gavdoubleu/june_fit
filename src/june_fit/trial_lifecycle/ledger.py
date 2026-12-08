@@ -1,4 +1,5 @@
 """TrialLedger: the only writer of the Trial database and the Study; others read through ledger.reads.
+ScoreLedger, for rescore, writes scores only and never opens the Study.
 
 Write order, so a crash between the two writes is always repairable by sync_study:
 - ask: the Study first (an Optuna trial with no database row is an orphaned ask, told FAIL on restart).
@@ -102,3 +103,14 @@ class TrialLedger:
                 self.study.tell(trial.optuna_trial_number, loss)
                 repairs.append(f"resume: trial {trial.trial_number} was {trial.state} but not told; told again")
         return repairs
+
+
+class ScoreLedger:
+    """Rescore's writer: adds scores to finished Trials. Never opens or tells the Study, adds no Trial."""
+
+    def __init__(self, store: TrialStore):
+        self._store = store
+        self.reads: TrialReads = store
+
+    def record_score(self, trial_id: int, evaluator_id: str, loss: float, status: str, terms: Any) -> None:
+        self._store.add_score(trial_id, evaluator_id, loss, status, terms)

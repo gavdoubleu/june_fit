@@ -36,7 +36,7 @@ def test_run_var_used_only_in_command_passes(fit_dir):
 
 def test_builtins_never_count_as_unused(fit_dir):
     fit_dir.write_template("simulation.yaml", "plain: true\n")
-    fit_dir.edit_fit(lambda fit: fit.update(run="model --world {world}", evaluate="python evaluate.py"))
+    fit_dir.edit_fit(lambda fit: fit.update(run="model --world {world}", evaluate="python evaluate.py {result_path}"))
     assert validate(fit_dir) == 0
 
 

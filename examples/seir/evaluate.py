@@ -1,12 +1,12 @@
 """Evaluator for the Fake SEIR backend: score a Trial's daily.csv against the synthetic Targets.
 
 Run as:
-    python evaluate.py --trial-dir TRIAL_DIR --data DATA_DIR
+    python evaluate.py --trial-dir TRIAL_DIR --data DATA_DIR --out RESULT_PATH
 
 Deaths are scored per Region and admissions per Nation (summed over Regions), over the
 data's dates; days the model did not cover count as zero. The loss is core Poisson deviance
 (μ floored at 1), normalised per Data source and combined with Shares deaths 0.7, admissions 0.3.
-Writes TRIAL_DIR/result.json; on bad or missing output writes a failed result and exits 1.
+Writes RESULT_PATH; on bad or missing output writes a failed result and exits 1.
 """
 
 import argparse
@@ -81,7 +81,7 @@ def aligned(targets, model_counts):
     return observed, expected
 
 
-def evaluate(trial_dir, data_dir):
+def evaluate(trial_dir, data_dir, result_path):
     death_targets = read_targets(data_dir / "deaths.csv", "region", "deaths")
     admission_targets = read_targets(data_dir / "admissions.csv", "nation", "admissions")
     regions = {region for _, region in death_targets}
@@ -97,18 +97,19 @@ def evaluate(trial_dir, data_dir):
         deviances[source] = poisson_deviance(observed, expected)
         observed_counts[source] = observed.sum()
     loss = combine(deviances, observed_counts, SHARES)
-    write_result(trial_dir, loss, terms=deviances)
+    write_result(result_path, loss, terms=deviances)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--trial-dir", required=True, type=Path, help="Trial dir holding output/daily.csv")
     parser.add_argument("--data", required=True, type=Path, help="dir holding deaths.csv and admissions.csv")
+    parser.add_argument("--out", required=True, type=Path, help="where to write the result (fit.yaml's {result_path})")
     arguments = parser.parse_args(argv)
     try:
-        evaluate(arguments.trial_dir, arguments.data)
+        evaluate(arguments.trial_dir, arguments.data, arguments.out)
     except OutputError as error:
-        write_failure(arguments.trial_dir, str(error))
+        write_failure(arguments.out, str(error))
         print(f"evaluate.py: {error}", file=sys.stderr)
         return 1
     return 0

@@ -352,11 +352,18 @@ class TrialStore:
 
     def mark_complete(self, trial_id: int, evaluator_id: str, loss: float, status: str, terms: Any) -> None:
         with self.transaction():
+            self.add_score(trial_id, evaluator_id, loss, status, terms)
+            self.move(trial_id, "complete", ended_at=now())
+
+    def add_score(self, trial_id: int, evaluator_id: str, loss: float, status: str, terms: Any) -> None:
+        """Record one evaluator's score of a Trial; a second score by the same evaluator is refused."""
+        try:
             self.connection.execute(
                 "INSERT INTO scores (trial_id, evaluator_id, loss, terms, status, scored_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (trial_id, evaluator_id, loss, json.dumps(terms), status, now()),
             )
-            self.move(trial_id, "complete", ended_at=now())
+        except sqlite3.IntegrityError as error:
+            raise TrialStoreError(f"Trial {trial_id}: cannot score with evaluator {evaluator_id}: {error}") from error
 
     def mark_failed(self, trial_id: int, failure_class: str, failure_reason: str) -> None:
         self.move(trial_id, "failed", failure_class=failure_class, failure_reason=failure_reason, ended_at=now())

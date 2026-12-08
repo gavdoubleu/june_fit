@@ -4,8 +4,8 @@ import pytest
 from optuna.trial import TrialState
 
 from june_fit import fit_spec, minimiser
-from june_fit.trial_lifecycle.ledger import TrialLedger
-from june_fit.trial_store import TrialIdentity, TrialStore
+from june_fit.trial_lifecycle.ledger import ScoreLedger, TrialLedger
+from june_fit.trial_store import TrialIdentity, TrialStore, TrialStoreError
 
 VALUES = {"infectiousness_scale": 40.0, "seed_multiplier": 1.0, "ignition_offset": 0}
 
@@ -215,10 +215,7 @@ def test_replayed_tell_uses_the_loss_first_recorded(open_ledger, spec, monkeypat
             ledger.record_complete(trial_id, identity, "default", 0.25, "ok", {})
     open_ledger.close()
     with TrialStore(spec.paths.trial_root) as store:  # a later rescore by another evaluator
-        store.connection.execute(
-            "INSERT INTO scores (trial_id, evaluator_id, loss, terms, status, scored_at) VALUES (?, ?, ?, ?, ?, ?)",
-            (trial_id, "other", 9.0, "{}", "ok", "9999-01-01T00:00:00.000+00:00"),
-        )
+        ScoreLedger(store).record_score(trial_id, "other", 9.0, "ok", {})
     ledger = open_ledger()
     ledger.sync_study()
     assert optuna_value(ledger, identity.optuna_trial_number) == 0.25
@@ -230,3 +227,16 @@ def test_unfinished_trial_is_left_running(open_ledger):
     ledger = open_ledger()
     assert ledger.sync_study() == []
     assert optuna_state(ledger, identity.optuna_trial_number) == TrialState.RUNNING
+
+
+def test_score_ledger_refuses_a_second_score_by_the_same_evaluator(open_ledger, spec):
+    ledger = open_ledger()
+    trial_id, identity = rendered_trial(ledger)
+    ledger.record_complete(trial_id, identity, "default", 0.25, "ok", {})
+    open_ledger.close()
+    with TrialStore(spec.paths.trial_root) as store:
+        scores = ScoreLedger(store)
+        scores.record_score(trial_id, "other", 9.0, "ok", {})
+        with pytest.raises(TrialStoreError, match="cannot score with evaluator other"):
+            scores.record_score(trial_id, "other", 8.0, "ok", {})
+        assert [(score.evaluator_id, score.loss) for score in scores.reads.scores()] == [("default", 0.25), ("other", 9.0)]
