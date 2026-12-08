@@ -18,13 +18,17 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import jinja2
 import jinja2.meta
 import yaml
 
 from june_fit.fit_spec import FitSpec, is_integer, is_number
+from june_fit.trial_dir import TrialDir
+
+if TYPE_CHECKING:
+    from june_fit.trial_store import TrialRecord
 
 
 class RenderError(Exception):
@@ -39,20 +43,64 @@ class RenderReport:
     config_hash: str
 
 
-def render(
-    spec: FitSpec,
-    values: dict[str, Any],
-    builtins: dict[str, Any],
-    out_dir: Path,
-    fit_owned: bool = False,
-) -> RenderReport:
-    """Render spec's templates with values and builtins into out_dir (absent or empty).
+@dataclass(frozen=True)
+class RenderTarget:
+    """Where a render goes and the built-ins its templates see. Build one only with a constructor below.
 
     fit_owned: out_dir is one the fit manages itself, so it may lie inside trial_root.
     """
+
+    out_dir: Path
+    builtins: dict[str, Any]
+    fit_owned: bool
+
+    @classmethod
+    def trial(cls, spec: FitSpec, trial_dir: TrialDir) -> RenderTarget:
+        """A Trial's own render, into its config dir."""
+        return cls.fit_owned_in(spec, trial_dir, trial_dir.name)
+
+    @classmethod
+    def validate(cls, spec: FitSpec, scratch: Path) -> RenderTarget:
+        """`validate`'s throwaway render, laid out as a Trial dir at scratch."""
+        return cls.fit_owned_in(spec, TrialDir(scratch), "validate")
+
+    @classmethod
+    def by_hand(cls, spec: FitSpec, out_dir: Path) -> RenderTarget:
+        """A render by hand: out_dir stands in for config_dir and trial_dir, so a hand run writes beside its configs."""
+        return cls.hand_rendered(out_dir, spec.seed, "render")
+
+    @classmethod
+    def replay(cls, spec: FitSpec, trial: TrialRecord, out_dir: Path) -> RenderTarget:
+        """As by_hand, with the Trial's seed and trial_id; the spec must be the one the Trial ran with."""
+        if trial.spec_hash is not None and trial.spec_hash != spec.spec_hash():
+            raise RenderError(
+                f"Trial {trial.trial_number} ran with spec hash {trial.spec_hash}, but {spec.path} now hashes to "
+                f"{spec.spec_hash()}: Fit parameters, templates, render_glob, run command, run_vars or seed changed, "
+                "so the output would not be the config the Trial ran"
+            )
+        return cls.hand_rendered(out_dir, trial.seed, TrialDir.of(spec, trial.trial_number).name)
+
+    @classmethod
+    def fit_owned_in(cls, spec: FitSpec, trial_dir: TrialDir, trial_id: str) -> RenderTarget:
+        builtins = {
+            "trial_dir": str(trial_dir.path),
+            "config_dir": str(trial_dir.config_dir),
+            "seed": spec.seed,
+            "trial_id": trial_id,
+        }
+        return cls(trial_dir.config_dir, builtins, fit_owned=True)
+
+    @classmethod
+    def hand_rendered(cls, out_dir: Path, seed: int, trial_id: str) -> RenderTarget:
+        builtins = {"trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": seed, "trial_id": trial_id}
+        return cls(out_dir, builtins, fit_owned=False)
+
+
+def render(spec: FitSpec, values: dict[str, Any], target: RenderTarget) -> RenderReport:
+    """Render spec's templates with values and target's built-ins into target.out_dir (absent or empty)."""
     check_values(spec, values)
-    out_dir = Path(out_dir).resolve()
-    refusal = spec.paths.write_refusal(out_dir, fit_owned)
+    out_dir = Path(target.out_dir).resolve()
+    refusal = spec.paths.write_refusal(out_dir, target.fit_owned)
     if refusal is not None:
         raise RenderError(refusal)
     if out_dir.exists() and not out_dir.is_dir():
@@ -61,7 +109,7 @@ def render(
         raise RenderError(f"output dir is not empty: {out_dir}; remove it first")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
 
-    context = {**spec.run_vars, **values, **builtins}
+    context = {**spec.run_vars, **values, **target.builtins}
     staging = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.staging-", dir=out_dir.parent))
     try:
         rendered, copied = write_tree(spec, context, staging)

@@ -14,7 +14,7 @@ from typing import Any
 
 import numpy as np
 
-from june_fit.trial_frame import RESULT_FILE
+from june_fit.trial_dir import TrialDir
 
 MU_FLOOR = 1.0
 SHARE_TOLERANCE = 1e-9
@@ -79,13 +79,13 @@ def write_result(trial_dir: Path | str, loss: float, terms: Any = None, diagnost
         payload["terms"] = terms
     if diagnostics is not None:
         payload["diagnostics"] = diagnostics
-    return _write_atomically(Path(trial_dir) / RESULT_FILE, payload)
+    return _write_atomically(TrialDir(Path(trial_dir)).result, payload)
 
 
 def write_failure(trial_dir: Path | str, reason: str) -> Path:
     """Write a failed result.json with the reason; the fitter records the Trial as a Model failure."""
     return _write_atomically(
-        Path(trial_dir) / RESULT_FILE, {"loss": None, "status": FAILED_STATUS, "diagnostics": {"reason": reason}}
+        TrialDir(Path(trial_dir)).result, {"loss": None, "status": FAILED_STATUS, "diagnostics": {"reason": reason}}
     )
 
 

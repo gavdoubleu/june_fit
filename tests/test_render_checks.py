@@ -1,12 +1,14 @@
 """Renderer checks: unused declarations, YAML parse, leak guard, config hash, shift_days."""
 
 import re
+import shutil
 
 import pytest
 
 from conftest import BINARY_TEMPLATE
 from june_fit import fit_spec, renderer
 from june_fit.cli import main
+from june_fit.renderer import RenderTarget
 
 
 def validate(fit_dir) -> int:
@@ -93,34 +95,35 @@ def test_allow_template_dir_refs_must_be_boolean(fit_dir, capsys):
 
 
 def render_hash(fit_dir, out_dir, values=None) -> str:
+    """Config hash of a render by hand into out_dir, emptied first: same dir, so the same built-in paths."""
+    shutil.rmtree(out_dir, ignore_errors=True)
     spec = fit_spec.load(fit_dir.fit_path)
-    builtins = {"trial_dir": "/trial", "config_dir": "/trial/config", "seed": 42, "trial_id": "1"}
-    return renderer.render(spec, values or spec.initial_values(), builtins, out_dir).config_hash
+    return renderer.render(spec, values or spec.initial_values(), RenderTarget.by_hand(spec, out_dir)).config_hash
 
 
 def test_config_hash_stable_for_same_values(fit_dir, tmp_path):
-    first = render_hash(fit_dir, tmp_path / "a")
+    first = render_hash(fit_dir, tmp_path / "out")
     assert re.fullmatch(r"[0-9a-f]{64}", first)
-    assert render_hash(fit_dir, tmp_path / "b") == first
+    assert render_hash(fit_dir, tmp_path / "out") == first
 
 
 def test_config_hash_changes_with_values(fit_dir, tmp_path):
     values = {"infectiousness_scale": 25.0, "seed_multiplier": 1.0, "ignition_offset": 0}
-    assert render_hash(fit_dir, tmp_path / "a") != render_hash(fit_dir, tmp_path / "b", values)
+    assert render_hash(fit_dir, tmp_path / "out") != render_hash(fit_dir, tmp_path / "out", values)
 
 
 def test_config_hash_changes_with_one_verbatim_byte(fit_dir, tmp_path):
-    first = render_hash(fit_dir, tmp_path / "a")
+    first = render_hash(fit_dir, tmp_path / "out")
     data = bytearray(BINARY_TEMPLATE[1])
     data[100] ^= 1
     (fit_dir.template_dir / BINARY_TEMPLATE[0]).write_bytes(bytes(data))
-    assert render_hash(fit_dir, tmp_path / "b") != first
+    assert render_hash(fit_dir, tmp_path / "out") != first
 
 
 def test_config_hash_changes_with_file_path(fit_dir, tmp_path):
-    first = render_hash(fit_dir, tmp_path / "a")
+    first = render_hash(fit_dir, tmp_path / "out")
     (fit_dir.template_dir / "notes.txt").rename(fit_dir.template_dir / "notes2.txt")
-    assert render_hash(fit_dir, tmp_path / "b") != first
+    assert render_hash(fit_dir, tmp_path / "out") != first
 
 
 def test_render_out_prints_config_hash(fit_dir, tmp_path, capsys):
@@ -146,8 +149,7 @@ def test_shift_days_shifts_and_keeps_format(fit_dir, tmp_path, date, offset, exp
     ))
     spec = fit_spec.load(fit_dir.fit_path)
     values = {**spec.initial_values(), "ignition_offset": offset}
-    builtins = {"trial_dir": "/trial", "config_dir": "/trial/config", "seed": 42, "trial_id": "1"}
-    renderer.render(spec, values, builtins, tmp_path / "out")
+    renderer.render(spec, values, RenderTarget.by_hand(spec, tmp_path / "out"))
     assert (tmp_path / "out/disease/disease.yaml").read_text().splitlines()[1] == f'start: "{expected}"'
 
 

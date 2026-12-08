@@ -19,36 +19,11 @@ def validate(arguments: argparse.Namespace) -> int:
     spec.paths.trial_root.mkdir(parents=True, exist_ok=True)
     scratch = Path(tempfile.mkdtemp(prefix=".validate-", dir=spec.paths.trial_root))
     try:
-        builtins = {
-            "trial_dir": str(scratch),
-            "config_dir": str(scratch / "config"),
-            "seed": spec.seed,
-            "trial_id": "validate",
-        }
-        renderer.render(spec, spec.initial_values(), builtins, scratch / "config", fit_owned=True)
+        renderer.render(spec, spec.initial_values(), renderer.RenderTarget.validate(spec, scratch))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     print(f"{spec.path}: ok")
     return 0
-
-
-def hand_builtins(out_dir: Path, seed: int, trial_id: str) -> dict:
-    """Built-ins for a render by hand: DIR stands in for config_dir and trial_dir, so a hand run writes beside its configs."""
-    return {"trial_dir": str(out_dir), "config_dir": str(out_dir), "seed": seed, "trial_id": trial_id}
-
-
-def render_trial(
-    spec: fit_spec.FitSpec, trial: trial_store.TrialRecord, out_dir: Path
-) -> renderer.RenderReport:
-    """Render a Trial's values and seed, with its trial_id, into out_dir; the spec must be the one the Trial ran with."""
-    if trial.spec_hash is not None and trial.spec_hash != spec.spec_hash():
-        raise renderer.RenderError(
-            f"Trial {trial.trial_number} ran with spec hash {trial.spec_hash}, but {spec.path} now hashes to "
-            f"{spec.spec_hash()}: Fit parameters, templates, render_glob, run command, run_vars or seed changed, "
-            "so the output would not be the config the Trial ran"
-        )
-    trial_id = trial_frame.trial_dir_for(spec, trial.trial_number).name
-    return renderer.render(spec, trial.params, hand_builtins(out_dir, trial.seed, trial_id), out_dir)
 
 
 def find_trial(view: fit_status.FitView, trial_number: int) -> trial_store.TrialRecord:
@@ -69,10 +44,10 @@ def render(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
     out_dir = arguments.out.resolve()
     if arguments.trial is None:
-        report = renderer.render(spec, spec.initial_values(), hand_builtins(out_dir, spec.seed, "render"), out_dir)
+        report = renderer.render(spec, spec.initial_values(), renderer.RenderTarget.by_hand(spec, out_dir))
     else:
         trial = find_trial(fit_status.load_view(spec), arguments.trial)
-        report = render_trial(spec, trial, out_dir)
+        report = renderer.render(spec, trial.params, renderer.RenderTarget.replay(spec, trial, out_dir))
         print(f"trial {trial.trial_number} ({trial.state})")
     report_render(report)
     return 0
@@ -145,7 +120,7 @@ def apply_best(arguments: argparse.Namespace) -> int:
         print(no_best_message("apply-best", summary), file=sys.stderr)
         return 1
     trial = find_trial(view, summary["best"]["trial_number"])
-    report = render_trial(spec, trial, out_dir)
+    report = renderer.render(spec, trial.params, renderer.RenderTarget.replay(spec, trial, out_dir))
     print(f"trial {trial.trial_number}  loss {summary['best']['loss']:.6g}")
     report_render(report)
     return 0

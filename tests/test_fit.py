@@ -151,8 +151,27 @@ def test_stray_trial_dir_stops_fit_cleanly_and_is_kept(tmp_path, capsys):
         assert [trial.trial_number for trial in store.trials()] == [1, 2, 3, 4]
 
 
+TRIAL_3_WAITS_FOR_TRIAL_2 = """\
+import json, pathlib, sys, time
+output_path = pathlib.Path(sys.argv[2])
+status_path = output_path.parents[1] / "status.json"
+deadline = time.monotonic() + 30
+while output_path.parent.name == "trial-0003" and time.monotonic() < deadline:
+    try:
+        trials = json.loads(status_path.read_text())["trials"]
+    except (FileNotFoundError, json.JSONDecodeError):
+        trials = []
+    if any(trial["trial_number"] == 2 and trial["state"] == "complete" for trial in trials):
+        break
+    time.sleep(0.01)
+"""
+
+
 def test_stray_trial_dir_drains_running_trials(tmp_path, capsys):
     fit_path = write_model_fit(tmp_path, n_trials=4)
+    # Trials 2 and 3 start together; unless Trial 3 outlasts Trial 2's collection, both can end in one poll
+    # and nothing is left to drain. The status snapshot is rewritten only after a whole poll pass.
+    (tmp_path / "model.py").write_text(TRIAL_3_WAITS_FOR_TRIAL_2 + MODEL_SCRIPT)
     fit = yaml.safe_load(fit_path.read_text())
     fit["execution"]["max_concurrent"] = 2
     fit_path.write_text(yaml.safe_dump(fit))

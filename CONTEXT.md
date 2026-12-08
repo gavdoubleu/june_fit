@@ -51,8 +51,16 @@ _Avoid_: start date, day-0 shift, time shift
 A grouping of **Regions**; the coarser geographic unit a target is reported at.
 
 **Trial**:
-One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own trial directory.
+One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own **Trial dir**.
 _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sample
+
+**Trial dir**:
+The on-disk half of a **Trial**: its rendered configs, manifest, job script, job logs, exit codes and result, laid out the same way whatever the execution backend.
+_Avoid_: run dir, job dir, output dir
+
+**Replay**:
+Re-rendering a recorded **Trial**'s configs, with its **Fit parameter** values, seed and trial id, outside the fit; refused if the fit spec has changed since the **Trial** ran.
+_Avoid_: re-render, rerun (a **Retry** reruns; a **Replay** only renders)
 
 **Trial database**:
 The fitter's authoritative record of every **Trial**: its parameter values, status, loss and provenance.
@@ -89,6 +97,7 @@ _Avoid_: rerun, resubmission
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
 - A **Nation** contains one or more **Regions**; the **Fake SEIR backend** has 4 **Regions** in 2 **Nations**
 - A failed **Trial** is an **Infrastructure failure**, a **Timeout failure** or a **Model failure**; only the first two get a **Retry**
+- Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
 - A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
 
 ## Flagged ambiguities

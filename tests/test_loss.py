@@ -7,7 +7,8 @@ import numpy as np
 import pytest
 
 from june_fit import loss
-from june_fit.trial_frame import RESULT_FILE, ResultError, read_result
+from june_fit.trial_dir import TrialDir
+from june_fit.trial_frame import ResultError, read_result
 
 
 def test_poisson_deviance_matches_hand_computed_value():
@@ -67,7 +68,7 @@ def test_combine_rejects_bad_shares_or_counts(shares, observed_counts, message):
 def test_written_result_is_accepted_by_trial_frame_parser(tmp_path):
     terms = {"deaths": np.float64(12.5), "admissions": {"England": np.int64(3)}}
     loss.write_result(tmp_path, 15.5, terms=terms, diagnostics={"days": 120})
-    result = read_result(tmp_path / RESULT_FILE)
+    result = read_result(TrialDir(tmp_path).result)
     assert (result.loss, result.status) == (15.5, "ok")
     assert result.terms == {"deaths": 12.5, "admissions": {"England": 3}}
     assert result.diagnostics == {"days": 120}
@@ -83,6 +84,6 @@ def test_writer_refuses_non_finite_loss(tmp_path, bad_loss):
 def test_written_failure_is_rejected_by_trial_frame_parser_with_its_reason(tmp_path):
     loss.write_failure(tmp_path, "output/daily.csv missing")
     with pytest.raises(ResultError, match="failed"):
-        read_result(tmp_path / RESULT_FILE)
-    written = json.loads((tmp_path / RESULT_FILE).read_text())
+        read_result(TrialDir(tmp_path).result)
+    written = json.loads(TrialDir(tmp_path).result.read_text())
     assert written["diagnostics"]["reason"] == "output/daily.csv missing"

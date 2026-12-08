@@ -10,8 +10,9 @@ from optuna.trial import TrialState
 from test_backends import FakeBackend
 
 from june_fit import fit_spec, renderer, trial_frame
-from june_fit.backends import STDERR_FILE, STDOUT_FILE, JobState
-from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, JOB_SCRIPT, MODEL_FAILURE, TIMEOUT_FAILURE, PreparedTrial
+from june_fit.backends import JobState
+from june_fit.trial_dir import TrialDir
+from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, MODEL_FAILURE, TIMEOUT_FAILURE, PreparedTrial
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_lifecycle.lifecycle import RunningTrial, TrialEnd, TrialLifecycle
 from june_fit.trial_store import TrialStore
@@ -26,11 +27,10 @@ class FakePreparer:
     def __call__(self, spec, trial_number, values, evaluator) -> PreparedTrial:
         if trial_number in self.render_fails:
             raise renderer.RenderError(f"cannot render trial {trial_number}")
-        trial_dir = trial_frame.trial_dir_for(spec, trial_number)
-        trial_dir.mkdir(parents=True)
-        job_script = trial_dir / JOB_SCRIPT
-        job_script.write_text("true\n")
-        return PreparedTrial(trial_dir, job_script, trial_frame.job_name(spec, trial_number), "config", "v1")
+        trial_dir = TrialDir.of(spec, trial_number)
+        trial_dir.path.mkdir(parents=True)
+        trial_dir.job_script.write_text("true\n")
+        return PreparedTrial(trial_dir, trial_frame.job_name(spec, trial_number), "config", "v1")
 
 
 class Fitter:
@@ -189,8 +189,8 @@ def test_first_trial_flag_marks_trial_one_and_its_retries_only(fitter):
 def test_end_of_a_job_names_its_trial_and_log_files(fitter):
     fitter.end(fitter.start(), JobState.SUCCEEDED, loss=1.0)
     end = fitter.end(fitter.start(), JobState.FAILED, "exit 1")
-    trial_dir = trial_frame.trial_dir_for(fitter.spec, 2)
-    assert (end.trial_number, end.log_files) == (2, (trial_dir / STDERR_FILE, trial_dir / STDOUT_FILE))
+    trial_dir = TrialDir.of(fitter.spec, 2)
+    assert (end.trial_number, end.log_files) == (2, (trial_dir.stderr, trial_dir.stdout))
 
 
 # Jobs across a restart

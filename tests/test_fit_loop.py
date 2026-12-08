@@ -13,10 +13,11 @@ from test_backends import FakeBackend
 from test_lifecycle import FakePreparer
 
 from june_fit import fit_spec, trial_frame
-from june_fit.backends import STDERR_FILE, STDOUT_FILE, JobState
+from june_fit.backends import JobState
 from june_fit.fit_loop import CircuitBreakerTripped, Detached, FirstTrialFailed, FitLoop, FitSummary
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_lifecycle.lifecycle import TrialLifecycle
+from june_fit.trial_dir import TrialDir
 from june_fit.trial_store import TrialStore
 
 SUCCEEDED = (JobState.SUCCEEDED, 1)
@@ -35,8 +36,8 @@ class ScriptedBackend(FakeBackend):
         self.ending: dict[str, JobState] = {}
         self.running_at_submit: list[int] = []
 
-    def submit(self, job_script, job_name) -> str:
-        job_id = super().submit(job_script, job_name)
+    def submit(self, job_files, job_name) -> str:
+        job_id = super().submit(job_files, job_name)
         self.ending[job_id], self.polls_left[job_id] = self.jobs.get(len(self.submissions), SUCCEEDED)
         self.running_at_submit.append(sum(not status.state.finished for status in self.statuses.values()))
         return job_id
@@ -207,8 +208,8 @@ def test_first_trial_failure_after_a_job_points_at_its_logs(make_fit):
     fit = make_fit(jobs={1: (JobState.FAILED, 1)})
     with pytest.raises(FirstTrialFailed) as failed:
         fit.run()
-    trial_dir = trial_frame.trial_dir_for(fit.spec, 1)
-    assert str(failed.value).endswith(f". See {trial_dir / STDERR_FILE} and {trial_dir / STDOUT_FILE}")
+    trial_dir = TrialDir.of(fit.spec, 1)
+    assert str(failed.value).endswith(f". See {trial_dir.stderr} and {trial_dir.stdout}")
 
 
 def test_render_failure_of_first_trial_stops_the_fit(make_fit):

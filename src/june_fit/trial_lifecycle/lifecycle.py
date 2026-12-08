@@ -20,9 +20,10 @@ from pathlib import Path
 from typing import Any
 
 from june_fit import renderer, trial_frame
-from june_fit.backends import STDERR_FILE, STDOUT_FILE, ExecutionBackend
+from june_fit.backends import ExecutionBackend
 from june_fit.fit_spec import FitSpec
-from june_fit.trial_frame import JOB_SCRIPT, PreparedTrial
+from june_fit.trial_dir import TrialDir, unrecorded_after
+from june_fit.trial_frame import PreparedTrial
 from june_fit.trial_lifecycle import policy
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialRecord
@@ -98,7 +99,7 @@ class TrialLifecycle:
             config_hash=prepared.config_hash,
             model_version=prepared.model_version,
         )
-        job_id = self.backend.submit(prepared.job_script, prepared.job_name)
+        job_id = self.backend.submit(prepared.trial_dir.job_files(), prepared.job_name)
         self.ledger.record_submitted(trial_id, job_id)
         return RunningTrial(trial_id, identity, prepared, job_id)
 
@@ -110,7 +111,7 @@ class TrialLifecycle:
             job_name=trial_frame.job_name(self.spec, identity.trial_number),
             failure_reason=failure_reason,
         )
-        trial_name = trial_frame.trial_dir_for(self.spec, identity.trial_number).name
+        trial_name = TrialDir.of(self.spec, identity.trial_number).name
         self.report(f"{trial_name}: {trial_frame.MODEL_FAILURE} failure: {failure_reason}")
         return self.trial_end(self.ledger.reads.retry_chain(trial_id), trial_frame.MODEL_FAILURE, failure_reason)
 
@@ -143,8 +144,7 @@ class TrialLifecycle:
     ) -> TrialEnd:
         """The end of the last Trial in chain; read before its end was recorded, so only its fixed fields are used."""
         trial = chain[-1]
-        trial_dir = trial_frame.trial_dir_for(self.spec, trial.trial_number)
-        log_files = (trial_dir / STDERR_FILE, trial_dir / STDOUT_FILE) if trial.job_id else ()
+        log_files = TrialDir.of(self.spec, trial.trial_number).log_files if trial.job_id else ()
         return TrialEnd(
             trial.id, trial.trial_number, chain[0].trial_number == 1, log_files, failure_class, failure_reason
         )
@@ -174,21 +174,19 @@ class TrialLifecycle:
     def remove_unrecorded_trial_dirs(self, trials: list[TrialRecord]) -> None:
         """A trial dir past the last recorded Trial was rendered just before a crash; no job ran from it."""
         last_number = max((trial.trial_number for trial in trials), default=0)
-        trial_number = last_number + 1
-        while (trial_dir := trial_frame.trial_dir_for(self.spec, trial_number)).exists():
-            shutil.rmtree(trial_dir)
+        for trial_dir in unrecorded_after(self.spec, last_number):
+            shutil.rmtree(trial_dir.path)
             self.report(f"resume: removed {trial_dir.name}, rendered but never recorded")
-            trial_number += 1
 
     def reattach(self, trial: TrialRecord) -> RunningTrial:
         """A Trial left rendered or submitted: adopt its job by name, or submit it if it never was."""
-        trial_dir = trial_frame.trial_dir_for(self.spec, trial.trial_number)
-        prepared = PreparedTrial(trial_dir, trial_dir / JOB_SCRIPT, trial.job_name, trial.config_hash, trial.model_version)
+        trial_dir = TrialDir.of(self.spec, trial.trial_number)
+        prepared = PreparedTrial(trial_dir, trial.job_name, trial.config_hash, trial.model_version)
         job_id = trial.job_id
         if trial.state == "rendered":
             job_id = self.backend.find_by_name(trial.job_name)
             if job_id is None:
-                job_id = self.backend.submit(prepared.job_script, prepared.job_name)
+                job_id = self.backend.submit(prepared.trial_dir.job_files(), prepared.job_name)
                 self.report(f"resume: trial {trial.trial_number} was rendered but not submitted; submitted")
             else:
                 self.report(f"resume: trial {trial.trial_number} was submitted but not recorded; adopted job {job_id}")

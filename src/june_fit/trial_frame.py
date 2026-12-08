@@ -17,12 +17,10 @@ from pathlib import Path
 from typing import Any
 
 from june_fit import renderer
-from june_fit.backends import EXIT_CODES_FILE, JobState, JobStatus
+from june_fit.backends import JobState, JobStatus
 from june_fit.fit_spec import FitSpec
+from june_fit.trial_dir import TrialDir
 
-RESULT_FILE = "result.json"
-MANIFEST_FILE = "manifest.json"
-JOB_SCRIPT = "job.sh"
 MODEL_FAILURE = "model"
 INFRASTRUCTURE_FAILURE = "infrastructure"
 TIMEOUT_FAILURE = "timeout"
@@ -46,8 +44,7 @@ class Result:
 
 @dataclass(frozen=True)
 class PreparedTrial:
-    trial_dir: Path
-    job_script: Path
+    trial_dir: TrialDir
     job_name: str
     config_hash: str
     model_version: str | None
@@ -65,13 +62,14 @@ class Outcome:
 def read_result(path: Path) -> Result:
     """Parse result.json; raise ResultError unless status is ok and loss is finite."""
     try:
-        data = json.loads(Path(path).read_text())
+        path = Path(path)
+        data = json.loads(path.read_text())
     except FileNotFoundError as error:
-        raise ResultError(f"no {RESULT_FILE} written") from error
+        raise ResultError(f"no {path.name} written") from error
     except (OSError, json.JSONDecodeError) as error:
-        raise ResultError(f"{RESULT_FILE} unreadable: {error}") from error
+        raise ResultError(f"{path.name} unreadable: {error}") from error
     if not isinstance(data, dict):
-        raise ResultError(f"{RESULT_FILE} must be a JSON object")
+        raise ResultError(f"{path.name} must be a JSON object")
     status, loss = data.get("status"), data.get("loss")
     if status != "ok":
         raise ResultError(f"evaluator status {status!r}, not 'ok'")
@@ -82,7 +80,7 @@ def read_result(path: Path) -> Result:
     return Result(float(loss), status, data.get("terms"), data.get("diagnostics"))
 
 
-def collect(trial_dir: Path, status: JobStatus) -> Outcome:
+def collect(trial_dir: TrialDir, status: JobStatus) -> Outcome:
     """Classify a finished job from its backend state plus result.json.
 
     succeeded + valid result -> complete; succeeded + bad/missing result or failed -> model;
@@ -91,12 +89,12 @@ def collect(trial_dir: Path, status: JobStatus) -> Outcome:
     """
     if status.state is JobState.UNKNOWN:
         try:
-            return Outcome(result=read_result(trial_dir / RESULT_FILE))
+            return Outcome(result=read_result(trial_dir.result))
         except ResultError:
             pass
     if status.state is JobState.SUCCEEDED:
         try:
-            return Outcome(result=read_result(trial_dir / RESULT_FILE))
+            return Outcome(result=read_result(trial_dir.result))
         except ResultError as error:
             return Outcome(failure_class=MODEL_FAILURE, failure_reason=str(error))
     if status.state is JobState.FAILED:
@@ -157,19 +155,6 @@ def job_name(spec: FitSpec, trial_number: int) -> str:
     return f"jf-{spec.name}-{trial_number}"
 
 
-def trial_dir_for(spec: FitSpec, trial_number: int) -> Path:
-    return spec.paths.trial_root / f"trial-{trial_number:04d}"
-
-
-def builtins_for(spec: FitSpec, trial_dir: Path) -> dict[str, Any]:
-    return {
-        "trial_dir": str(trial_dir),
-        "config_dir": str(trial_dir / "config"),
-        "seed": spec.seed,
-        "trial_id": trial_dir.name,
-    }
-
-
 def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: str) -> PreparedTrial:
     """Render configs and write manifest.json and job.sh into a new trial dir.
 
@@ -177,24 +162,24 @@ def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator:
     already there is not touched here: TrialDirExists is raised instead. The next fit's resume
     removes it as a dir rendered but never recorded.
     """
-    trial_dir = trial_dir_for(spec, trial_number)
+    trial_dir = TrialDir.of(spec, trial_number)
     try:
-        trial_dir.mkdir(parents=True)
+        trial_dir.path.mkdir(parents=True)
     except FileExistsError as error:
         raise TrialDirExists(
-            f"{trial_dir} already exists, but no Trial {trial_number} is recorded; move it out of "
+            f"{trial_dir.path} already exists, but no Trial {trial_number} is recorded; move it out of "
             f"{spec.paths.trial_root} to keep it, as the next fit removes unrecorded trial dirs when it resumes"
         ) from error
-    builtins = builtins_for(spec, trial_dir)
+    target = renderer.RenderTarget.trial(spec, trial_dir)
     try:
-        report = renderer.render(spec, values, builtins, trial_dir / "config", fit_owned=True)
+        report = renderer.render(spec, values, target)
     except renderer.RenderError:
-        shutil.rmtree(trial_dir, ignore_errors=True)
+        shutil.rmtree(trial_dir.path, ignore_errors=True)
         raise
     model_version = read_model_version(spec)
     name = job_name(spec, trial_number)
     manifest = {
-        "trial_id": builtins["trial_id"],
+        "trial_id": target.builtins["trial_id"],
         "trial_number": trial_number,
         "job_name": name,
         "params": values,
@@ -203,11 +188,10 @@ def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator:
         "evaluator_id": evaluator,
         "model_version": model_version,
     }
-    (trial_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=2) + "\n")
-    job_script = trial_dir / JOB_SCRIPT
-    job_script.write_text(job_script_text(spec, builtins))
-    job_script.chmod(0o755)
-    return PreparedTrial(trial_dir, job_script, name, report.config_hash, model_version)
+    trial_dir.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
+    trial_dir.job_script.write_text(job_script_text(spec, trial_dir, target.builtins))
+    trial_dir.job_script.chmod(0o755)
+    return PreparedTrial(trial_dir, name, report.config_hash, model_version)
 
 
 def format_command(command: str, variables: dict[str, Any]) -> str:
@@ -215,10 +199,10 @@ def format_command(command: str, variables: dict[str, Any]) -> str:
     return command.format(**{name: shlex.quote(str(value)) for name, value in variables.items()})
 
 
-def job_script_text(spec: FitSpec, builtins: dict[str, Any]) -> str:
+def job_script_text(spec: FitSpec, trial_dir: TrialDir, builtins: dict[str, Any]) -> str:
     """cd to workdir, run, then evaluate only if run exited 0; record both exit codes."""
     variables = {**spec.run_vars, **builtins}
-    exit_codes = shlex.quote(str(Path(builtins["trial_dir"]) / EXIT_CODES_FILE))
+    exit_codes = shlex.quote(str(trial_dir.exit_codes))
     return f"""#!/usr/bin/env bash
 # june-fit job for {builtins["trial_id"]} of fit '{spec.name}'.
 write_exit_codes() {{

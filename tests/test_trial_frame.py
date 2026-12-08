@@ -6,12 +6,13 @@ from types import SimpleNamespace
 import pytest
 
 from june_fit.backends import JobState, JobStatus
+from june_fit.trial_dir import TrialDir
 from june_fit.trial_frame import ResultError, collect, evaluator_id, read_result
 
 
 def write_result(tmp_path, text):
-    (tmp_path / "result.json").write_text(text)
-    return tmp_path / "result.json"
+    TrialDir(tmp_path).result.write_text(text)
+    return TrialDir(tmp_path).result
 
 
 def test_valid_result_is_read(tmp_path):
@@ -22,7 +23,7 @@ def test_valid_result_is_read(tmp_path):
 
 def test_missing_result_is_an_error(tmp_path):
     with pytest.raises(ResultError, match="no result.json"):
-        read_result(tmp_path / "result.json")
+        read_result(TrialDir(tmp_path).result)
 
 
 @pytest.mark.parametrize(
@@ -46,49 +47,49 @@ def test_bad_result_is_an_error(tmp_path, text, message):
 
 def test_succeeded_job_with_good_result_is_complete(tmp_path):
     write_result(tmp_path, '{"loss": 0.25, "status": "ok"}')
-    outcome = collect(tmp_path, JobStatus(JobState.SUCCEEDED))
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.SUCCEEDED))
     assert outcome.result.loss == 0.25 and outcome.failure_class is None
 
 
 def test_succeeded_job_without_result_is_model_failure(tmp_path):
-    outcome = collect(tmp_path, JobStatus(JobState.SUCCEEDED))
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.SUCCEEDED))
     assert outcome.failure_class == "model" and "no result.json" in outcome.failure_reason
 
 
 def test_failed_job_is_model_failure(tmp_path):
-    outcome = collect(tmp_path, JobStatus(JobState.FAILED, "run command exited 3"))
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.FAILED, "run command exited 3"))
     assert outcome.failure_class == "model" and outcome.failure_reason == "run command exited 3"
 
 
 def test_timed_out_job_is_timeout_failure(tmp_path):
-    outcome = collect(tmp_path, JobStatus(JobState.TIMEOUT, "wall time reached"))
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.TIMEOUT, "wall time reached"))
     assert outcome.failure_class == "timeout" and "wall time reached" in outcome.failure_reason
 
 
 @pytest.mark.parametrize("state", [JobState.INFRA_FAILED, JobState.CANCELLED])
 def test_infrastructure_states_are_infrastructure_failures(tmp_path, state):
     write_result(tmp_path, '{"loss": 0.25, "status": "ok"}')
-    outcome = collect(tmp_path, JobStatus(state, "node lost"))
+    outcome = collect(TrialDir(tmp_path), JobStatus(state, "node lost"))
     assert outcome.failure_class == "infrastructure" and state.value in outcome.failure_reason
     assert outcome.result is None
 
 
 def test_job_the_backend_forgot_is_complete_if_its_result_is_valid(tmp_path):
     write_result(tmp_path, '{"loss": 0.25, "status": "ok"}')
-    assert collect(tmp_path, JobStatus(JobState.UNKNOWN, "no record")).result.loss == 0.25
+    assert collect(TrialDir(tmp_path), JobStatus(JobState.UNKNOWN, "no record")).result.loss == 0.25
 
 
 @pytest.mark.parametrize("result_text", [None, '{"loss": null, "status": "ok"}'])
 def test_job_the_backend_forgot_without_valid_result_is_infrastructure_failure(tmp_path, result_text):
     if result_text is not None:
         write_result(tmp_path, result_text)
-    outcome = collect(tmp_path, JobStatus(JobState.UNKNOWN, "no record"))
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.UNKNOWN, "no record"))
     assert outcome.failure_class == "infrastructure" and "unknown" in outcome.failure_reason
 
 
 def test_failed_job_with_result_is_still_model_failure(tmp_path):
     write_result(tmp_path, '{"loss": 0.25, "status": "ok"}')
-    assert collect(tmp_path, JobStatus(JobState.FAILED, "evaluate command exited 1")).failure_class == "model"
+    assert collect(TrialDir(tmp_path), JobStatus(JobState.FAILED, "evaluate command exited 1")).failure_class == "model"
 
 
 def evaluator_spec(workdir, evaluate):
