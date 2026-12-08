@@ -13,6 +13,7 @@ be polled again. Every write goes through TrialLedger, which sets the order of d
 
 from __future__ import annotations
 
+import dataclasses
 import shutil
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
@@ -21,6 +22,7 @@ from typing import Any
 
 from june_fit import renderer, trial_frame
 from june_fit.backends import ExecutionBackend
+from june_fit.evaluator import Evaluator, recorded_evaluator_id
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_dir import TrialDir, unrecorded_after
 from june_fit.trial_frame import PreparedTrial
@@ -28,7 +30,7 @@ from june_fit.trial_lifecycle import policy
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialRecord
 
-Prepare = Callable[[FitSpec, int, dict[str, Any], str], PreparedTrial]
+Prepare = Callable[[FitSpec, int, dict[str, Any], Evaluator], PreparedTrial]
 
 
 @dataclass(frozen=True)
@@ -36,7 +38,8 @@ class TrialEnd:
     """How one Trial ended: complete, or failed with its recorded class and reason.
 
     is_first_trial is true for Trial 1 and any Retry of it. log_files are the job's stderr and stdout,
-    or empty if no job was submitted.
+    or empty if no job was submitted. evaluator_change is (expected id, recorded id) when the job ran
+    an Evaluator other than both the fit's and the one the Trial was prepared under (ADR-0002).
     """
 
     trial_id: int
@@ -45,6 +48,7 @@ class TrialEnd:
     log_files: tuple[Path, ...]
     failure_class: str | None = None
     failure_reason: str | None = None
+    evaluator_change: tuple[str, str] | None = None
 
     @property
     def complete(self) -> bool:
@@ -53,12 +57,17 @@ class TrialEnd:
 
 @dataclass(frozen=True)
 class RunningTrial:
-    """A submitted Trial whose job has not been collected yet."""
+    """A submitted Trial whose job has not been collected yet.
+
+    prepared_evaluator_id is the Evaluator id it was prepared under: this fit's for a Trial it started,
+    the manifest's for a re-attached one (None if not recorded).
+    """
 
     trial_id: int
     identity: TrialIdentity
     prepared: PreparedTrial
     job_id: str
+    prepared_evaluator_id: str | None
 
 
 class TrialLifecycle:
@@ -75,7 +84,12 @@ class TrialLifecycle:
         self.backend = backend
         self.report = report
         self.prepare = prepare
-        self.evaluator = trial_frame.evaluator_id(spec)
+        self.evaluator = Evaluator.of(spec)
+
+    def evaluator_change(self) -> tuple[str, str] | None:
+        """(fit's id, current id) if the Evaluator changed since the fit started, else None."""
+        current_id = Evaluator.of(self.spec).id
+        return None if current_id == self.evaluator.id else (self.evaluator.id, current_id)
 
     def start(self) -> RunningTrial | TrialEnd:
         """Ask, prepare and submit one Trial; a render failure is recorded and its end returned instead."""
@@ -101,7 +115,7 @@ class TrialLifecycle:
         )
         job_id = self.backend.submit(prepared.trial_dir.job_files(), prepared.job_name)
         self.ledger.record_submitted(trial_id, job_id)
-        return RunningTrial(trial_id, identity, prepared, job_id)
+        return RunningTrial(trial_id, identity, prepared, job_id, self.evaluator.id)
 
     def record_render_failure(self, identity: TrialIdentity, error: renderer.RenderError) -> TrialEnd:
         """Record and tell a Trial whose configs failed to render; prepare left no trial dir behind."""
@@ -133,11 +147,20 @@ class TrialLifecycle:
             self.report(f"{prepared.trial_dir.name}: {failure_class} failure: {failure_reason}{retry_note}")
             return self.trial_end(chain, failure_class, failure_reason)
         result = outcome.result
+        scored_id = recorded_evaluator_id(prepared.trial_dir) or self.evaluator.id
         self.ledger.record_complete(
-            running.trial_id, running.identity, self.evaluator, result.loss, result.status, result.terms
+            running.trial_id, running.identity, scored_id, result.loss, result.status, result.terms
         )
         self.report(f"{prepared.trial_dir.name}: loss {result.loss:.6g}")
-        return self.trial_end(chain)
+        # A re-attached Trial that ran the Evaluator it was prepared under is no change this fit made.
+        if scored_id in (self.evaluator.id, running.prepared_evaluator_id):
+            return self.trial_end(chain)
+        expected_id = running.prepared_evaluator_id or self.evaluator.id
+        self.report(
+            f"{prepared.trial_dir.name}: evaluator changed during the fit "
+            f"({expected_id} → {scored_id}); scored under {scored_id}"
+        )
+        return dataclasses.replace(self.trial_end(chain), evaluator_change=(expected_id, scored_id))
 
     def trial_end(
         self, chain: list[TrialRecord], failure_class: str | None = None, failure_reason: str | None = None
@@ -159,10 +182,24 @@ class TrialLifecycle:
         for repair in self.ledger.sync_study():
             self.report(repair)
         running = [self.reattach(trial) for trial in trials if trial.state not in FINAL_STATES]
+        self.report_evaluator_change_since(trials)
         pending = sum(1 for _ in self.due_retries())
         if running or pending:
             self.report(f"resume: re-attached {len(running)} running Trial(s), {pending} retry(ies) pending")
         return running
+
+    def report_evaluator_change_since(self, trials: list[TrialRecord]) -> None:
+        """Say so when the last complete Trial was scored by an Evaluator other than this fit's."""
+        complete = [trial for trial in trials if trial.state == "complete"]
+        if not complete:
+            return
+        last = complete[-1]
+        scored_id = self.ledger.reads.first_score(last.id).evaluator_id
+        if scored_id != self.evaluator.id:
+            self.report(
+                f"resume: evaluator changed since trial {last.trial_number} "
+                f"({scored_id} → {self.evaluator.id}); the minimiser has losses from both"
+            )
 
     def due_retries(self) -> Iterator[TrialRecord]:
         """Failed Trials with no Retry yet and a Retry due, oldest failure first."""
@@ -192,7 +229,7 @@ class TrialLifecycle:
                 self.report(f"resume: trial {trial.trial_number} was submitted but not recorded; adopted job {job_id}")
             self.ledger.record_submitted(trial.id, job_id)
         identity = TrialIdentity(trial.trial_number, trial.optuna_trial_number, trial.params, trial.retry_of)
-        return RunningTrial(trial.id, identity, prepared, job_id)
+        return RunningTrial(trial.id, identity, prepared, job_id, trial_frame.prepared_evaluator_id(trial_dir))
 
 
 def failure_classes(failed_trials: list[TrialRecord]) -> list[str]:

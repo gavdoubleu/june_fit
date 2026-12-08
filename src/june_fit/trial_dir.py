@@ -23,6 +23,8 @@ _RESULT_FILE = "result.json"
 _EXIT_CODES_FILE = "exit_codes.json"
 _STDOUT_FILE = "job.out"
 _STDERR_FILE = "job.err"
+_EVALUATOR_COMMAND_FILE = "evaluator_command"
+_EVALUATOR_SCRIPT_FILE = "evaluator_script"
 
 
 @dataclass(frozen=True)
@@ -54,6 +56,16 @@ class JobDir:
     @property
     def stderr(self) -> Path:
         return self.path / _STDERR_FILE
+
+    @property
+    def evaluator_command(self) -> Path:
+        """The id-form evaluate command prepare wrote: what the recorded Evaluator id hashes first."""
+        return self.path / _EVALUATOR_COMMAND_FILE
+
+    @property
+    def evaluator_script(self) -> Path:
+        """The evaluator script's bytes, copied by job.sh just before it evaluates."""
+        return self.path / _EVALUATOR_SCRIPT_FILE
 
     @property
     def log_files(self) -> tuple[Path, Path]:

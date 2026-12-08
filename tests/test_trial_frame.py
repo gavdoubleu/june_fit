@@ -1,13 +1,17 @@
-"""result.json parsing and how a finished job maps to complete or a failure class."""
+"""result.json parsing, how a finished job maps to complete or a failure class, and the evaluate step job.sh runs."""
 
 import json
 from types import SimpleNamespace
 
 import pytest
 
+from conftest import FitDir
+from june_fit import fit_spec, trial_frame
 from june_fit.backends import JobState, JobStatus
+from june_fit.evaluator import Evaluator
+from june_fit.renderer import RenderTarget
 from june_fit.trial_dir import TrialDir
-from june_fit.trial_frame import ResultError, collect, evaluator_id, read_result
+from june_fit.trial_frame import ResultError, collect, read_result
 
 
 def write_result(tmp_path, text):
@@ -92,99 +96,36 @@ def test_failed_job_with_result_is_still_model_failure(tmp_path):
     assert collect(TrialDir(tmp_path), JobStatus(JobState.FAILED, "evaluate command exited 1")).failure_class == "model"
 
 
-def evaluator_spec(workdir, evaluate, run_vars=None):
-    return SimpleNamespace(paths=SimpleNamespace(workdir=workdir), evaluate=evaluate, run_vars=run_vars or {})
+def evaluate_line(job_script_text):
+    """The command job.sh runs in its last subshell: the evaluate step."""
+    lines = job_script_text.splitlines()
+    return lines[len(lines) - 1 - lines[::-1].index("(") + 1]
 
 
-@pytest.mark.parametrize(
-    "evaluate",
-    [
-        "evaluate.py {trial_dir}",
-        "python evaluate.py {trial_dir}",
-        ".venv/bin/python evaluate.py {trial_dir}",
-        "{interpreter} evaluate.py {trial_dir}",
-        "uv run evaluate.py {trial_dir}",
-        "uv run --project . python scripts/../evaluate.py --trial {trial_dir}",
-    ],
-)
-def test_editing_the_evaluator_script_changes_evaluator_id(tmp_path, evaluate):
-    workdir = tmp_path / "work"
-    (workdir / ".venv/bin").mkdir(parents=True)
-    (workdir / "scripts").mkdir()
-    outside_python = tmp_path / "python"
-    outside_python.write_bytes(b"\x7fELF interpreter")
-    (workdir / ".venv/bin/python").symlink_to(outside_python)
-    script = workdir / "evaluate.py"
-    script.write_text("loss = 1\n")
-    spec = evaluator_spec(workdir, evaluate)
-    before = evaluator_id(spec)
-    script.write_text("loss = 2\n")
-    assert evaluator_id(spec) != before
+@pytest.fixture
+def quoting_spec(tmp_path):
+    """A fit whose run_var and Trial dirs (so trial_dir and result_path) need shell quoting."""
+    fit = FitDir(tmp_path / "it's fit")
+    fit.edit_fit(lambda fit_yaml: fit_yaml.update(
+        run_vars={**fit_yaml["run_vars"], "data_dir": "observed data"},
+        evaluate="python evaluate.py --data {data_dir} --run-dir {trial_dir} --out {result_path}",
+    ))
+    return fit_spec.load(fit.fit_path)
 
 
-def test_absolute_interpreter_does_not_hide_the_script(tmp_path):
-    interpreter = tmp_path / "opt/venv/bin/python"
-    interpreter.parent.mkdir(parents=True)
-    interpreter.write_bytes(b"\x7fELF interpreter")
-    workdir = tmp_path / "work"
-    workdir.mkdir()
-    script = workdir / "evaluate.py"
-    script.write_text("loss = 1\n")
-    spec = evaluator_spec(workdir, f"{interpreter} evaluate.py {{trial_dir}}")
-    before = evaluator_id(spec)
-    interpreter.write_bytes(b"\x7fELF other interpreter")
-    assert evaluator_id(spec) == before, "files outside workdir are not hashed"
-    script.write_text("loss = 2\n")
-    assert evaluator_id(spec) != before
+def test_job_script_runs_the_evaluators_own_command(quoting_spec):
+    evaluator = Evaluator.of(quoting_spec)
+    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator)
+    builtins = RenderTarget.trial(quoting_spec, prepared.trial_dir).builtins
+    assert evaluate_line(prepared.trial_dir.job_script.read_text()) == evaluator.command(builtins)
+    assert "'observed data'" in evaluator.command(builtins)
 
 
-def test_logs_and_data_the_evaluator_names_do_not_change_evaluator_id(tmp_path):
-    (tmp_path / "evaluate.py").write_text("loss = 1\n")
-    log, data = tmp_path / "eval.log", tmp_path / "observed.parquet"
-    log.write_text("trial 1\n")
-    data.write_bytes(b"rows")
-    spec = evaluator_spec(tmp_path, "python evaluate.py --data observed.parquet {trial_dir} >> eval.log")
-    before = evaluator_id(spec)
-    log.write_text("trial 1\ntrial 2\n")
-    data.write_bytes(b"more rows")
-    assert evaluator_id(spec) == before
-
-
-def test_editing_a_symlinked_script_outside_workdir_changes_evaluator_id(tmp_path):
-    shared_script = tmp_path / "shared/evaluate.py"
-    shared_script.parent.mkdir()
-    shared_script.write_text("loss = 1\n")
-    workdir = tmp_path / "work"
-    (workdir / ".venv/bin").mkdir(parents=True)
-    (tmp_path / "python").write_bytes(b"\x7fELF interpreter")
-    (workdir / ".venv/bin/python").symlink_to(tmp_path / "python")
-    (workdir / "evaluate.py").symlink_to("../shared/evaluate.py")
-    spec = evaluator_spec(workdir, ".venv/bin/python evaluate.py {trial_dir}")
-    before = evaluator_id(spec)
-    shared_script.write_text("loss = 2\n")
-    assert evaluator_id(spec) != before
-
-
-def test_changing_a_run_var_the_evaluate_command_uses_changes_evaluator_id(tmp_path):
-    (tmp_path / "evaluate.py").write_text("loss = 1\n")
-    evaluate = "python evaluate.py --data {data_dir} {trial_dir} {result_path}"
-    first_data = evaluator_spec(tmp_path, evaluate, {"data_dir": "data_v1"})
-    second_data = evaluator_spec(tmp_path, evaluate, {"data_dir": "data_v2"})
-    assert evaluator_id(first_data) != evaluator_id(second_data)
-
-
-def test_run_vars_the_evaluate_command_does_not_use_leave_evaluator_id_alone(tmp_path):
-    (tmp_path / "evaluate.py").write_text("loss = 1\n")
-    evaluate = "python evaluate.py {trial_dir} {result_path}"
-    without_run_vars = evaluator_spec(tmp_path, evaluate)
-    with_model_run_var = evaluator_spec(tmp_path, evaluate, {"world": "london"})
-    assert evaluator_id(with_model_run_var) == evaluator_id(without_run_vars)
-
-
-def test_script_named_through_a_run_var_is_hashed(tmp_path):
-    script = tmp_path / "evaluate.py"
-    script.write_text("loss = 1\n")
-    spec = evaluator_spec(tmp_path, "python {evaluator} {trial_dir}", {"evaluator": "evaluate.py"})
-    before = evaluator_id(spec)
-    script.write_text("loss = 2\n")
-    assert evaluator_id(spec) != before
+def test_rescore_job_script_runs_the_evaluators_own_command(quoting_spec):
+    evaluator = Evaluator.of(quoting_spec)
+    trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator)
+    trial = SimpleNamespace(trial_number=1, seed=7)
+    rescore_dir = trial_frame.prepare_rescore(quoting_spec, trial, evaluator)
+    trial_builtins = RenderTarget.trial(quoting_spec, TrialDir.of(quoting_spec, 1)).builtins
+    builtins = {**trial_builtins, "seed": 7, "result_path": str(rescore_dir.result)}
+    assert evaluate_line(rescore_dir.job_script.read_text()) == evaluator.command(builtins)

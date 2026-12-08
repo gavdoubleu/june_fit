@@ -5,10 +5,8 @@ result.json contract: {"loss": finite number, "status": "ok", "terms"?: ..., "di
 
 from __future__ import annotations
 
-import hashlib
 import json
 import math
-import os
 import shlex
 import shutil
 import subprocess
@@ -18,6 +16,7 @@ from typing import Any
 
 from june_fit import renderer
 from june_fit.backends import JobState, JobStatus
+from june_fit.evaluator import Evaluator, quote_values
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_dir import JobDir, TrialDir
 from june_fit.trial_store import TrialRecord
@@ -106,71 +105,11 @@ def collect(trial_dir: JobDir, status: JobStatus) -> Outcome:
     return Outcome(failure_class=INFRASTRUCTURE_FAILURE, failure_reason=f"{status.state.value}: {status.reason}")
 
 
-# Leading bytes of native executables (ELF, Mach-O, PE): interpreters, never the evaluator script.
-NATIVE_EXECUTABLE_MAGICS = (b"\x7fELF", b"\xfe\xed\xfa", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"MZ")
-SHELL_REDIRECTS = frozenset("<>")
-
-
-def evaluator_id(spec: FitSpec) -> str:
-    """Identifies the evaluator: its command with run_vars filled in, plus the bytes of its script.
-
-    Built-ins (trial_dir, result_path, ...) stay as placeholders, as they differ per Trial; a run_var
-    value it uses (`--data {data_dir}`) counts like a path written into the command.
-    The script is the first word naming a file under workdir, read through any symlink. A native
-    executable that resolves outside workdir is an interpreter (.venv/bin/python) and is passed over;
-    paths outside workdir (/opt/venv/bin/python), uv and placeholders never count. Only that one file
-    is read, so the contents of data files and logs it names (`--data obs.parquet >> eval.log`) do not
-    change the id.
-    """
-    evaluate = fill_run_vars(spec.evaluate, spec.run_vars)
-    digest = hashlib.sha256(evaluate.encode())
-    script = evaluator_script(spec.paths.workdir.resolve(), evaluate)
-    if script is not None:
-        digest.update(b"\0" + script.read_bytes())
-    return digest.hexdigest()[:16]
-
-
-class _KeepPlaceholders(dict):
-    def __missing__(self, name: str) -> str:
-        return "{" + name + "}"
-
-
-def fill_run_vars(command: str, run_vars: dict[str, Any]) -> str:
-    """Fill only run_var placeholders, shell-quoted as format_command does; built-ins are left as {name}."""
-    return command.format_map(_KeepPlaceholders({name: shlex.quote(str(value)) for name, value in run_vars.items()}))
-
-
-def evaluator_script(workdir: Path, evaluate: str) -> Path | None:
-    lexer = shlex.shlex(evaluate, posix=True, punctuation_chars=True)
-    lexer.whitespace_split = True
-    after_redirect = False
-    for token in lexer:
-        if set(token) <= set("();<>|&"):
-            after_redirect = bool(set(token) & SHELL_REDIRECTS)
-            continue
-        if after_redirect or "{" in token:
-            after_redirect = False
-            continue
-        named = workdir / token
-        if not Path(os.path.normpath(named)).is_relative_to(workdir) or not named.is_file():
-            continue
-        target = named.resolve()
-        if not target.is_relative_to(workdir) and is_native_executable(target):
-            continue
-        return target
-    return None
-
-
-def is_native_executable(path: Path) -> bool:
-    with path.open("rb") as file:
-        return file.read(4).startswith(NATIVE_EXECUTABLE_MAGICS)
-
-
 def job_name(spec: FitSpec, trial_number: int) -> str:
     return f"jf-{spec.name}-{trial_number}"
 
 
-def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: str) -> PreparedTrial:
+def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: Evaluator) -> PreparedTrial:
     """Render configs and write manifest.json and job.sh into a new trial dir.
 
     On a RenderError the trial dir is removed before the error is raised again. A trial dir
@@ -200,21 +139,30 @@ def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator:
         "params": values,
         "seed": spec.seed,
         "config_hash": report.config_hash,
-        "evaluator_id": evaluator,
+        "evaluator_id": evaluator.id,
         "model_version": model_version,
     }
     trial_dir.manifest.write_text(json.dumps(manifest, indent=2) + "\n")
-    trial_dir.job_script.write_text(job_script_text(spec, trial_dir, target.builtins))
+    trial_dir.evaluator_command.write_text(evaluator.id_command)
+    trial_dir.job_script.write_text(job_script_text(spec, trial_dir, target.builtins, evaluator))
     trial_dir.job_script.chmod(0o755)
     return PreparedTrial(trial_dir, name, report.config_hash, model_version)
 
 
+def prepared_evaluator_id(trial_dir: TrialDir) -> str | None:
+    """The Evaluator id the Trial was prepared under, from its manifest; None if unreadable or not recorded."""
+    try:
+        return json.loads(trial_dir.manifest.read_text()).get("evaluator_id")
+    except (OSError, ValueError):
+        return None
+
+
 def format_command(command: str, variables: dict[str, Any]) -> str:
     """Fill {name} placeholders with shell-quoted values."""
-    return command.format(**{name: shlex.quote(str(value)) for name, value in variables.items()})
+    return command.format(**quote_values(variables))
 
 
-def job_script_text(spec: FitSpec, trial_dir: TrialDir, builtins: dict[str, Any]) -> str:
+def job_script_text(spec: FitSpec, trial_dir: TrialDir, builtins: dict[str, Any], evaluator: Evaluator) -> str:
     """cd to workdir, run, then evaluate only if run exited 0; record both exit codes."""
     variables = {**spec.run_vars, **builtins}
     exit_codes = shlex.quote(str(trial_dir.exit_codes))
@@ -230,41 +178,41 @@ if [ "$run_exit" -ne 0 ]; then
     write_exit_codes "$run_exit" null
     exit "$run_exit"
 fi
-{evaluate_block(spec, variables)}"""
+{evaluate_block(evaluator, builtins, trial_dir)}"""
 
 
 def rescore_job_name(spec: FitSpec, trial_number: int, evaluator: str) -> str:
     return f"{job_name(spec, trial_number)}-rescore-{evaluator}"
 
 
-def prepare_rescore(spec: FitSpec, trial: TrialRecord, evaluator: str) -> JobDir:
+def prepare_rescore(spec: FitSpec, trial: TrialRecord, evaluator: Evaluator) -> JobDir:
     """Write an evaluate-only job.sh into the Trial's rescore dir for evaluator.
 
     The evaluator sees the Trial's own trial_dir, config_dir, seed and trial_id; only result_path
     points into the rescore dir, so the Trial's result.json and logs are left as they are.
     """
     trial_dir = TrialDir.of(spec, trial.trial_number)
-    rescore_dir = trial_dir.rescore(evaluator)
+    rescore_dir = trial_dir.rescore(evaluator.id)
     rescore_dir.path.mkdir(parents=True)
     builtins = {
         **renderer.RenderTarget.trial(spec, trial_dir).builtins,
         "seed": trial.seed,
         "result_path": str(rescore_dir.result),
     }
-    rescore_dir.job_script.write_text(rescore_script_text(spec, rescore_dir, builtins))
+    rescore_dir.evaluator_command.write_text(evaluator.id_command)
+    rescore_dir.job_script.write_text(rescore_script_text(spec, rescore_dir, builtins, evaluator))
     rescore_dir.job_script.chmod(0o755)
     return rescore_dir
 
 
-def rescore_script_text(spec: FitSpec, rescore_dir: JobDir, builtins: dict[str, Any]) -> str:
+def rescore_script_text(spec: FitSpec, rescore_dir: JobDir, builtins: dict[str, Any], evaluator: Evaluator) -> str:
     """cd to workdir and evaluate; the model is not run, so its exit code is recorded as 0."""
-    variables = {**spec.run_vars, **builtins}
     exit_codes = shlex.quote(str(rescore_dir.exit_codes))
     return f"""#!/usr/bin/env bash
 # june-fit rescore of {builtins["trial_id"]} of fit '{spec.name}': evaluate only.
 {write_exit_codes_function(exit_codes)}
 cd {shlex.quote(str(spec.paths.workdir))} || {{ write_exit_codes 0 1; exit 1; }}
-{evaluate_block(spec, variables)}"""
+{evaluate_block(evaluator, builtins, rescore_dir)}"""
 
 
 def write_exit_codes_function(exit_codes: str) -> str:
@@ -273,9 +221,18 @@ def write_exit_codes_function(exit_codes: str) -> str:
 }}"""
 
 
-def evaluate_block(spec: FitSpec, variables: dict[str, Any]) -> str:
-    return f"""(
-{format_command(spec.evaluate, variables)}
+def evaluate_block(evaluator: Evaluator, builtins: dict[str, Any], job_dir: JobDir) -> str:
+    """Copy the evaluator script into job_dir (the bytes that ran, for its recorded id), then evaluate.
+
+    A failed copy fails the evaluate step (a Model failure) without running it.
+    """
+    script = evaluator.script
+    copy_script = "" if script is None else (
+        f"cp -- {shlex.quote(str(script))} {shlex.quote(str(job_dir.evaluator_script))}"
+        " || { write_exit_codes 0 1; exit 1; }\n"
+    )
+    return f"""{copy_script}(
+{evaluator.command(builtins)}
 )
 evaluate_exit=$?
 write_exit_codes 0 "$evaluate_exit"

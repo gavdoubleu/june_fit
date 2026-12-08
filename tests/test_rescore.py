@@ -178,15 +178,16 @@ def test_failed_rescore_is_rescored_once_the_cause_is_fixed(finished_fit, capsys
 def test_rescore_job_left_running_by_an_interrupted_rescore_is_cancelled_and_run_again(finished_fit, capsys):
     from june_fit import fit_spec, trial_frame
     from june_fit.backends import LocalBackend
+    from june_fit.evaluator import Evaluator
 
     (finished_fit.parent / "evaluate.py").write_text(NEW_EVALUATOR_SCRIPT)
     spec = fit_spec.load(finished_fit)
-    evaluator = trial_frame.evaluator_id(spec)
+    evaluator = Evaluator.of(spec)
     with TrialStore(spec.paths.trial_root) as store:
         first_trial = store.trials()[0]
     rescore_dir = trial_frame.prepare_rescore(spec, first_trial, evaluator)
     rescore_dir.job_script.write_text("sleep 600\n")
-    job_name = trial_frame.rescore_job_name(spec, first_trial.trial_number, evaluator)
+    job_name = trial_frame.rescore_job_name(spec, first_trial.trial_number, evaluator.id)
     leftover_backend = LocalBackend(spec.paths.trial_root)
     job_id = leftover_backend.submit(rescore_dir.job_files(), job_name)
     capsys.readouterr()
@@ -255,3 +256,44 @@ def test_spec_hash_warnings_group_by_old_hash_cap_trial_numbers_and_skip_unknown
     )
     assert warnings[1].startswith("warning: Trial 20 ran under spec hash old-b, not current:")
     assert "may not match" in warnings[1]
+
+
+
+# The rescore of Trial 1 waits for a `release` file in workdir, so the test can edit the evaluator mid-rescore.
+GATED_EVALUATOR_SCRIPT = """\
+import os, sys, time
+if "trial-0001" in sys.argv[1]:
+    open("started-trial-0001", "w").close()
+    while not os.path.exists("release"):
+        time.sleep(0.02)
+""" + NEW_EVALUATOR_SCRIPT
+
+
+def test_evaluator_edited_mid_rescore_stops_starting_rescores_and_exits_non_zero(tmp_path, capsys):
+    import subprocess
+    import sys
+
+    from test_evaluator_drift import edit_evaluator, wait_for
+
+    fit_path = write_model_fit(tmp_path, n_trials=3)
+    assert main(["fit", str(fit_path)]) == 0
+    (tmp_path / "evaluate.py").write_text(GATED_EVALUATOR_SCRIPT)
+    rescorer = subprocess.Popen(
+        [sys.executable, "-m", "june_fit.cli", "rescore", str(fit_path)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    wait_for(lambda: (tmp_path / "started-trial-0001").exists())
+    old_id = current_evaluator(capsys, fit_path)
+    edit_evaluator(tmp_path)
+    new_id = current_evaluator(capsys, fit_path)
+    (tmp_path / "release").touch()
+    output, error = rescorer.communicate(timeout=60)
+    assert rescorer.returncode == 1, error
+    assert f"rescored 1 Trial(s) with evaluator {old_id}" in output, "Trial 1 ran the old evaluator, so is scored"
+    assert f"june-fit rescore: evaluator changed during the rescore ({old_id} → {new_id}); run rescore again" in error
+    assert not list((tmp_path / "trials").glob("trial-000[23]/rescore")), "no rescore started after the change"
+
+    assert main(["rescore", str(fit_path)]) == 0
+    assert best_json(capsys, fit_path)["unscored"] == []

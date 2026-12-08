@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, rescore, trial_frame, trial_store
+from june_fit.evaluator import Evaluator
 
 
 def validate(arguments: argparse.Namespace) -> int:
@@ -66,7 +67,7 @@ def fit(arguments: argparse.Namespace) -> int:
 
 def chosen_evaluator(spec: fit_spec.FitSpec, arguments: argparse.Namespace) -> tuple[str, bool]:
     """The evaluator_id to rank by, and whether it is the current evaluate command's."""
-    current = trial_frame.evaluator_id(spec)
+    current = Evaluator.of(spec).id
     chosen = arguments.evaluator_id or current
     return chosen, chosen == current
 
@@ -138,6 +139,13 @@ def rescore_trials(arguments: argparse.Namespace) -> int:
         print(f"june-fit rescore: {len(summary.failures)} Trial(s) not scored:", file=sys.stderr)
         for failure in summary.failures:
             print(f"  {failure}", file=sys.stderr)
+    if summary.evaluator_change is not None:
+        old_id, new_id = summary.evaluator_change
+        print(
+            f"june-fit rescore: evaluator changed during the rescore ({old_id} → {new_id}); run rescore again",
+            file=sys.stderr,
+        )
+    if summary.failures or summary.evaluator_change is not None:
         return 1
     return 0
 

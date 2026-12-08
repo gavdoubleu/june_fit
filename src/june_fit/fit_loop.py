@@ -62,6 +62,16 @@ class CircuitBreakerTripped(FitLoopError):
     """Too many failures in a row: submitting stopped so a systemic fault doesn't burn the allocation."""
 
 
+class EvaluatorChanged(FitLoopError):
+    """The Evaluator changed during the fit: scores from before and after are not comparable."""
+
+    def __init__(self, old_id: str, new_id: str):
+        super().__init__(
+            f"evaluator changed during the fit ({old_id} → {new_id}); stopped submitting. "
+            "Resume to continue under the new evaluator; rescore to score earlier Trials under it."
+        )
+
+
 @dataclass(frozen=True)
 class FitSummary:
     complete: int
@@ -151,6 +161,9 @@ class FitLoop:
 
     def fill_slots(self) -> None:
         while self.may_submit():
+            if (change := self.lifecycle.evaluator_change()) is not None:
+                self.stop_submitting(EvaluatorChanged(*change))
+                return
             try:
                 started = self.lifecycle.start()
             except trial_frame.TrialDirExists as error:
@@ -169,6 +182,8 @@ class FitLoop:
                 self.handle_end(end)
 
     def handle_end(self, end: TrialEnd) -> None:
+        if end.evaluator_change is not None and self.fatal is None:
+            self.stop_submitting(EvaluatorChanged(*end.evaluator_change))
         if end.complete:
             self.failures_in_a_row = 0
             return

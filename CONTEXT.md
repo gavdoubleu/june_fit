@@ -90,8 +90,12 @@ _Avoid_: walltime, timeout (unqualified)
 A new **Trial** with the same **Fit parameter** values as a failed one, linked back to it; a chain of **Retries** leads back to one original **Trial**.
 _Avoid_: rerun, resubmission
 
+**Evaluator**:
+The part of a **Backend** that scores a **Trial**: its evaluate command, with run_var values filled in, plus the script it runs. It reads the model's output and writes a loss where it is told, so the same **Trial** can be scored by more than one.
+_Avoid_: loss function (the loss is what it computes), scorer, evaluate script (the script is part of it)
+
 **Evaluator id**:
-Identifies the evaluator that produced a score: its evaluate command, with the run_var values it uses filled in, plus the bytes of its script. Changing any of these gives a new id; changing the contents of data files it reads does not.
+Identifies the **Evaluator** that produced a score: its evaluate command, with the run_var values it uses filled in, plus the bytes of its script. Changing any of these gives a new id; changing the contents of data files it reads does not.
 _Avoid_: evaluator version, loss version
 
 **Rescore**:
@@ -106,7 +110,10 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - A **Nation** contains one or more **Regions**; the **Fake SEIR backend** has 4 **Regions** in 2 **Nations**
 - A failed **Trial** is an **Infrastructure failure**, a **Timeout failure** or a **Model failure**; only the first two get a **Retry**
 - Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
+- A **Backend** has exactly one **Evaluator** at a time; changing it gives a new **Evaluator id**
 - A complete **Trial** has at most one score per **Evaluator id**; a **Rescore** adds one, never replaces one
+- A score is kept under the **Evaluator id** of the **Evaluator** that actually ran at its evaluate step, not the one the fit or **Rescore** started with
+- A fit or **Rescore** stops when its **Evaluator** changes under it; its running **Trials** are still collected
 - A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
 
 ## Flagged ambiguities

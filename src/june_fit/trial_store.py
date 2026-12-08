@@ -235,6 +235,8 @@ class TrialReads(Protocol):
 
     def scores(self) -> list[ScoreRecord]: ...
 
+    def first_score(self, trial_id: int) -> ScoreRecord: ...
+
     def next_trial_number(self) -> int: ...
 
     def count_complete(self) -> int: ...
@@ -441,14 +443,20 @@ class TrialStore:
                 raise TrialStoreError(f"no Trial with id {row['chain_id']}")
         return [to_record(row) for row in rows]
 
-    def told_loss(self, trial_id: int) -> float:
-        """The loss the fit told Optuna for a complete Trial: its first score."""
+    def first_score(self, trial_id: int) -> ScoreRecord:
+        """A complete Trial's first score: the one its fit recorded and told Optuna."""
         row = self.connection.execute(
-            "SELECT loss FROM scores WHERE trial_id = ? ORDER BY scored_at, rowid LIMIT 1", (trial_id,)
+            """SELECT trial_id, evaluator_id, loss, status, scored_at FROM scores
+               WHERE trial_id = ? ORDER BY scored_at, rowid LIMIT 1""",
+            (trial_id,),
         ).fetchone()
         if row is None:
             raise TrialStoreError(f"Trial {trial_id} has no score")
-        return row["loss"]
+        return ScoreRecord(**dict(row))
+
+    def told_loss(self, trial_id: int) -> float:
+        """The loss the fit told Optuna for a complete Trial: its first score."""
+        return self.first_score(trial_id).loss
 
     def unretried_failures(self) -> list[TrialRecord]:
         """Failed Trials with no Retry yet, oldest ended_at first."""

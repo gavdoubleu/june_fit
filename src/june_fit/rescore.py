@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 
 from june_fit import trial_frame
 from june_fit.backends import ExecutionBackend, make_backend
+from june_fit.evaluator import Evaluator, recorded_evaluator_id
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_dir import JobDir, TrialDir
 from june_fit.trial_lifecycle.ledger import ScoreLedger
@@ -36,6 +37,8 @@ class RescoreSummary:
     evaluator_id: str
     scored: int = 0
     failures: list[str] = field(default_factory=list)
+    # (rescorer's id, current id) once the Evaluator changed mid-rescore (ADR-0002); no more rescores start.
+    evaluator_change: tuple[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -51,18 +54,19 @@ class Rescorer:
         spec: FitSpec,
         ledger: ScoreLedger,
         backend: ExecutionBackend,
-        evaluator_id: str,
+        evaluator: Evaluator,
         report: Callable[[str], None],
     ):
         self.spec = spec
         self.ledger = ledger
         self.backend = backend
-        self.summary = RescoreSummary(evaluator_id)
+        self.evaluator = evaluator
+        self.summary = RescoreSummary(evaluator.id)
         self.report = report
 
     @property
     def evaluator_id(self) -> str:
-        return self.summary.evaluator_id
+        return self.evaluator.id
 
     def unscored(self) -> list[TrialRecord]:
         """Complete Trials with no score from the current evaluator, by Trial number."""
@@ -76,6 +80,12 @@ class Rescorer:
         running: list[RescoreJob] = []
         while waiting or running:
             while waiting and len(running) < self.spec.execution.max_concurrent:
+                current_id = Evaluator.of(self.spec).id
+                if self.summary.evaluator_change is None and current_id != self.evaluator_id:
+                    self.summary.evaluator_change = (self.evaluator_id, current_id)
+                if self.summary.evaluator_change is not None:
+                    waiting.clear()
+                    break
                 running.append(self.start(waiting.popleft()))
             time.sleep(self.spec.execution.poll_interval)
             for job in list(running):
@@ -97,7 +107,7 @@ class Rescorer:
                 )
                 self.cancel_and_wait(leftover_job_id)
             shutil.rmtree(rescore_dir.path)
-        rescore_dir = trial_frame.prepare_rescore(self.spec, trial, self.evaluator_id)
+        rescore_dir = trial_frame.prepare_rescore(self.spec, trial, self.evaluator)
         return RescoreJob(trial, rescore_dir, self.backend.submit(rescore_dir.job_files(), job_name))
 
     def cancel_and_wait(self, job_id: str) -> None:
@@ -114,6 +124,15 @@ class Rescorer:
             self.report(f"rescore failed: {failure}")
             return
         result = outcome.result
+        scored_id = recorded_evaluator_id(job.rescore_dir) or self.evaluator_id
+        if scored_id != self.evaluator_id:
+            # Discarded, not recorded: a score under scored_id may already exist for this Trial.
+            change = f"({self.evaluator_id} → {scored_id})"
+            failure = f"trial {job.trial.trial_number}: evaluator changed during the rescore {change}; not scored"
+            self.summary.failures.append(failure)
+            self.summary.evaluator_change = self.summary.evaluator_change or (self.evaluator_id, scored_id)
+            self.report(f"rescore failed: {failure}")
+            return
         self.ledger.record_score(job.trial.id, self.evaluator_id, result.loss, result.status, result.terms)
         self.summary.scored += 1
 
@@ -140,6 +159,6 @@ def spec_hash_warnings(trials: Iterable[TrialRecord], current_hash: str) -> list
 def run_rescore(spec: FitSpec, report: Callable[[str], None] = print) -> RescoreSummary:
     if not (spec.paths.trial_root / DATABASE_FILE).exists():
         raise TrialStoreError(f"no Trial database in {spec.paths.trial_root}; nothing to rescore")
-    evaluator_id = trial_frame.evaluator_id(spec)
+    evaluator = Evaluator.of(spec)
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
-        return Rescorer(spec, ScoreLedger(store), make_backend(spec), evaluator_id, report).run()
+        return Rescorer(spec, ScoreLedger(store), make_backend(spec), evaluator, report).run()

@@ -75,6 +75,9 @@ class InterruptingLifecycle:
     def start(self):
         return self.called("start", self.lifecycle.start())
 
+    def evaluator_change(self):
+        return self.lifecycle.evaluator_change()
+
     def poll_trial(self, running):
         end = self.lifecycle.poll_trial(running)
         return end if end is None else self.called("finish", end)
