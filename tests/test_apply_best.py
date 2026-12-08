@@ -58,25 +58,14 @@ def test_apply_best_renders_best_trial_config_into_out_dir(finished_fit, tmp_pat
     assert f"model: {out_dir}/model.yaml\n" in (out_dir / "paths.yaml").read_text()
 
 
-def test_apply_best_refuses_non_empty_out_dir_without_force(finished_fit, tmp_path, capsys):
+def test_apply_best_refuses_non_empty_out_dir(finished_fit, tmp_path, capsys):
     out_dir = tmp_path / "best"
     out_dir.mkdir()
     (out_dir / "old.txt").write_text("keep me\n")
     assert main(["apply-best", str(finished_fit), "--out", str(out_dir)]) == 1
     error = capsys.readouterr().err
-    assert "not empty" in error and "--force" in error
+    assert "not empty" in error and "remove it first" in error
     assert [path.name for path in out_dir.iterdir()] == ["old.txt"]
-
-
-def test_apply_best_force_replaces_non_empty_out_dir(finished_fit, tmp_path, capsys):
-    best = best_json(capsys, finished_fit)
-    out_dir = tmp_path / "best"
-    out_dir.mkdir()
-    (out_dir / "old.txt").write_text("stale\n")
-    assert main(["apply-best", str(finished_fit), "--out", str(out_dir), "--force"]) == 0
-    assert not (out_dir / "old.txt").exists()
-    assert_same_config_apart_from_paths(out_dir, finished_fit, best["trial_number"])
-    assert [path.name for path in out_dir.parent.iterdir()] == ["best"], "no staging or backup dir left behind"
 
 
 def test_apply_best_without_scored_trial_fails(tmp_path, capsys):
@@ -113,23 +102,29 @@ def test_render_unknown_trial_fails(finished_fit, tmp_path, capsys):
     assert not (tmp_path / "trial").exists()
 
 
-@pytest.mark.parametrize("relative_out", [".", ".."])
-def test_apply_best_force_refuses_dir_holding_fit(tmp_path, relative_out, capsys):
-    fit_path = write_model_fit(tmp_path / "fit")
-    assert main(["fit", str(fit_path)]) == 0
-    before = sorted(path.name for path in fit_path.parent.iterdir())
-    out_dir = (fit_path.parent / relative_out).resolve()
-    assert main(["apply-best", str(fit_path), "--out", str(out_dir), "--force"]) == 1
-    assert "refusing to replace" in capsys.readouterr().err
-    assert sorted(path.name for path in fit_path.parent.iterdir()) == before
-
-
-def test_apply_best_force_refuses_dir_inside_trial_root(finished_fit, capsys):
+def test_apply_best_refuses_existing_trial_dir(finished_fit, capsys):
     out_dir = trial_dir(finished_fit, 1)
     before = sorted(path.name for path in out_dir.iterdir())
-    assert main(["apply-best", str(finished_fit), "--out", str(out_dir), "--force"]) == 1
+    assert main(["apply-best", str(finished_fit), "--out", str(out_dir)]) == 1
     assert "inside trial_root" in capsys.readouterr().err
     assert sorted(path.name for path in out_dir.iterdir()) == before
+
+
+@pytest.mark.parametrize("relative_out", ["trials/trial-0099", "trials/new"])
+def test_apply_best_refuses_new_dir_inside_trial_root(finished_fit, relative_out, capsys):
+    out_dir = finished_fit.parent / relative_out
+    assert main(["apply-best", str(finished_fit), "--out", str(out_dir)]) == 1
+    assert "inside trial_root" in capsys.readouterr().err
+    assert not out_dir.exists()
+
+
+def test_apply_best_refuses_dir_inside_template_dir(finished_fit, capsys):
+    template_dir = finished_fit.parent / "templates"
+    before = {path: path.read_bytes() for path in template_dir.rglob("*") if path.is_file()}
+    assert main(["apply-best", str(finished_fit), "--out", str(template_dir / "best")]) == 1
+    assert "inside the template dir" in capsys.readouterr().err
+    assert {path: path.read_bytes() for path in template_dir.rglob("*") if path.is_file()} == before
+    assert not (template_dir / "best").exists()
 
 
 def test_apply_best_refuses_changed_spec(tmp_path, capsys):
@@ -156,29 +151,12 @@ def test_apply_best_unreadable_out_dir_is_clean_error(finished_fit, tmp_path, ca
         out_dir.chmod(0o700)
 
 
-def test_swap_without_replace_keeps_dir_filled_during_render(tmp_path):
+def test_swap_keeps_dir_filled_during_render(tmp_path):
     staging = tmp_path / "staging"
     staging.mkdir()
     out_dir = tmp_path / "out"
     out_dir.mkdir()
     (out_dir / "arrived.txt").write_text("written by another process\n")
     with pytest.raises(renderer.RenderError, match="became non-empty"):
-        renderer.swap_into_place(staging, out_dir, replace=False)
+        renderer.swap_into_place(staging, out_dir)
     assert (out_dir / "arrived.txt").read_text() == "written by another process\n"
-
-
-def test_swap_reports_backup_it_could_not_remove(tmp_path, monkeypatch):
-    staging = tmp_path / "staging"
-    staging.mkdir()
-    (staging / "new.txt").write_text("new\n")
-    out_dir = tmp_path / "out"
-    out_dir.mkdir()
-    (out_dir / "old.txt").write_text("old\n")
-
-    def failing_rmtree(path, *positional, **keywords):
-        raise PermissionError(f"cannot remove {path}")
-
-    monkeypatch.setattr(renderer.shutil, "rmtree", failing_rmtree)
-    with pytest.raises(renderer.RenderError, match=r"replaced dir was left at .*\.out\.old-"):
-        renderer.swap_into_place(staging, out_dir, replace=True)
-    assert (out_dir / "new.txt").is_file()

@@ -152,3 +152,35 @@ def test_render_rejects_bad_values(fit_dir, tmp_path, values, message):
     with pytest.raises(renderer.RenderError, match=re.escape(message)):
         renderer.render(spec, values, trial_builtins(config_dir), config_dir)
     assert not config_dir.exists()
+
+
+def template_state(fit_dir) -> tuple[set[str], str]:
+    return tree(fit_dir.template_dir), fit_spec.load(fit_dir.fit_path).spec_hash()
+
+
+@pytest.mark.parametrize("relative_out", ["new", "disease", "."], ids=["new subdir", "template subdir", "template dir"])
+def test_render_refuses_out_dir_inside_template_dir(fit_dir, relative_out):
+    # With template dir refs allowed, the leak guard does not catch a config_dir inside the template dir.
+    fit_dir.edit_fit(lambda fit: fit.update(allow_template_dir_refs=True))
+    spec = fit_spec.load(fit_dir.fit_path)
+    before = template_state(fit_dir)
+    out_dir = fit_dir.template_dir / relative_out
+    with pytest.raises(renderer.RenderError, match="inside the template dir"):
+        renderer.render(spec, spec.initial_values(), trial_builtins(out_dir), out_dir)
+    assert template_state(fit_dir) == before
+    assert not (fit_dir.template_dir / "new").exists()
+
+
+@pytest.mark.parametrize("relative_out", ["trials", "trials/trial-0007", "trials/trial-0007/config"])
+def test_render_out_refuses_dir_inside_trial_root(fit_dir, relative_out, capsys):
+    out_dir = fit_dir.root / relative_out
+    assert render_out(fit_dir, out_dir) == 1
+    assert "inside trial_root" in capsys.readouterr().err
+    assert not (fit_dir.root / "trials" / "trial-0007").exists()
+
+
+def test_fit_owned_render_may_use_trial_root(fit_dir):
+    spec = fit_spec.load(fit_dir.fit_path)
+    config_dir = spec.paths.trial_root / "trial-0001" / "config"
+    renderer.render(spec, spec.initial_values(), trial_builtins(config_dir), config_dir, fit_owned=True)
+    assert (config_dir / "simulation.yaml").is_file()

@@ -13,7 +13,10 @@ import signal
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Protocol
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from june_fit.fit_spec import FitSpec
 
 EXIT_CODES_FILE = "exit_codes.json"
 STDOUT_FILE = "job.out"
@@ -153,6 +156,13 @@ class LocalBackend:
         staging = path.with_name(path.name + ".tmp")
         staging.write_text(json.dumps(record))
         os.replace(staging, path)
+
+
+def make_backend(spec: FitSpec) -> ExecutionBackend:
+    """The backend spec.execution names; fit_spec has already refused any name not in BACKENDS."""
+    if spec.execution.backend == "local":
+        return LocalBackend(spec.paths.trial_root)
+    raise ValueError(f"no factory for execution backend {spec.execution.backend!r}")
 
 
 def read_record(record_path: Path) -> dict | None:

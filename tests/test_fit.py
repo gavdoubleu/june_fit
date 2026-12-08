@@ -11,7 +11,7 @@ import yaml
 from optuna.storages.journal import JournalFileBackend, JournalStorage
 
 from june_fit.cli import main
-from june_fit.trial_store import TrialStore
+from june_fit.trial_store import FINAL_STATES, TrialStore
 
 MODEL_SCRIPT = """\
 import json, sys, yaml
@@ -131,3 +131,36 @@ def test_unknown_sampler_is_refused(tmp_path, capsys):
     assert main(["fit", str(fit_path)]) == 1
     assert "no Optuna sampler called 'NoSuchSampler'" in capsys.readouterr().err
     assert not list((tmp_path / "trials").glob("trial-*"))
+
+
+def test_stray_trial_dir_stops_fit_cleanly_and_is_kept(tmp_path, capsys):
+    fit_path = write_model_fit(tmp_path, n_trials=4)
+    stray = tmp_path / "trials" / "trial-0003"
+    stray.mkdir(parents=True)
+    (stray / "mine.txt").write_text("user file")
+    assert main(["fit", str(fit_path)]) == 1
+    error = capsys.readouterr().err
+    assert "trial-0003" in error and "already exists" in error and "next fit removes" in error
+    assert (stray / "mine.txt").read_text() == "user file"
+    with TrialStore(tmp_path / "trials") as store:
+        assert [trial.trial_number for trial in store.trials()] == [1, 2]
+    (stray / "mine.txt").unlink()
+    stray.rmdir()
+    assert main(["fit", str(fit_path)]) == 0
+    with TrialStore(tmp_path / "trials") as store:
+        assert [trial.trial_number for trial in store.trials()] == [1, 2, 3, 4]
+
+
+def test_stray_trial_dir_drains_running_trials(tmp_path, capsys):
+    fit_path = write_model_fit(tmp_path, n_trials=4)
+    fit = yaml.safe_load(fit_path.read_text())
+    fit["execution"]["max_concurrent"] = 2
+    fit_path.write_text(yaml.safe_dump(fit))
+    (tmp_path / "trials" / "trial-0004").mkdir(parents=True)
+    assert main(["fit", str(fit_path)]) == 1
+    captured = capsys.readouterr()
+    assert "trial-0004" in captured.err and "draining" in captured.out
+    with TrialStore(tmp_path / "trials") as store:
+        trials = store.trials()
+    assert [trial.trial_number for trial in trials] == [1, 2, 3]
+    assert all(trial.state in FINAL_STATES for trial in trials)

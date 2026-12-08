@@ -28,6 +28,10 @@ INFRASTRUCTURE_FAILURE = "infrastructure"
 TIMEOUT_FAILURE = "timeout"
 
 
+class TrialDirExists(Exception):
+    """The next Trial's dir is already there, though no Trial is recorded for it."""
+
+
 class ResultError(Exception):
     """result.json is missing or does not meet the contract; the message says why."""
 
@@ -103,21 +107,6 @@ def collect(trial_dir: Path, status: JobStatus) -> Outcome:
     return Outcome(failure_class=INFRASTRUCTURE_FAILURE, failure_reason=f"{status.state.value}: {status.reason}")
 
 
-def retry_policy(failure_class: str, earlier_classes: list[str], max_retries: int) -> tuple[str, bool]:
-    """The failure class to record and whether to retry, given the classes of the Trials it retries.
-
-    Infrastructure failures retry with the same params until max_retries retries have run;
-    a TIMEOUT retries once and a second one counts as a Model failure; Model failures never retry.
-    """
-    if failure_class == TIMEOUT_FAILURE:
-        if TIMEOUT_FAILURE in earlier_classes:
-            return MODEL_FAILURE, False
-        return TIMEOUT_FAILURE, True
-    if failure_class == INFRASTRUCTURE_FAILURE:
-        return INFRASTRUCTURE_FAILURE, len(earlier_classes) < max_retries
-    return MODEL_FAILURE, False
-
-
 # Leading bytes of native executables (ELF, Mach-O, PE): interpreters, never the evaluator script.
 NATIVE_EXECUTABLE_MAGICS = (b"\x7fELF", b"\xfe\xed\xfa", b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"MZ")
 SHELL_REDIRECTS = frozenset("<>")
@@ -132,7 +121,7 @@ def evaluator_id(spec: FitSpec) -> str:
     is read, so data files and logs it names (`--data obs.parquet >> eval.log`) do not change the id.
     """
     digest = hashlib.sha256(spec.evaluate.encode())
-    script = evaluator_script(spec.workdir.resolve(), spec.evaluate)
+    script = evaluator_script(spec.paths.workdir.resolve(), spec.evaluate)
     if script is not None:
         digest.update(b"\0" + script.read_bytes())
     return digest.hexdigest()[:16]
@@ -169,7 +158,7 @@ def job_name(spec: FitSpec, trial_number: int) -> str:
 
 
 def trial_dir_for(spec: FitSpec, trial_number: int) -> Path:
-    return spec.trial_root / f"trial-{trial_number:04d}"
+    return spec.paths.trial_root / f"trial-{trial_number:04d}"
 
 
 def builtins_for(spec: FitSpec, trial_dir: Path) -> dict[str, Any]:
@@ -184,13 +173,21 @@ def builtins_for(spec: FitSpec, trial_dir: Path) -> dict[str, Any]:
 def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: str) -> PreparedTrial:
     """Render configs and write manifest.json and job.sh into a new trial dir.
 
-    On a RenderError the trial dir is removed before the error is raised again.
+    On a RenderError the trial dir is removed before the error is raised again. A trial dir
+    already there is not touched here: TrialDirExists is raised instead. The next fit's resume
+    removes it as a dir rendered but never recorded.
     """
     trial_dir = trial_dir_for(spec, trial_number)
-    trial_dir.mkdir(parents=True)
+    try:
+        trial_dir.mkdir(parents=True)
+    except FileExistsError as error:
+        raise TrialDirExists(
+            f"{trial_dir} already exists, but no Trial {trial_number} is recorded; move it out of "
+            f"{spec.paths.trial_root} to keep it, as the next fit removes unrecorded trial dirs when it resumes"
+        ) from error
     builtins = builtins_for(spec, trial_dir)
     try:
-        report = renderer.render(spec, values, builtins, trial_dir / "config")
+        report = renderer.render(spec, values, builtins, trial_dir / "config", fit_owned=True)
     except renderer.RenderError:
         shutil.rmtree(trial_dir, ignore_errors=True)
         raise
@@ -227,7 +224,7 @@ def job_script_text(spec: FitSpec, builtins: dict[str, Any]) -> str:
 write_exit_codes() {{
     printf '{{"run": %s, "evaluate": %s}}\\n' "$1" "$2" > {exit_codes}.tmp && mv {exit_codes}.tmp {exit_codes}
 }}
-cd {shlex.quote(str(spec.workdir))} || {{ write_exit_codes 1 null; exit 1; }}
+cd {shlex.quote(str(spec.paths.workdir))} || {{ write_exit_codes 1 null; exit 1; }}
 (
 {format_command(spec.run, variables)}
 )
@@ -251,7 +248,7 @@ def read_model_version(spec: FitSpec) -> str | None:
         return None
     try:
         completed = subprocess.run(
-            spec.model_version_command, shell=True, cwd=spec.workdir, capture_output=True, text=True, timeout=60
+            spec.model_version_command, shell=True, cwd=spec.paths.workdir, capture_output=True, text=True, timeout=60
         )
     except (OSError, subprocess.TimeoutExpired) as error:
         return f"error: {error}"

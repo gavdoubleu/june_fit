@@ -50,7 +50,7 @@ def build_sampler(spec: FitSpec, seed_offset: int = 0) -> optuna.samplers.BaseSa
 
 class Minimiser:
     def __init__(self, spec: FitSpec, study_name: str):
-        journal_path = str(spec.trial_root / JOURNAL_FILE)
+        journal_path = str(spec.paths.trial_root / JOURNAL_FILE)
         storage = JournalStorage(JournalFileBackend(journal_path, lock_obj=JournalFileOpenLock(journal_path)))
         optuna.logging.set_verbosity(optuna.logging.WARNING)
         self.study = optuna.create_study(

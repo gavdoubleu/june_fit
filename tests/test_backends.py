@@ -1,12 +1,63 @@
-"""LocalBackend runs job.sh scripts and reports normalised states."""
+"""LocalBackend runs job.sh scripts and reports normalised states; FakeBackend runs nothing."""
 
 import json
 import time
+from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from june_fit.backends import JobState, LocalBackend
+from june_fit.backends import JobState, JobStatus, LocalBackend
+from june_fit.trial_frame import RESULT_FILE
+
+
+@dataclass(frozen=True)
+class Submission:
+    job_id: str
+    job_name: str
+    job_script: Path
+
+
+class FakeBackend:
+    """In-memory ExecutionBackend for other test modules: a job runs until finish() is called.
+
+    Every submission is logged. A job this backend never saw polls UNKNOWN, so a fresh FakeBackend
+    models a backend that has forgotten its jobs.
+    """
+
+    def __init__(self):
+        self.submissions: list[Submission] = []
+        self.statuses: dict[str, JobStatus] = {}
+
+    def submit(self, job_script: Path, job_name: str) -> str:
+        job_id = f"fake-{len(self.submissions) + 1}"
+        self.submissions.append(Submission(job_id, job_name, Path(job_script)))
+        self.statuses[job_id] = JobStatus(JobState.RUNNING)
+        return job_id
+
+    def poll(self, job_id: str) -> JobStatus:
+        return self.statuses.get(job_id, JobStatus(JobState.UNKNOWN, f"no record of fake job {job_id}"))
+
+    def cancel(self, job_id: str) -> None:
+        if job_id in self.statuses and not self.statuses[job_id].state.finished:
+            self.statuses[job_id] = JobStatus(JobState.CANCELLED, "cancelled by june-fit")
+
+    def find_by_name(self, job_name: str) -> str | None:
+        found = [submission.job_id for submission in self.submissions if submission.job_name == job_name]
+        return found[-1] if found else None
+
+    def finish(self, job_id: str, state: JobState, reason: str = "", loss: float | None = None) -> None:
+        """End a job in state; with a loss, the job first writes a valid result file beside its script."""
+        if loss is not None:
+            job_dir = self.submission(job_id).job_script.parent
+            (job_dir / RESULT_FILE).write_text(json.dumps({"status": "ok", "loss": loss}))
+        self.statuses[job_id] = JobStatus(state, reason)
+
+    def submission(self, job_id: str) -> Submission:
+        return next(submission for submission in self.submissions if submission.job_id == job_id)
+
+    def job_names(self) -> list[str]:
+        return [submission.job_name for submission in self.submissions]
 
 
 def wait_until_finished(backend, job_id, timeout=10.0):
@@ -121,3 +172,35 @@ def test_crash_while_writing_registry_leaves_no_unreadable_record(tmp_path, monk
     assert LocalBackend(tmp_path / "state").find_by_name("jf-toy-1") == job_id
     backend.cancel(job_id)
     assert wait_until_finished(backend, job_id).state is JobState.CANCELLED
+
+
+# FakeBackend
+
+
+def test_fake_job_runs_until_finished_and_writes_its_result(tmp_path):
+    backend = FakeBackend()
+    script = tmp_path / "job.sh"
+    job_id = backend.submit(script, "jf-toy-1")
+    assert backend.poll(job_id).state is JobState.RUNNING
+    backend.finish(job_id, JobState.SUCCEEDED, loss=1.5)
+    assert backend.poll(job_id).state is JobState.SUCCEEDED
+    assert json.loads((tmp_path / RESULT_FILE).read_text()) == {"status": "ok", "loss": 1.5}
+    assert backend.job_names() == ["jf-toy-1"]
+    assert backend.find_by_name("jf-toy-1") == job_id
+
+
+def test_fresh_fake_backend_has_forgotten_every_job(tmp_path):
+    job_id = FakeBackend().submit(tmp_path / "job.sh", "jf-toy-1")
+    forgetful = FakeBackend()
+    assert forgetful.poll(job_id).state is JobState.UNKNOWN
+    assert forgetful.find_by_name("jf-toy-1") is None
+
+
+def test_fake_cancel_ends_a_running_job_only(tmp_path):
+    backend = FakeBackend()
+    running, finished = backend.submit(tmp_path / "a.sh", "a"), backend.submit(tmp_path / "b.sh", "b")
+    backend.finish(finished, JobState.FAILED, "exit 1")
+    backend.cancel(running)
+    backend.cancel(finished)
+    assert backend.poll(running).state is JobState.CANCELLED
+    assert backend.poll(finished).state is JobState.FAILED

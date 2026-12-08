@@ -17,7 +17,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
 DATABASE_FILE = "trials.sqlite"
 LOCK_FILE = "fit.lock"
@@ -60,6 +60,7 @@ CREATE TABLE IF NOT EXISTS scores (
     scored_at TEXT NOT NULL,
     UNIQUE (trial_id, evaluator_id)
 );
+CREATE INDEX IF NOT EXISTS trials_retry_of ON trials(retry_of);
 """
 
 NEXT_STATES = {
@@ -179,6 +180,16 @@ class FitLock:
 
 
 @dataclass(frozen=True)
+class TrialIdentity:
+    """Who a Trial is, fixed when it is asked: its numbers, its params and the Trial it retries."""
+
+    trial_number: int
+    optuna_trial_number: int
+    params: dict[str, Any]
+    retry_of: int | None = None
+
+
+@dataclass(frozen=True)
 class TrialRecord:
     id: int
     trial_number: int
@@ -213,6 +224,26 @@ class ScoredTrial:
     trial: TrialRecord
     loss: float
     evaluator_id: str
+
+
+class TrialReads(Protocol):
+    """Read-only view of the Trial database: what a ledger hands out so nothing else can write."""
+
+    def trials(self) -> list[TrialRecord]: ...
+
+    def trial(self, trial_id: int) -> TrialRecord: ...
+
+    def scores(self) -> list[ScoreRecord]: ...
+
+    def next_trial_number(self) -> int: ...
+
+    def count_complete(self) -> int: ...
+
+    def change_count(self) -> int: ...
+
+    def retry_chain(self, trial_id: int) -> list[TrialRecord]: ...
+
+    def unretried_failures(self) -> list[TrialRecord]: ...
 
 
 def now() -> str:
@@ -262,32 +293,30 @@ class TrialStore:
 
     def add_rendered(
         self,
-        trial_number: int,
-        optuna_trial_number: int,
+        identity: TrialIdentity,
+        *,
         study_name: str,
-        params: dict[str, Any],
         seed: int,
+        spec_hash: str,
         job_name: str,
         config_hash: str | None,
-        spec_hash: str,
         model_version: str | None,
-        retry_of: int | None = None,
     ) -> int:
         cursor = self.connection.execute(
             """INSERT INTO trials (trial_number, optuna_trial_number, study_name, params, seed, state,
                    job_name, config_hash, spec_hash, model_version, retry_of, host, rendered_at)
                VALUES (?, ?, ?, ?, ?, 'rendered', ?, ?, ?, ?, ?, ?, ?)""",
             (
-                trial_number,
-                optuna_trial_number,
+                identity.trial_number,
+                identity.optuna_trial_number,
                 study_name,
-                json.dumps(params),
+                json.dumps(identity.params),
                 seed,
                 job_name,
                 config_hash,
                 spec_hash,
                 model_version,
-                retry_of,
+                identity.retry_of,
                 socket.gethostname(),
                 now(),
             ),
@@ -296,20 +325,24 @@ class TrialStore:
 
     def add_render_failed(
         self,
-        trial_number: int,
-        optuna_trial_number: int,
+        identity: TrialIdentity,
+        *,
         study_name: str,
-        params: dict[str, Any],
         seed: int,
-        job_name: str,
         spec_hash: str,
+        job_name: str,
         failure_reason: str,
-        retry_of: int | None = None,
     ) -> int:
         """Record a Trial whose configs failed to render: a Model failure that never had a job."""
         with self.transaction():
             trial_id = self.add_rendered(
-                trial_number, optuna_trial_number, study_name, params, seed, job_name, None, spec_hash, None, retry_of
+                identity,
+                study_name=study_name,
+                seed=seed,
+                spec_hash=spec_hash,
+                job_name=job_name,
+                config_hash=None,
+                model_version=None,
             )
             self.mark_failed(trial_id, "model", failure_reason)
         return trial_id
@@ -380,14 +413,26 @@ class TrialStore:
             raise TrialStoreError(f"no Trial with id {trial_id}")
         return to_record(row)
 
-    def retried_trials(self, trial_id: int) -> list[TrialRecord]:
-        """The Trials this one retries, following retry_of back to the original; oldest first."""
-        chain = []
-        retry_of = self.trial(trial_id).retry_of
-        while retry_of is not None:
-            chain.append(self.trial(retry_of))
-            retry_of = chain[-1].retry_of
-        return chain[::-1]
+    def retry_chain(self, trial_id: int) -> list[TrialRecord]:
+        """This Trial and the Trials it retries, following retry_of back to the original; oldest first.
+
+        Raises TrialStoreError if the Trial, or any Trial its chain links to, is missing.
+        """
+        rows = self.connection.execute(
+            """WITH RECURSIVE chain(id, depth) AS (
+                   SELECT ?, 0
+                   UNION ALL
+                   SELECT trials.retry_of, chain.depth + 1 FROM trials JOIN chain ON trials.id = chain.id
+                   WHERE trials.retry_of IS NOT NULL
+               )
+               SELECT chain.id AS chain_id, trials.* FROM chain LEFT JOIN trials ON trials.id = chain.id
+               ORDER BY chain.depth DESC""",
+            (trial_id,),
+        ).fetchall()
+        for row in rows:
+            if row["id"] is None:
+                raise TrialStoreError(f"no Trial with id {row['chain_id']}")
+        return [to_record(row) for row in rows]
 
     def told_loss(self, trial_id: int) -> float:
         """The loss the fit told Optuna for a complete Trial: its first score."""
@@ -398,9 +443,14 @@ class TrialStore:
             raise TrialStoreError(f"Trial {trial_id} has no score")
         return row["loss"]
 
-    def is_retried(self, trial_id: int) -> bool:
-        row = self.connection.execute("SELECT 1 FROM trials WHERE retry_of = ? LIMIT 1", (trial_id,)).fetchone()
-        return row is not None
+    def unretried_failures(self) -> list[TrialRecord]:
+        """Failed Trials with no Retry yet, oldest ended_at first."""
+        rows = self.connection.execute(
+            """SELECT * FROM trials AS failed WHERE state = 'failed'
+               AND NOT EXISTS (SELECT 1 FROM trials AS retry WHERE retry.retry_of = failed.id)
+               ORDER BY ended_at, id"""
+        ).fetchall()
+        return [to_record(row) for row in rows]
 
     def count_complete(self) -> int:
         (count,) = self.connection.execute("SELECT COUNT(*) FROM trials WHERE state = 'complete'").fetchone()

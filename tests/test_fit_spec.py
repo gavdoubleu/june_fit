@@ -87,14 +87,14 @@ def test_paths_resolved_absolute_against_fit_dir(fit_dir, monkeypatch, tmp_path)
     fit_dir.edit_fit(lambda fit: fit.update(workdir="run_here"))
     monkeypatch.chdir(tmp_path)
     spec = fit_spec.load("fit/fit.yaml")
-    assert spec.workdir == fit_dir.root / "run_here"
-    assert spec.trial_root == fit_dir.root / "trials"
-    assert spec.template_dir == fit_dir.template_dir
+    assert spec.paths.workdir == fit_dir.root / "run_here"
+    assert spec.paths.trial_root == fit_dir.root / "trials"
+    assert spec.paths.template_dir == fit_dir.template_dir
 
 
 def test_defaults(fit_dir):
     spec = fit_spec.load(fit_dir.fit_path)
-    assert spec.workdir == fit_dir.root
+    assert spec.paths.workdir == fit_dir.root
     assert spec.parameters["infectiousness_scale"].scale == "linear"
     assert spec.parameters["ignition_offset"].type == "int"
     assert spec.initial_values() == {"infectiousness_scale": 39.8, "seed_multiplier": 1.0, "ignition_offset": 0}

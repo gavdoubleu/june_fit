@@ -4,8 +4,8 @@ Files matched by the spec's render_glob (patterns relative to the template dir r
 as for Path.glob) are rendered with Jinja2 under StrictUndefined; every other file is
 copied byte for byte. Rendered files are checked (YAML parse, leak guard) and every
 declaration must be used; the result is hashed (config_hash). Output is built in a staging dir beside out_dir and renamed into
-place, so a failed render never leaves partial configs. With replace, a non-empty out_dir is swapped
-out only once the new render has succeeded; an out_dir holding the fit's own files is refused.
+place, so a failed render never leaves partial configs; a non-empty out_dir is refused. An out_dir
+inside the template dir is always refused, and one inside trial_root unless the fit itself owns it.
 """
 
 from __future__ import annotations
@@ -40,17 +40,25 @@ class RenderReport:
 
 
 def render(
-    spec: FitSpec, values: dict[str, Any], builtins: dict[str, Any], out_dir: Path, replace: bool = False
+    spec: FitSpec,
+    values: dict[str, Any],
+    builtins: dict[str, Any],
+    out_dir: Path,
+    fit_owned: bool = False,
 ) -> RenderReport:
-    """Render spec's templates with values and builtins into out_dir (absent or empty, or any dir if replace)."""
+    """Render spec's templates with values and builtins into out_dir (absent or empty).
+
+    fit_owned: out_dir is one the fit manages itself, so it may lie inside trial_root.
+    """
     check_values(spec, values)
     out_dir = Path(out_dir).resolve()
+    refusal = spec.paths.write_refusal(out_dir, fit_owned)
+    if refusal is not None:
+        raise RenderError(refusal)
     if out_dir.exists() and not out_dir.is_dir():
         raise RenderError(f"output path is not a dir: {out_dir}")
     if is_non_empty_dir(out_dir):
-        if not replace:
-            raise RenderError(f"output dir is not empty: {out_dir}")
-        check_replaceable(spec, out_dir)
+        raise RenderError(f"output dir is not empty: {out_dir}; remove it first")
     out_dir.parent.mkdir(parents=True, exist_ok=True)
 
     context = {**spec.run_vars, **values, **builtins}
@@ -58,7 +66,7 @@ def render(
     try:
         rendered, copied = write_tree(spec, context, staging)
         digest = config_hash(staging)
-        swap_into_place(staging, out_dir, replace)
+        swap_into_place(staging, out_dir)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
@@ -73,39 +81,13 @@ def is_non_empty_dir(path: Path) -> bool:
         raise RenderError(f"cannot read output dir {path}: {error}") from error
 
 
-def check_replaceable(spec: FitSpec, out_dir: Path) -> None:
-    """Refuse to replace a dir that is, or holds, the fit file, template dir, workdir or trial_root, or is in trial_root."""
-    protected = {"fit file": spec.path, "template dir": spec.template_dir, "workdir": spec.workdir, "trial_root": spec.trial_root}
-    for label, path in protected.items():
-        if path.resolve().is_relative_to(out_dir):
-            raise RenderError(f"refusing to replace {out_dir}: it holds the fit's {label} {path}")
-    if out_dir.is_relative_to(spec.trial_root.resolve()):
-        raise RenderError(f"refusing to replace {out_dir}: it is inside trial_root {spec.trial_root}")
-
-
-def swap_into_place(staging: Path, out_dir: Path, replace: bool) -> None:
-    """Rename staging to out_dir; with replace, a non-empty out_dir is moved aside first and removed after."""
-    if not out_dir.exists():
-        os.rename(staging, out_dir)
-        return
-    if not is_non_empty_dir(out_dir):
+def swap_into_place(staging: Path, out_dir: Path) -> None:
+    """Rename staging to out_dir, which must be absent or empty."""
+    if out_dir.exists():
+        if is_non_empty_dir(out_dir):
+            raise RenderError(f"output dir became non-empty while rendering: {out_dir}")
         out_dir.rmdir()
-        os.rename(staging, out_dir)
-        return
-    if not replace:
-        raise RenderError(f"output dir became non-empty while rendering: {out_dir}")
-    old = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.old-", dir=out_dir.parent))
-    os.rename(out_dir, old / out_dir.name)
-    try:
-        os.rename(staging, out_dir)
-    except BaseException:
-        os.rename(old / out_dir.name, out_dir)
-        shutil.rmtree(old, ignore_errors=True)
-        raise
-    try:
-        shutil.rmtree(old)
-    except OSError as error:
-        raise RenderError(f"configs written to {out_dir}, but the replaced dir was left at {old}: {error}") from error
+    os.rename(staging, out_dir)
 
 
 def config_hash(config_dir: Path) -> str:
@@ -162,15 +144,15 @@ def write_tree(spec: FitSpec, context: dict[str, Any], destination: Path) -> tup
     environment = jinja2.Environment(undefined=jinja2.StrictUndefined, keep_trailing_newline=True, autoescape=False)
     environment.filters["shift_days"] = shift_days
     to_render = {
-        path.relative_to(spec.template_dir)
+        path.relative_to(spec.paths.template_dir)
         for pattern in spec.render_glob
-        for path in spec.template_dir.glob(pattern)
+        for path in spec.paths.template_dir.glob(pattern)
         if path.is_file()
     }
     leak_pattern = template_dir_reference_pattern(spec)
     rendered, copied, used = [], [], set()
-    for source in sorted(path for path in spec.template_dir.rglob("*") if path.is_file()):
-        relative_path = source.relative_to(spec.template_dir)
+    for source in sorted(path for path in spec.paths.template_dir.rglob("*") if path.is_file()):
+        relative_path = source.relative_to(spec.paths.template_dir)
         target = destination / relative_path
         target.parent.mkdir(parents=True, exist_ok=True)
         if relative_path in to_render:
@@ -216,8 +198,8 @@ def template_dir_reference_pattern(spec: FitSpec) -> re.Pattern[str]:
     The absolute path matches anywhere; the workdir-relative path only where a path starts
     (start of line, or after whitespace, a quote or =:,[( ), optionally behind ./.
     """
-    alternatives = [re.escape(str(spec.template_dir))]
-    relative = os.path.relpath(spec.template_dir, spec.workdir)
+    alternatives = [re.escape(str(spec.paths.template_dir))]
+    relative = os.path.relpath(spec.paths.template_dir, spec.paths.workdir)
     if relative != ".":
         alternatives.append(PATH_START + r"(?:\./)?" + re.escape(relative))
     return re.compile("(?:" + "|".join(alternatives) + ")" + PATH_END, re.MULTILINE)

@@ -14,10 +14,10 @@ from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, trial_
 
 def validate(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
-    if not spec.workdir.is_dir():
-        raise fit_spec.FitSpecError([f"workdir does not exist: {spec.workdir}"])
-    spec.trial_root.mkdir(parents=True, exist_ok=True)
-    scratch = Path(tempfile.mkdtemp(prefix=".validate-", dir=spec.trial_root))
+    if not spec.paths.workdir.is_dir():
+        raise fit_spec.FitSpecError([f"workdir does not exist: {spec.paths.workdir}"])
+    spec.paths.trial_root.mkdir(parents=True, exist_ok=True)
+    scratch = Path(tempfile.mkdtemp(prefix=".validate-", dir=spec.paths.trial_root))
     try:
         builtins = {
             "trial_dir": str(scratch),
@@ -25,7 +25,7 @@ def validate(arguments: argparse.Namespace) -> int:
             "seed": spec.seed,
             "trial_id": "validate",
         }
-        renderer.render(spec, spec.initial_values(), builtins, scratch / "config")
+        renderer.render(spec, spec.initial_values(), builtins, scratch / "config", fit_owned=True)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     print(f"{spec.path}: ok")
@@ -38,7 +38,7 @@ def hand_builtins(out_dir: Path, seed: int, trial_id: str) -> dict:
 
 
 def render_trial(
-    spec: fit_spec.FitSpec, trial: trial_store.TrialRecord, out_dir: Path, replace: bool = False
+    spec: fit_spec.FitSpec, trial: trial_store.TrialRecord, out_dir: Path
 ) -> renderer.RenderReport:
     """Render a Trial's values and seed, with its trial_id, into out_dir; the spec must be the one the Trial ran with."""
     if trial.spec_hash is not None and trial.spec_hash != spec.spec_hash():
@@ -48,7 +48,7 @@ def render_trial(
             "so the output would not be the config the Trial ran"
         )
     trial_id = trial_frame.trial_dir_for(spec, trial.trial_number).name
-    return renderer.render(spec, trial.params, hand_builtins(out_dir, trial.seed, trial_id), out_dir, replace)
+    return renderer.render(spec, trial.params, hand_builtins(out_dir, trial.seed, trial_id), out_dir)
 
 
 def find_trial(view: fit_status.FitView, trial_number: int) -> trial_store.TrialRecord:
@@ -138,8 +138,6 @@ def best(arguments: argparse.Namespace) -> int:
 def apply_best(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
     out_dir = arguments.out.resolve()
-    if renderer.is_non_empty_dir(out_dir) and not arguments.force:
-        raise renderer.RenderError(f"output dir is not empty: {out_dir}; use --force to replace it")
     view = fit_status.load_view(spec)
     evaluator, _ = chosen_evaluator(spec, arguments)
     summary = fit_status.best_summary(view, evaluator)
@@ -147,7 +145,7 @@ def apply_best(arguments: argparse.Namespace) -> int:
         print(no_best_message("apply-best", summary), file=sys.stderr)
         return 1
     trial = find_trial(view, summary["best"]["trial_number"])
-    report = render_trial(spec, trial, out_dir, replace=arguments.force)
+    report = render_trial(spec, trial, out_dir)
     print(f"trial {trial.trial_number}  loss {summary['best']['loss']:.6g}")
     report_render(report)
     return 0
@@ -190,8 +188,7 @@ def build_parser() -> argparse.ArgumentParser:
     best_parser.set_defaults(handler=best)
     apply_best_parser = subcommands.add_parser("apply-best", help="render the templates with the best Trial's values")
     apply_best_parser.add_argument("fit_path", type=Path)
-    apply_best_parser.add_argument("--out", type=Path, required=True, help="dir to write configs into, as config_dir")
-    apply_best_parser.add_argument("--force", action="store_true", help="replace a non-empty --out dir")
+    apply_best_parser.add_argument("--out", type=Path, required=True, help="empty or absent dir to write configs into, as config_dir")
     add_evaluator_option(apply_best_parser)
     apply_best_parser.set_defaults(handler=apply_best)
     return parser
@@ -208,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
         minimiser.MinimiserError,
         trial_store.TrialStoreError,
         fit_status.FitStatusError,
+        trial_frame.TrialDirExists,
     ) as error:
         print(f"june-fit {arguments.command}: {error}", file=sys.stderr)
         return 1

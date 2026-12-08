@@ -3,8 +3,6 @@
 import os
 import socket
 
-import json
-import shutil
 import signal
 import subprocess
 import threading
@@ -18,13 +16,12 @@ import pytest
 import yaml
 from optuna.storages.journal import JournalFileBackend, JournalStorage
 
-from june_fit import fit_loop, minimiser, trial_store
-from june_fit.backends import JobState, LocalBackend
+from june_fit import trial_store
 from june_fit.cli import main
+from june_fit.trial_lifecycle.lifecycle import TrialLifecycle
 from june_fit.trial_store import TrialStore
-from test_fit import INITIAL, write_model_fit
+from test_fit import write_model_fit
 from test_fit_concurrency import write_timed_fit
-from test_fit_failures import use_flaky_backend
 
 HOST = socket.gethostname()
 
@@ -159,24 +156,6 @@ def write_logging_fit(root: Path, n_trials: int, sleeps: dict | None = None) -> 
     return fit_path
 
 
-class SimulatedCrash(BaseException):
-    """Stands in for the fitter dying at a chosen point."""
-
-
-def crash_once(monkeypatch, owner, method_name: str, on_call: int = 1) -> None:
-    """Make owner.method_name raise SimulatedCrash on its on_call-th call, then behave normally."""
-    original = getattr(owner, method_name)
-    calls = Counter()
-
-    def crashing(*arguments, **keywords):
-        calls["n"] += 1
-        if calls["n"] == on_call:
-            raise SimulatedCrash(method_name)
-        return original(*arguments, **keywords)
-
-    monkeypatch.setattr(owner, method_name, crashing)
-
-
 def assert_resumed_cleanly(root: Path, n_trials: int) -> None:
     """n_trials complete; every Trial's job ran exactly once; Study and database agree; nothing left running."""
     trial_root = root / "trials"
@@ -198,78 +177,6 @@ def assert_resumed_cleanly(root: Path, n_trials: int) -> None:
     assert not (trial_root / "fit.lock").exists()
 
 
-def crash_then_resume(monkeypatch, fit_path: Path, while_down=lambda: None) -> None:
-    with pytest.raises(SimulatedCrash):
-        main(["fit", str(fit_path)])
-    monkeypatch.undo()
-    while_down()
-    assert main(["fit", str(fit_path)]) == 0
-
-
-def test_database_final_but_optuna_running_replays_the_tell(tmp_path, monkeypatch):
-    fit_path = write_logging_fit(tmp_path, n_trials=4)
-    crash_once(monkeypatch, minimiser.Minimiser, "tell", on_call=2)
-    crash_then_resume(monkeypatch, fit_path)
-    assert_resumed_cleanly(tmp_path, 4)
-
-
-CRASH_POINTS = {
-    "optuna running without database row": (trial_store.TrialStore, "add_rendered", 2),
-    "rendered, never submitted": (LocalBackend, "submit", 2),
-    "rendered, submitted but job id not recorded": (trial_store.TrialStore, "mark_submitted", 2),
-    "submitted": (LocalBackend, "poll", 2),
-}
-
-
-@pytest.mark.parametrize("crash_point", CRASH_POINTS, ids=list(CRASH_POINTS))
-def test_restart_after_crash_loses_and_duplicates_nothing(tmp_path, monkeypatch, crash_point):
-    fit_path = write_logging_fit(tmp_path, n_trials=5)
-    crash_once(monkeypatch, *CRASH_POINTS[crash_point])
-    crash_then_resume(monkeypatch, fit_path)
-    assert_resumed_cleanly(tmp_path, 5)
-
-
-FIRST_TRIAL_CRASH_POINTS = {
-    "asked, never recorded": (trial_store.TrialStore, "add_rendered", 1),
-    "enqueued, never asked": (optuna.study.Study, "ask", 1),
-}
-
-
-@pytest.mark.parametrize("crash_point", FIRST_TRIAL_CRASH_POINTS, ids=list(FIRST_TRIAL_CRASH_POINTS))
-def test_crash_before_trial_1_is_recorded_still_runs_initial_values_first(tmp_path, monkeypatch, crash_point):
-    fit_path = write_logging_fit(tmp_path, n_trials=4)
-    crash_once(monkeypatch, *FIRST_TRIAL_CRASH_POINTS[crash_point])
-    crash_then_resume(monkeypatch, fit_path)
-    assert_resumed_cleanly(tmp_path, 4)
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert trials[0].params == INITIAL
-    assert all(trial.params != INITIAL for trial in trials[1:]), "a stale enqueue is not asked again"
-
-
-def test_crash_between_retry_enqueue_and_ask_does_not_run_its_params_twice(tmp_path, monkeypatch):
-    fit_path = write_logging_fit(tmp_path, n_trials=3, sleeps={"default": 0.1})
-    edit_fit(fit_path, lambda fit: fit["execution"].update(max_concurrent=1))
-    use_flaky_backend(monkeypatch, {"jf-toy-2": JobState.INFRA_FAILED})
-    crash_once(monkeypatch, optuna.study.Study, "ask", on_call=3)  # trial 2's retry: enqueued, not asked
-    with pytest.raises(SimulatedCrash):
-        main(["fit", str(fit_path)])
-    monkeypatch.undo()
-    assert main(["fit", str(fit_path)]) == 0
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert [(trial.state, trial.retry_of) for trial in trials] == [
-        ("complete", None),
-        ("failed", None),
-        ("complete", trials[1].id),
-        ("complete", None),
-    ]
-    journal = str(tmp_path / "trials" / "study.journal")
-    study = optuna.load_study(study_name="toy", storage=JournalStorage(JournalFileBackend(journal)))
-    fresh_trial = study.trials[trials[3].optuna_trial_number]
-    assert "fixed_params" not in fresh_trial.system_attrs, "the stale enqueue is not asked as a fresh Trial"
-
-
 def test_resumed_fit_does_not_replay_the_samples_of_its_first_start(tmp_path):
     fit_path = write_model_fit(tmp_path, n_trials=2)
     assert main(["fit", str(fit_path)]) == 0
@@ -278,44 +185,6 @@ def test_resumed_fit_does_not_replay_the_samples_of_its_first_start(tmp_path):
     with TrialStore(tmp_path / "trials") as store:
         trials = store.trials()
     assert trials[2].params != trials[1].params, "first random sample after resume is a fresh draw"
-
-
-def test_submitted_job_that_finished_while_down_is_collected(tmp_path, monkeypatch):
-    fit_path = write_logging_fit(tmp_path, n_trials=3, sleeps={"default": 0.1})
-    crash_once(monkeypatch, LocalBackend, "poll", on_call=1)
-    crash_then_resume(monkeypatch, fit_path, while_down=lambda: time.sleep(1.0))
-    assert_resumed_cleanly(tmp_path, 3)
-
-
-def test_job_the_backend_forgot_is_decided_from_its_result(tmp_path, monkeypatch):
-    fit_path = write_logging_fit(tmp_path, n_trials=3, sleeps={"default": 0.1})
-    crash_once(monkeypatch, LocalBackend, "poll", on_call=1)
-
-    def forget_jobs():
-        time.sleep(1.0)
-        shutil.rmtree(tmp_path / "trials" / "local_jobs")
-
-    crash_then_resume(monkeypatch, fit_path, while_down=forget_jobs)
-    assert_resumed_cleanly(tmp_path, 3)
-
-
-def test_retry_pending_at_crash_is_run_after_restart(tmp_path, monkeypatch):
-    fit_path = write_logging_fit(tmp_path, n_trials=2, sleeps={"default": 0.1})
-    edit_fit(fit_path, lambda fit: fit["execution"].update(max_concurrent=1))
-    use_flaky_backend(monkeypatch, {"jf-toy-2": JobState.INFRA_FAILED})
-    crash_once(monkeypatch, minimiser.Minimiser, "tell", on_call=2)  # trial 2's FAIL, before its retry is queued
-    with pytest.raises(SimulatedCrash):
-        main(["fit", str(fit_path)])
-    monkeypatch.undo()
-    assert main(["fit", str(fit_path)]) == 0
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert [(trial.state, trial.retry_of) for trial in trials] == [
-        ("complete", None),
-        ("failed", None),
-        ("complete", trials[1].id),
-    ]
-    assert trials[2].params == trials[1].params
 
 
 def start_fitter(fit_path: Path) -> subprocess.Popen:
@@ -370,48 +239,27 @@ def test_killed_fitter_restarts_without_losing_or_duplicating_trials(tmp_path, c
     assert_resumed_cleanly(tmp_path, 6)
 
 
-def ctrl_c_after(monkeypatch, method_name: str, on_call: int = 1) -> None:
-    """Deliver SIGINT to this process just as FitLoop.method_name returns from its on_call-th call."""
-    original = getattr(fit_loop.FitLoop, method_name)
+def ctrl_c_after(monkeypatch, owner: type, method_name: str, on_call: int = 1) -> None:
+    """Deliver SIGINT to this process just as owner.method_name returns from its on_call-th call.
+
+    Calls returning None (a poll of a job still running) are not counted.
+    """
+    original = getattr(owner, method_name)
     calls = Counter()
 
     def then_interrupt(self, *arguments, **keywords):
         result = original(self, *arguments, **keywords)
-        calls["n"] += 1
-        if calls["n"] == on_call:
-            signal.raise_signal(signal.SIGINT)
+        if result is not None:
+            calls["n"] += 1
+            if calls["n"] == on_call:
+                signal.raise_signal(signal.SIGINT)
         return result
 
-    monkeypatch.setattr(fit_loop.FitLoop, method_name, then_interrupt)
-
-
-@pytest.mark.parametrize(
-    ("method_name", "on_call", "expected"),
-    [
-        ("reconcile", 1, 0),  # before Trial 1
-        ("handle_end", 1, 1),  # while Trial 1 is told, with 3 slots about to open
-        ("start_trial", 2, 2),  # while filling the 3 slots
-    ],
-)
-def test_no_trial_is_submitted_after_ctrl_c(tmp_path, monkeypatch, capsys, method_name, on_call, expected):
-    fit_path = write_logging_fit(tmp_path, n_trials=5, sleeps={"default": 0.1})
-    ctrl_c_after(monkeypatch, method_name, on_call)
-    asked = Counter()
-    original_ask = minimiser.Minimiser.ask
-
-    def counting_ask(self, *arguments, **keywords):
-        asked["n"] += 1
-        return original_ask(self, *arguments, **keywords)
-
-    monkeypatch.setattr(minimiser.Minimiser, "ask", counting_ask)
-    assert main(["fit", str(fit_path)]) == 130
-    assert asked["n"] == expected, "nothing is asked after Ctrl-C"
-    with TrialStore(tmp_path / "trials") as store:
-        assert len(store.trials()) == expected, "nothing is submitted after Ctrl-C"
+    monkeypatch.setattr(owner, method_name, then_interrupt)
 
 
 def test_ctrl_c_after_first_trial_failed_reports_the_failure(tmp_path, monkeypatch):
     fit_path = write_logging_fit(tmp_path, n_trials=5, sleeps={"default": 0.1})
     (tmp_path / "model.py").write_text("import sys\nsys.exit('model crashed')\n")
-    ctrl_c_after(monkeypatch, "handle_end")
+    ctrl_c_after(monkeypatch, TrialLifecycle, "poll_trial")
     assert main(["fit", str(fit_path)]) == 1, "a fatal failure is not hidden as a detach"

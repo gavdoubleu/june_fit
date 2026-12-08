@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from june_fit.backends import JobState, JobStatus
-from june_fit.trial_frame import ResultError, collect, evaluator_id, read_result, retry_policy
+from june_fit.trial_frame import ResultError, collect, evaluator_id, read_result
 
 
 def write_result(tmp_path, text):
@@ -91,29 +91,8 @@ def test_failed_job_with_result_is_still_model_failure(tmp_path):
     assert collect(tmp_path, JobStatus(JobState.FAILED, "evaluate command exited 1")).failure_class == "model"
 
 
-@pytest.mark.parametrize(
-    "failure_class, earlier, expected",
-    [
-        ("model", [], ("model", False)),
-        ("infrastructure", [], ("infrastructure", True)),
-        ("infrastructure", ["infrastructure"], ("infrastructure", True)),
-        ("infrastructure", ["infrastructure", "infrastructure"], ("infrastructure", False)),
-        ("timeout", [], ("timeout", True)),
-        ("timeout", ["infrastructure"], ("timeout", True)),
-        ("timeout", ["timeout"], ("model", False)),
-    ],
-)
-def test_retry_policy(failure_class, earlier, expected):
-    """earlier: failure classes of the Trials this one retries, oldest first; max_retries 2."""
-    assert retry_policy(failure_class, earlier, max_retries=2) == expected
-
-
-def test_no_infrastructure_retry_when_max_retries_is_zero():
-    assert retry_policy("infrastructure", [], max_retries=0) == ("infrastructure", False)
-
-
 def evaluator_spec(workdir, evaluate):
-    return SimpleNamespace(workdir=workdir, evaluate=evaluate)
+    return SimpleNamespace(paths=SimpleNamespace(workdir=workdir), evaluate=evaluate)
 
 
 @pytest.mark.parametrize(

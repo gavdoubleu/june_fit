@@ -15,6 +15,8 @@ from typing import Any
 
 import yaml
 
+from june_fit.fit_paths import FitPaths
+
 BUILT_INS = frozenset({"trial_dir", "config_dir", "seed", "trial_id"})
 REQUIRED_KEYS = ("name", "templates", "render_glob", "seed", "params", "run", "evaluate")
 OPTIONAL_KEYS = (
@@ -69,15 +71,13 @@ class Minimiser:
 class FitSpec:
     path: Path
     name: str
-    template_dir: Path
+    paths: FitPaths
     render_glob: tuple[str, ...]
     seed: int
     parameters: dict[str, FitParameter]
     run_vars: dict[str, Any]
     run: str
     evaluate: str
-    workdir: Path
-    trial_root: Path
     allow_template_dir_refs: bool = False
     execution: Execution = field(default_factory=Execution)
     minimiser: Minimiser = field(default_factory=Minimiser)
@@ -110,10 +110,10 @@ class FitSpec:
             "seed": self.seed,
         }
         digest = hashlib.sha256(json.dumps(problem, sort_keys=True, default=str).encode())
-        for path in sorted(self.template_dir.rglob("*")):
+        for path in sorted(self.paths.template_dir.rglob("*")):
             if path.is_file():
                 content = path.read_bytes()
-                digest.update(f"\0{path.relative_to(self.template_dir).as_posix()}\0{len(content)}\0".encode())
+                digest.update(f"\0{path.relative_to(self.paths.template_dir).as_posix()}\0{len(content)}\0".encode())
                 digest.update(content)
         return digest.hexdigest()[:16]
 
@@ -163,7 +163,9 @@ def load(path: str | Path) -> FitSpec:
         if key in raw:
             problems += check_command(key, raw[key], BUILT_INS | set(run_vars))
 
-    template_dir = (base / str(raw.get("templates", ""))).resolve()
+    paths, path_problems = FitPaths.from_raw(base, raw)
+    problems += path_problems
+    template_dir = paths.template_dir
     if "templates" in raw and not template_dir.is_dir():
         problems.append(f"template dir does not exist: {template_dir}")
 
@@ -198,15 +200,13 @@ def load(path: str | Path) -> FitSpec:
     return FitSpec(
         path=path,
         name=name,
-        template_dir=template_dir,
+        paths=paths,
         render_glob=tuple(render_glob),
         seed=seed,
         parameters=parameters,
         run_vars=dict(run_vars),
         run=raw["run"],
         evaluate=raw["evaluate"],
-        workdir=(base / str(raw.get("workdir", "."))).resolve(),
-        trial_root=(base / str(raw.get("trial_root", "trials"))).resolve(),
         allow_template_dir_refs=allow_template_dir_refs,
         execution=execution,
         minimiser=minimiser,

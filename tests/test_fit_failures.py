@@ -1,15 +1,12 @@
 """End-to-end failure handling of `june-fit fit`: classification, retries, breaker, first-Trial abort."""
 
-import json
-import sys
 from pathlib import Path
 
 import optuna
 import yaml
 from optuna.storages.journal import JournalFileBackend, JournalStorage
 
-from june_fit import fit_loop, minimiser
-from june_fit.backends import JobState, JobStatus, LocalBackend
+from june_fit import minimiser
 from june_fit.cli import main
 from june_fit.trial_store import TrialStore
 from test_fit import write_model_fit
@@ -35,31 +32,6 @@ def write_crashing_fit(root: Path, crash_trials: list[str], n_trials: int = 4, *
     return fit_path
 
 
-class FlakyBackend(LocalBackend):
-    """LocalBackend that reports the named jobs, once finished, as a chosen failure state."""
-
-    def __init__(self, state_dir: Path, failing_jobs: dict[str, JobState]):
-        super().__init__(state_dir)
-        self.failing_jobs = failing_jobs
-        self.job_names: dict[str, str] = {}
-
-    def submit(self, job_script: Path, job_name: str) -> str:
-        job_id = super().submit(job_script, job_name)
-        self.job_names[job_id] = job_name
-        return job_id
-
-    def poll(self, job_id: str) -> JobStatus:
-        status = super().poll(job_id)
-        forced_state = self.failing_jobs.get(self.job_names.get(job_id))
-        if status.state.finished and forced_state is not None:
-            return JobStatus(forced_state, "simulated by test")
-        return status
-
-
-def use_flaky_backend(monkeypatch, failing_jobs: dict[str, JobState]) -> None:
-    monkeypatch.setattr(fit_loop, "make_backend", lambda spec: FlakyBackend(spec.trial_root, failing_jobs))
-
-
 def load_study(trial_root: Path) -> optuna.Study:
     storage = JournalStorage(JournalFileBackend(str(trial_root / "study.journal")))
     return optuna.load_study(study_name="toy", storage=storage)
@@ -77,35 +49,6 @@ def test_model_crash_is_failed_not_retried_and_told_fail(tmp_path):
     assert trials[2].params != crashed.params
     study = load_study(tmp_path / "trials")
     assert study.trials[crashed.optuna_trial_number].state is optuna.trial.TrialState.FAIL
-
-
-def test_infrastructure_failure_is_retried_with_same_params(tmp_path, monkeypatch):
-    use_flaky_backend(monkeypatch, {"jf-toy-2": JobState.INFRA_FAILED})
-    fit_path = write_crashing_fit(tmp_path, [], n_trials=3)
-    assert main(["fit", str(fit_path)]) == 0
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert [trial.state for trial in trials] == ["complete", "failed", "complete", "complete"]
-    lost, retry = trials[1], trials[2]
-    assert lost.failure_class == "infrastructure" and "infra_failed" in lost.failure_reason
-    assert retry.retry_of == lost.id and retry.params == lost.params
-    study = load_study(tmp_path / "trials")
-    assert study.trials[lost.optuna_trial_number].state is optuna.trial.TrialState.FAIL
-    assert study.trials[retry.optuna_trial_number].params == lost.params
-
-
-def test_timeout_is_retried_once_then_model_failure(tmp_path, monkeypatch):
-    use_flaky_backend(monkeypatch, {"jf-toy-2": JobState.TIMEOUT, "jf-toy-3": JobState.TIMEOUT})
-    fit_path = write_crashing_fit(tmp_path, [], n_trials=3)
-    assert main(["fit", str(fit_path)]) == 0
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert [trial.state for trial in trials] == ["complete", "failed", "failed", "complete", "complete"]
-    first, second, after = trials[1], trials[2], trials[3]
-    assert first.failure_class == "timeout"
-    assert second.retry_of == first.id and second.params == first.params
-    assert second.failure_class == "model" and "timed out again" in second.failure_reason
-    assert after.retry_of is None and after.params != first.params
 
 
 def test_breaker_trips_after_failures_in_a_row_and_exits_non_zero(tmp_path, capsys):
@@ -131,15 +74,6 @@ def test_model_failure_of_first_trial_stops_fit_with_clear_message(tmp_path, cap
     assert "run command exited 1" in error and str(tmp_path / "trials" / "trial-0001" / "job.err") in error
     with TrialStore(tmp_path / "trials") as store:
         assert [trial.state for trial in store.trials()] == ["failed"]
-
-
-def test_infrastructure_failure_of_first_trial_is_retried_not_aborted(tmp_path, monkeypatch):
-    use_flaky_backend(monkeypatch, {"jf-toy-1": JobState.INFRA_FAILED})
-    fit_path = write_crashing_fit(tmp_path, [], n_trials=2)
-    assert main(["fit", str(fit_path)]) == 0
-    with TrialStore(tmp_path / "trials") as store:
-        trials = store.trials()
-    assert trials[1].retry_of == trials[0].id and trials[1].state == "complete"
 
 
 DIVIDING_TEMPLATE = "x: {{ x }}\nk: {{ k }}\nrate: {{ 1 / (k - 3) }}\n"

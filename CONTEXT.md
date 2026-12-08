@@ -74,11 +74,21 @@ _Avoid_: crash, error (unqualified)
 A **Trial** that failed because of the model, its configs or its parameter values (crash, bad result, non-finite loss); never retried.
 _Avoid_: crash, error (unqualified)
 
+**Timeout failure**:
+A **Trial** whose job hit its time limit, which could be the infrastructure's fault or its **Fit parameter** values'; retried once, and a second timeout in the same retry chain is recorded as a **Model failure**.
+_Avoid_: walltime, timeout (unqualified)
+
+**Retry**:
+A new **Trial** with the same **Fit parameter** values as a failed one, linked back to it; a chain of **Retries** leads back to one original **Trial**.
+_Avoid_: rerun, resubmission
+
 ## Relationships
 
 - The fitter drives exactly one **Backend** per fit
 - The **Fake SEIR backend** is one **Backend**; JUNE2 is another
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
 - A **Nation** contains one or more **Regions**; the **Fake SEIR backend** has 4 **Regions** in 2 **Nations**
+- A failed **Trial** is an **Infrastructure failure**, a **Timeout failure** or a **Model failure**; only the first two get a **Retry**
+- A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
 
 ## Flagged ambiguities

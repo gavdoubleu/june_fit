@@ -16,7 +16,7 @@ from collections import Counter
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_store import (
@@ -27,6 +27,9 @@ from june_fit.trial_store import (
     TrialStore,
     now,
 )
+
+if TYPE_CHECKING:  # the ledger pulls in Optuna, which `status` must not wait for
+    from june_fit.trial_lifecycle.ledger import TrialLedger
 
 SNAPSHOT_FILE = "status.json"
 STATES = ("rendered", "submitted", "complete", "failed", "cancelled")
@@ -57,12 +60,12 @@ class FitView:
     fit_running: bool
 
 
-def write_snapshot(trial_root: Path, store: TrialStore, fitter: FitterRun) -> None:
+def write_snapshot(trial_root: Path, ledger: TrialLedger, fitter: FitterRun) -> None:
     """Write status.json via a temporary file and rename, so a reader never sees half of it."""
     snapshot = {
         "fitter": asdict(fitter),
-        "trials": [asdict(trial) for trial in store.trials()],
-        "scores": [asdict(score) for score in store.scores()],
+        "trials": [asdict(trial) for trial in ledger.reads.trials()],
+        "scores": [asdict(score) for score in ledger.reads.scores()],
     }
     path = trial_root / SNAPSHOT_FILE
     staging = path.with_name(f".{SNAPSHOT_FILE}.{os.getpid()}")
@@ -78,7 +81,7 @@ def read_snapshot(trial_root: Path) -> dict[str, Any] | None:
 
 
 def load_view(spec: FitSpec) -> FitView:
-    trial_root = spec.trial_root
+    trial_root = spec.paths.trial_root
     snapshot = read_snapshot(trial_root)
     if FitLock(trial_root).is_held():
         if snapshot is None:
