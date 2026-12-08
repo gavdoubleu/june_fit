@@ -4,7 +4,8 @@ Files matched by the spec's render_glob (patterns relative to the template dir r
 as for Path.glob) are rendered with Jinja2 under StrictUndefined; every other file is
 copied byte for byte. Rendered files are checked (YAML parse, leak guard) and every
 declaration must be used; the result is hashed (config_hash). Output is built in a staging dir beside out_dir and renamed into
-place, so a failed render never leaves partial configs.
+place, so a failed render never leaves partial configs. With replace, a non-empty out_dir is swapped
+out only once the new render has succeeded; an out_dir holding the fit's own files is refused.
 """
 
 from __future__ import annotations
@@ -38,12 +39,18 @@ class RenderReport:
     config_hash: str
 
 
-def render(spec: FitSpec, values: dict[str, Any], builtins: dict[str, Any], out_dir: Path) -> RenderReport:
-    """Render spec's templates with values and builtins into out_dir (absent or empty)."""
+def render(
+    spec: FitSpec, values: dict[str, Any], builtins: dict[str, Any], out_dir: Path, replace: bool = False
+) -> RenderReport:
+    """Render spec's templates with values and builtins into out_dir (absent or empty, or any dir if replace)."""
     check_values(spec, values)
     out_dir = Path(out_dir).resolve()
-    if out_dir.exists() and (not out_dir.is_dir() or any(out_dir.iterdir())):
-        raise RenderError(f"output dir is not empty: {out_dir}")
+    if out_dir.exists() and not out_dir.is_dir():
+        raise RenderError(f"output path is not a dir: {out_dir}")
+    if is_non_empty_dir(out_dir):
+        if not replace:
+            raise RenderError(f"output dir is not empty: {out_dir}")
+        check_replaceable(spec, out_dir)
     out_dir.parent.mkdir(parents=True, exist_ok=True)
 
     context = {**spec.run_vars, **values, **builtins}
@@ -51,13 +58,54 @@ def render(spec: FitSpec, values: dict[str, Any], builtins: dict[str, Any], out_
     try:
         rendered, copied = write_tree(spec, context, staging)
         digest = config_hash(staging)
-        if out_dir.exists():
-            out_dir.rmdir()
-        os.rename(staging, out_dir)
+        swap_into_place(staging, out_dir, replace)
     except BaseException:
         shutil.rmtree(staging, ignore_errors=True)
         raise
     return RenderReport(out_dir, rendered, copied, digest)
+
+
+def is_non_empty_dir(path: Path) -> bool:
+    """Whether path is a dir holding anything; an unreadable dir is a RenderError."""
+    try:
+        return path.is_dir() and any(path.iterdir())
+    except OSError as error:
+        raise RenderError(f"cannot read output dir {path}: {error}") from error
+
+
+def check_replaceable(spec: FitSpec, out_dir: Path) -> None:
+    """Refuse to replace a dir that is, or holds, the fit file, template dir, workdir or trial_root, or is in trial_root."""
+    protected = {"fit file": spec.path, "template dir": spec.template_dir, "workdir": spec.workdir, "trial_root": spec.trial_root}
+    for label, path in protected.items():
+        if path.resolve().is_relative_to(out_dir):
+            raise RenderError(f"refusing to replace {out_dir}: it holds the fit's {label} {path}")
+    if out_dir.is_relative_to(spec.trial_root.resolve()):
+        raise RenderError(f"refusing to replace {out_dir}: it is inside trial_root {spec.trial_root}")
+
+
+def swap_into_place(staging: Path, out_dir: Path, replace: bool) -> None:
+    """Rename staging to out_dir; with replace, a non-empty out_dir is moved aside first and removed after."""
+    if not out_dir.exists():
+        os.rename(staging, out_dir)
+        return
+    if not is_non_empty_dir(out_dir):
+        out_dir.rmdir()
+        os.rename(staging, out_dir)
+        return
+    if not replace:
+        raise RenderError(f"output dir became non-empty while rendering: {out_dir}")
+    old = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}.old-", dir=out_dir.parent))
+    os.rename(out_dir, old / out_dir.name)
+    try:
+        os.rename(staging, out_dir)
+    except BaseException:
+        os.rename(old / out_dir.name, out_dir)
+        shutil.rmtree(old, ignore_errors=True)
+        raise
+    try:
+        shutil.rmtree(old)
+    except OSError as error:
+        raise RenderError(f"configs written to {out_dir}, but the replaced dir was left at {old}: {error}") from error
 
 
 def config_hash(config_dir: Path) -> str:
