@@ -1,23 +1,16 @@
 # june_fit
 
-Fits a handful of marked parameters of an opaque simulation model (JUNE2, or a stand-in) so its output matches real-world epidemic data.
+Fits a handful of marked parameters of an opaque simulation model so its output matches real-world epidemic data. This is the project-agnostic fitter core; each **Project** has its own context (see `CONTEXT-MAP.md`).
 
 ## Language
+
+**Project**:
+One application of the fitter (e.g. the plague fit), with its own world, **Backend**, **Data sources** and glossary, kept under `projects/` outside the fitter core.
+_Avoid_: study, case study (the **Study** is the minimiser's memory), example
 
 **Backend**:
 A model plus its run command, config templates and evaluator, interchangeable from the fitter's point of view.
 _Avoid_: engine, simulator (when meaning the pluggable unit)
-
-**Fake SEIR backend**:
-A cheap, stochastic, seeded compartmental model that stands in for JUNE2 while developing and testing the fitter.
-_Avoid_: toy model, mock, SEIR sim
-
-**Truth parameters**:
-The known **Fit parameter** values the **Fake SEIR backend** is run at, with a different seed from the fit, to make synthetic **Targets**; a fit passes the recovery test if it finds them again.
-_Avoid_: true values, ground truth (unqualified)
-
-**Population size** (of the **Fake SEIR backend**):
-The knob setting how noisy the **Fake SEIR backend** is; larger means closer to deterministic.
 
 **Fit parameter**:
 A named model input the fitter varies within bounds, marked by a placeholder in the config templates.
@@ -28,11 +21,11 @@ A config value computed by arithmetic from a **Fit parameter** in the template (
 _Avoid_: derived parameter, tied parameter
 
 **Region**:
-The finest geographic unit a target is reported at; XLGU in JUNE2.
-_Avoid_: area, locality, XLGU (outside JUNE2-specific talk)
+The finest geographic unit a **Target** is reported at; each **Project** says what that is.
+_Avoid_: area, locality
 
 **Target**:
-A real-world daily series (e.g. deaths in one **Region**, admissions in one **Nation**) that a model output series is compared against in the loss.
+Real-world data a model output is compared against in the loss: a daily series, a set of dated events, a count over a window, or a single rate.
 _Avoid_: observable, data series, objective
 
 **Data source**:
@@ -42,13 +35,6 @@ _Avoid_: target type, dataset
 **Share**:
 The fraction of the total loss a **Data source** is given; shares sum to 1 and are set per fit.
 _Avoid_: weight (a weight is the raw multiplier a share is turned into)
-
-**Ignition offset**:
-A **Fit parameter** of the JUNE2 COVID fit: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition.
-_Avoid_: start date, day-0 shift, time shift
-
-**Nation**:
-A grouping of **Regions**; the coarser geographic unit a target is reported at.
 
 **Trial**:
 One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own **Trial dir**.
@@ -105,9 +91,8 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 ## Relationships
 
 - The fitter drives exactly one **Backend** per fit
-- The **Fake SEIR backend** is one **Backend**; JUNE2 is another
+- A **Project** supplies one or more **Backends** and **Data sources**; the fitter core knows nothing project-specific
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
-- A **Nation** contains one or more **Regions**; the **Fake SEIR backend** has 4 **Regions** in 2 **Nations**
 - A failed **Trial** is an **Infrastructure failure**, a **Timeout failure** or a **Model failure**; only the first two get a **Retry**
 - Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
 - A **Backend** has exactly one **Evaluator** at a time; changing it gives a new **Evaluator id**
@@ -117,3 +102,6 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
 
 ## Flagged ambiguities
+
+- "Target" meant only a daily series — resolved: a **Target** can also be a set of dated events, a windowed count or a rate, so the plague **Project**'s data fit without binning.
+- "study" for one application of the fitter clashed with the minimiser's **Study** — resolved: **Project**.

@@ -1,0 +1,20 @@
+# COVID
+
+JUNE2 fit of the 2020 GB COVID first wave to deaths and hospital admissions. Uses the fitter core's terms (see `../../CONTEXT.md`).
+
+## Language
+
+**Region**:
+An XLGU of the GB world.
+_Avoid_: XLGU (outside JUNE2-specific talk)
+
+**Nation**:
+A grouping of **Regions** (England, Scotland, Wales); the coarser geographic unit a **Target** is reported at.
+
+**Ignition offset**:
+A **Fit parameter**: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition.
+_Avoid_: start date, day-0 shift, time shift
+
+## Relationships
+
+- A **Nation** contains one or more **Regions**
