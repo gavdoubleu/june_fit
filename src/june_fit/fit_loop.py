@@ -1,7 +1,8 @@
 """FitLoop: keep up to max_concurrent Trials running until n_trials are complete or max_hours pass.
 
 TrialLifecycle starts, polls and recovers each Trial; FitLoop decides when to poll the running
-ones and stops on a budget or a fatal failure. Trial 1 (the smoke run of the initial values) runs alone; once
+ones and stops on a budget or a fatal failure. Budgets count the current Study's Trials only. The
+Study's first Trial (the smoke run of the initial values) runs alone; once
 one Trial is complete, a slot is refilled as soon as any Trial finishes. A failed Trial is told
 FAIL; trial_lifecycle.policy decides whether it is retried, as a new row with the same params
 and retry_of set. A Trial whose configs fail to render for its values is a Model failure with
@@ -126,7 +127,7 @@ class FitLoop:
                 self.report(f"could not write the final status snapshot: {error}")
         if self.fatal is not None:
             raise self.fatal
-        return FitSummary(self.ledger.reads.count_complete(), self.failed)
+        return FitSummary(self.ledger.study_complete_count(), self.failed)
 
     def publish_status(self, force: bool = False) -> None:
         """Rewrite the status snapshot if the database or the failure streak moved since the last one."""
@@ -141,8 +142,8 @@ class FitLoop:
         self.running.extend(self.lifecycle.recover())
 
     def slots(self) -> int:
-        """Trial 1 runs alone, so a broken setup costs one run; then max_concurrent."""
-        return self.spec.execution.max_concurrent if self.ledger.reads.count_complete() else 1
+        """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent."""
+        return self.spec.execution.max_concurrent if self.ledger.study_complete_count() else 1
 
     def may_submit(self) -> bool:
         return (
@@ -150,7 +151,7 @@ class FitLoop:
             and not self.interrupted.is_set()
             and not self.time_is_up()
             and len(self.running) < self.slots()
-            and self.ledger.reads.count_complete() + len(self.running) < self.spec.minimiser.n_trials
+            and self.ledger.study_complete_count() + len(self.running) < self.spec.minimiser.n_trials
         )
 
     def time_is_up(self) -> bool:
@@ -213,11 +214,12 @@ class FitLoop:
         return None
 
 
-def run_fit(spec: FitSpec, report: Callable[[str], None] = print) -> FitSummary:
+def run_fit(spec: FitSpec, report: Callable[[str], None] = print, new_study: bool = False) -> FitSummary:
+    """Resume the current Study (or start the first); with new_study, start a new seeded Study first."""
     if spec.minimiser.n_trials is None:
         raise FitLoopError("minimiser.n_trials must be set to run a fit")
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
-        ledger = TrialLedger.open(spec, store)
+        ledger = TrialLedger.open_new_study(spec, store, report) if new_study else TrialLedger.open(spec, store)
         return FitLoop(spec, ledger, TrialLifecycle(spec, ledger, make_backend(spec), report), report).run()
 
 

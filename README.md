@@ -18,6 +18,8 @@ june-fit render fit.yaml --out DIR  # render the templates with the initial valu
 
 `june-fit rescore fit.yaml` scores every complete Trial not yet scored by the current evaluate command (its `evaluator_id`), as evaluate-only jobs through the configured backend. The model is not rerun, no Trial is added and the Study is untouched. Each job runs in `trial-NNNN/rescore/<evaluator_id>/` with `{result_path}` pointing there, so the Trial's own `result.json` and logs are kept. A failed evaluation is reported, left unscored and makes the exit code 1; the next `rescore` evaluates that Trial again from scratch, as it does any rescore left by an interrupted run. `status` and `best` then rank by the new scores.
 
+`june-fit fit fit.yaml --new-study` starts a new Study in the same Trial database, seeded with every complete Trial that has the current spec hash and a score by the current evaluator; plain `fit` then resumes it. Use it after a spec change (plain `fit` refuses; nothing is seeded) or after `rescore` under a changed evaluator (rescored Trials are seeded). Refused while any Trial is still running: run plain `fit` to collect them first. `status`, `best` and `rescore` still cover every Trial.
+
 `render --out DIR` treats DIR as the config dir: `{{ config_dir }}` and `{{ trial_dir }}` both resolve to DIR and `trial_id` is `render`. DIR must be absent or empty.
 
 ## fit.yaml

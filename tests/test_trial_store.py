@@ -18,14 +18,14 @@ def add_failed_trial(store: TrialStore, trial_number: int, retry_of: int | None 
 
 def test_retry_chain_of_an_original_is_itself(tmp_path):
     with TrialStore(tmp_path) as store:
-        store.ensure_study("toy", "spec")
+        store.add_study("toy", "spec")
         original = add_failed_trial(store, 1)
         assert [trial.id for trial in store.retry_chain(original)] == [original]
 
 
 def test_retry_chain_runs_from_the_original_to_the_trial(tmp_path):
     with TrialStore(tmp_path) as store:
-        store.ensure_study("toy", "spec")
+        store.add_study("toy", "spec")
         original = add_failed_trial(store, 1)
         add_failed_trial(store, 2)
         first_retry = add_failed_trial(store, 3, retry_of=original)
@@ -35,7 +35,7 @@ def test_retry_chain_runs_from_the_original_to_the_trial(tmp_path):
 
 def test_retry_chain_raises_on_a_dangling_retry_of(tmp_path):
     with TrialStore(tmp_path) as store:
-        store.ensure_study("toy", "spec")
+        store.add_study("toy", "spec")
         original = add_failed_trial(store, 1)
         retry = add_failed_trial(store, 2, retry_of=original)
         store.connection.execute("PRAGMA foreign_keys=OFF")

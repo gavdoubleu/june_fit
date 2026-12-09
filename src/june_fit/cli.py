@@ -57,7 +57,7 @@ def render(arguments: argparse.Namespace) -> int:
 def fit(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
     try:
-        summary = fit_loop.run_fit(spec)
+        summary = fit_loop.run_fit(spec, new_study=arguments.new_study)
     except fit_loop.Detached as detached:
         print(f"june-fit fit: {detached}", file=sys.stderr)
         return 130
@@ -175,6 +175,11 @@ def build_parser() -> argparse.ArgumentParser:
     render_parser.set_defaults(handler=render)
     fit_parser = subcommands.add_parser("fit", help="run Trials, up to max_concurrent at once, until n_trials complete or max_hours pass")
     fit_parser.add_argument("fit_path", type=Path)
+    fit_parser.add_argument(
+        "--new-study",
+        action="store_true",
+        help="start a new Study, seeded with this spec's complete Trials scored by the current evaluator",
+    )
     fit_parser.set_defaults(handler=fit)
     status_parser = subcommands.add_parser(
         "status", help="show counts by state, running Trials, the top Trials by loss, failure streak and budget"

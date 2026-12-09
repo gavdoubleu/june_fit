@@ -63,7 +63,7 @@ def test_breaker_counts_only_failures_in_a_row(tmp_path):
     fit_path = write_crashing_fit(tmp_path, ["trial-0002", "trial-0004", "trial-0006"], n_trials=4, circuit_breaker=2)
     assert main(["fit", str(fit_path)]) == 0
     with TrialStore(tmp_path / "trials") as store:
-        assert store.count_complete() == 4
+        assert [trial.state for trial in store.trials()].count("complete") == 4
 
 
 def test_model_failure_of_first_trial_stops_fit_with_clear_message(tmp_path, capsys):

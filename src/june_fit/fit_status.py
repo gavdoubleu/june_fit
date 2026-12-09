@@ -5,6 +5,8 @@ network filesystem), so it also publishes a status snapshot, trial_root/status.j
 atomically whenever the database or its failure streak changes. While a fitter holds the lock,
 `status` and `best` read the snapshot; otherwise they read the database, taking the last fitter
 run's start time and failure streak from the snapshot it left.
+
+The view holds every Study's Trials; only the budget is the current Study's, as the fitter counts it.
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from june_fit import trial_queries
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_store import (
     DATABASE_FILE,
@@ -58,12 +61,14 @@ class FitView:
     fitter: FitterRun | None
     source: str
     fit_running: bool
+    study_name: str | None  # the current Study; None only from a snapshot older than --new-study
 
 
 def write_snapshot(trial_root: Path, ledger: TrialLedger, fitter: FitterRun) -> None:
     """Write status.json via a temporary file and rename, so a reader never sees half of it."""
     snapshot = {
         "fitter": asdict(fitter),
+        "study_name": ledger.study_name,
         "trials": [asdict(trial) for trial in ledger.reads.trials()],
         "scores": [asdict(score) for score in ledger.reads.scores()],
     }
@@ -91,13 +96,14 @@ def load_view(spec: FitSpec) -> FitView:
         raise FitStatusError(f"no Trial database in {trial_root}")
     try:
         with TrialStore(trial_root) as store:
-            trials, scores = store.trials(), store.scores()
+            trials, scores, current = store.trials(), store.scores(), store.current_study()
     except sqlite3.OperationalError:
         if snapshot is None:
             raise
         return view_from_snapshot(snapshot)  # a fitter started between the lock check and the open
     fitter = FitterRun(**snapshot["fitter"]) if snapshot else None
-    return FitView(trials, scores, fitter, source="database", fit_running=False)
+    study_name = None if current is None else current[0]
+    return FitView(trials, scores, fitter, source="database", fit_running=False, study_name=study_name)
 
 
 def view_from_snapshot(snapshot: dict[str, Any]) -> FitView:
@@ -107,27 +113,19 @@ def view_from_snapshot(snapshot: dict[str, Any]) -> FitView:
         fitter=FitterRun(**snapshot["fitter"]),
         source="snapshot",
         fit_running=True,
+        study_name=snapshot.get("study_name"),
     )
 
 
 def ranked(view: FitView, evaluator_id: str) -> list[dict[str, Any]]:
-    """Complete Trials scored by evaluator_id, lowest loss first (ties by Trial number)."""
-    losses = {score.trial_id: score.loss for score in view.scores if score.evaluator_id == evaluator_id}
-    entries = [
-        {"trial_number": trial.trial_number, "loss": losses[trial.id], "params": trial.params}
-        for trial in view.trials
-        if trial.state == "complete" and trial.id in losses
+    return [
+        {"trial_number": entry.trial.trial_number, "loss": entry.loss, "params": entry.trial.params}
+        for entry in trial_queries.ranked(view.trials, view.scores, evaluator_id)
     ]
-    return sorted(entries, key=lambda entry: (entry["loss"], entry["trial_number"]))
 
 
 def unscored(view: FitView, evaluator_id: str) -> list[int]:
-    scored_ids = {score.trial_id for score in view.scores if score.evaluator_id == evaluator_id}
-    return [trial.trial_number for trial in view.trials if trial.state == "complete" and trial.id not in scored_ids]
-
-
-def other_evaluators(view: FitView, evaluator_id: str) -> dict[str, int]:
-    return dict(Counter(score.evaluator_id for score in view.scores if score.evaluator_id != evaluator_id))
+    return [trial.trial_number for trial in trial_queries.unscored(view.trials, view.scores, evaluator_id)]
 
 
 def hours_elapsed(view: FitView) -> float | None:
@@ -145,6 +143,7 @@ def summarise(spec: FitSpec, view: FitView, evaluator_id: str, top: int = DEFAUL
         "source": view.source,
         "fit_running": view.fit_running,
         "evaluator_id": evaluator_id,
+        "study_name": view.study_name,
         "counts": {state: counts[state] for state in STATES},
         "running": [
             {
@@ -159,10 +158,10 @@ def summarise(spec: FitSpec, view: FitView, evaluator_id: str, top: int = DEFAUL
         ],
         "top": ranked(view, evaluator_id)[:top],
         "unscored": unscored(view, evaluator_id),
-        "other_evaluators": other_evaluators(view, evaluator_id),
+        "other_evaluators": trial_queries.other_evaluators(view.scores, evaluator_id),
         "failure_streak": view.fitter.failures_in_a_row if view.fitter else None,
         "budget": {
-            "complete": counts["complete"],
+            "complete": trial_queries.study_complete_count(view.trials, view.study_name),
             "n_trials": spec.minimiser.n_trials,
             "hours_elapsed": hours_elapsed(view),
             "max_hours": spec.minimiser.max_hours,
@@ -176,7 +175,7 @@ def best_summary(view: FitView, evaluator_id: str) -> dict[str, Any]:
         "evaluator_id": evaluator_id,
         "best": entries[0] if entries else None,
         "unscored": unscored(view, evaluator_id),
-        "other_evaluators": other_evaluators(view, evaluator_id),
+        "other_evaluators": trial_queries.other_evaluators(view.scores, evaluator_id),
     }
 
 
@@ -195,11 +194,12 @@ def format_status(summary: dict[str, Any], fitter: FitterRun | None, is_current_
     hours = "-" if budget["hours_elapsed"] is None else f"{budget['hours_elapsed']:.2f}"
     max_hours = "no max_hours" if budget["max_hours"] is None else f"of max_hours {budget['max_hours']:g}"
     streak = "-" if summary["failure_streak"] is None else summary["failure_streak"]
+    study = "" if summary["study_name"] is None else f" (Study '{summary['study_name']}')"
     lines = [
         f"fit '{summary['fit_name']}' ({source})",
         f"evaluator {summary['evaluator_id']} ({evaluator_note})",
         "states: " + "  ".join(f"{state} {count}" for state, count in summary["counts"].items()),
-        f"budget: {budget['complete']}/{n_trials} complete Trials, {hours} h ({max_hours})",
+        f"budget{study}: {budget['complete']}/{n_trials} complete Trials, {hours} h ({max_hours})",
         f"failure streak: {streak}",
     ]
     if summary["running"]:

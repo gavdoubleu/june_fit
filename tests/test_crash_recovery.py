@@ -99,7 +99,7 @@ class CrashingFit:
         ledger, lifecycle = self.boot()
         for running in lifecycle.recover():
             self.settle(lifecycle, running)
-        while ledger.reads.count_complete() < TARGET_COMPLETE:
+        while [trial.state for trial in ledger.reads.trials()].count("complete") < TARGET_COMPLETE:
             started = lifecycle.start()
             if isinstance(started, RunningTrial):
                 self.settle(lifecycle, started)

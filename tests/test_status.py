@@ -5,6 +5,7 @@ import re
 
 import pytest
 
+from june_fit import fit_spec, fit_status
 from june_fit.cli import main
 from test_fit import write_model_fit
 from test_fit_failures import write_crashing_fit
@@ -15,6 +16,7 @@ STATUS_KEYS = {
     "source",
     "fit_running",
     "evaluator_id",
+    "study_name",
     "counts",
     "running",
     "top",
@@ -58,6 +60,7 @@ def test_status_json_after_fit_has_every_field(finished_fit, capsys):
     assert status["unscored"] == [] and status["other_evaluators"] == {}
     assert status["failure_streak"] == 0
     assert status["budget"]["complete"] == 12 and status["budget"]["n_trials"] == 12
+    assert status["study_name"] == "toy"
     assert status["budget"]["max_hours"] is None and status["budget"]["hours_elapsed"] >= 0
 
 
@@ -73,7 +76,7 @@ def test_status_top_is_ten_by_default_sorted_by_loss_and_top_flag_overrides(fini
 
 def test_status_table_shows_every_field(finished_fit, capsys):
     output = run_ok(capsys, "status", finished_fit)
-    for label in ("evaluator", "states:", "complete 12", "budget:", "12/12", "failure streak: 0", "running: none", "top 10 by loss"):
+    for label in ("evaluator", "states:", "complete 12", "budget (Study 'toy'):", "12/12", "failure streak: 0", "running: none", "top 10 by loss"):
         assert label in output, label
     best_trial = status_json(capsys, finished_fit)["top"][0]["trial_number"]
     assert re.search(rf"^\s+1\s+{best_trial}\s", output, re.MULTILINE), "rank 1 row names the best Trial"
@@ -147,3 +150,33 @@ def test_status_and_best_read_the_live_snapshot_during_a_fit(tmp_path, capsys):
     after = status_json(capsys, fit_path)
     assert after["source"] == "database" and after["fit_running"] is False
     assert after["counts"]["complete"] == 5 and after["running"] == []
+
+
+def test_status_budget_counts_the_current_study_as_the_fitter_does_live_and_after(tmp_path, capsys):
+    """After toy completes 3/3, toy-2 runs: the budget counts toy-2's Trials only, as FitLoop.may_submit does."""
+    quick = {f"trial-{number:04d}": 0.1 for number in range(1, 5)}  # toy's 3 and toy-2's smoke run
+    fit_path = write_logging_fit(tmp_path, n_trials=3, sleeps={**quick, "default": 1.5})
+    assert main(["fit", str(fit_path)]) == 0
+    fitter = start_fitter(fit_path, "--new-study")
+    try:
+        wait_for_runs(tmp_path, 6)  # toy's 3, toy-2's smoke run, then its next Trials
+        live = status_json(capsys, fit_path)
+        assert live["source"] == "snapshot" and live["study_name"] == "toy-2"
+        assert live["budget"]["complete"] == live["counts"]["complete"] - 3 >= 1
+        assert "budget (Study 'toy-2'): " in run_ok(capsys, "status", fit_path)
+    finally:
+        fitter.communicate(timeout=60)
+    assert fitter.returncode == 0
+    after = status_json(capsys, fit_path)
+    assert after["source"] == "database" and after["study_name"] == "toy-2"
+    assert after["counts"]["complete"] == 6
+    assert after["budget"]["complete"] == after["budget"]["n_trials"] == 3, "the fitter stopped at toy-2's 3"
+
+
+def test_status_budget_from_a_snapshot_without_a_study_name_counts_every_trial(finished_fit):
+    """A snapshot by a fitter older than --new-study names no Study; its database then holds one."""
+    snapshot = fit_status.read_snapshot(finished_fit.parent / "trials")
+    del snapshot["study_name"]
+    view = fit_status.view_from_snapshot(snapshot)
+    summary = fit_status.summarise(fit_spec.load(finished_fit), view, manifest_evaluator_id(finished_fit))
+    assert summary["study_name"] is None and summary["budget"]["complete"] == 12

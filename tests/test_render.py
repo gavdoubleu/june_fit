@@ -189,7 +189,7 @@ def test_fit_owned_render_may_use_trial_root(fit_dir):
 
 def trial_record(spec, trial_number, seed, spec_hash) -> TrialRecord:
     return TrialRecord(
-        id=trial_number, trial_number=trial_number, optuna_trial_number=trial_number - 1,
+        id=trial_number, trial_number=trial_number, optuna_trial_number=trial_number - 1, study_name=spec.name,
         params=spec.initial_values(), seed=seed, state="complete", job_id=None,
         job_name=f"jf-{spec.name}-{trial_number}", retry_of=None, failure_class=None, failure_reason=None,
         config_hash=None, spec_hash=spec_hash, model_version=None, rendered_at="2026-01-01T00:00:00+00:00",

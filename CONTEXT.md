@@ -57,8 +57,12 @@ A read-only copy of the **Trial database**, plus the fitter's start time and fai
 _Avoid_: cache, status file
 
 **Study**:
-The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**.
+The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**. A **Trial database** holds one or more; the last started is the current **Study**, which `fit` resumes and whose **Trials** count towards `n_trials`. `fit --new-study` starts the next (`<name>-2`, `<name>-3`…), opening with its own smoke run.
 _Avoid_: trial database, fit history
+
+**Seeded Trial**:
+A complete **Trial** of an earlier **Study**, with the current spec hash and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
+_Avoid_: warm start, prior Trial
 
 **Infrastructure failure**:
 A **Trial** that failed for reasons unrelated to its parameter values (node loss, pre-emption, submission error); retried.

@@ -20,7 +20,7 @@ from collections import defaultdict, deque
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
-from june_fit import trial_frame
+from june_fit import trial_frame, trial_queries
 from june_fit.backends import ExecutionBackend, make_backend
 from june_fit.evaluator import Evaluator, recorded_evaluator_id
 from june_fit.fit_spec import FitSpec
@@ -70,8 +70,7 @@ class Rescorer:
 
     def unscored(self) -> list[TrialRecord]:
         """Complete Trials with no score from the current evaluator, by Trial number."""
-        scored = {score.trial_id for score in self.ledger.reads.scores() if score.evaluator_id == self.evaluator_id}
-        return [trial for trial in self.ledger.reads.trials() if trial.state == "complete" and trial.id not in scored]
+        return trial_queries.unscored(self.ledger.reads.trials(), self.ledger.reads.scores(), self.evaluator_id)
 
     def run(self) -> RescoreSummary:
         waiting = deque(self.unscored())

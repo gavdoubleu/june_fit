@@ -194,6 +194,7 @@ class TrialRecord:
     id: int
     trial_number: int
     optuna_trial_number: int | None
+    study_name: str
     params: dict[str, Any]
     seed: int
     state: str
@@ -219,17 +220,10 @@ class ScoreRecord:
     scored_at: str
 
 
-@dataclass(frozen=True)
-class ScoredTrial:
-    trial: TrialRecord
-    loss: float
-    evaluator_id: str
-
-
 class TrialReads(Protocol):
     """Read-only view of the Trial database: what a ledger hands out so nothing else can write."""
 
-    def trials(self) -> list[TrialRecord]: ...
+    def trials(self, study_name: str | None = None) -> list[TrialRecord]: ...
 
     def trial(self, trial_id: int) -> TrialRecord: ...
 
@@ -239,13 +233,13 @@ class TrialReads(Protocol):
 
     def next_trial_number(self) -> int: ...
 
-    def count_complete(self) -> int: ...
-
     def change_count(self) -> int: ...
 
     def retry_chain(self, trial_id: int) -> list[TrialRecord]: ...
 
-    def unretried_failures(self) -> list[TrialRecord]: ...
+    def unretried_failures(self, study_name: str | None = None) -> list[TrialRecord]: ...
+
+    def first_trial_number(self, study_name: str) -> int | None: ...
 
 
 def now() -> str:
@@ -272,22 +266,37 @@ class TrialStore:
     def __exit__(self, *exception) -> None:
         self.close()
 
-    def ensure_study(self, study_name: str, spec_hash: str) -> None:
-        """Record a new Study, or check an existing one was started with the same spec hash."""
+    def current_study(self) -> tuple[str, str] | None:
+        """The current Study's (name, spec hash): the one recorded last; None before the first fit."""
         row = self.connection.execute(
-            "SELECT spec_hash FROM studies WHERE study_name = ?", (study_name,)
+            "SELECT study_name, spec_hash FROM studies ORDER BY rowid DESC LIMIT 1"
         ).fetchone()
-        if row is None:
-            self.connection.execute(
-                "INSERT INTO studies (study_name, spec_hash, created_at) VALUES (?, ?, ?)",
-                (study_name, spec_hash, now()),
-            )
-        elif row["spec_hash"] != spec_hash:
+        return None if row is None else (row["study_name"], row["spec_hash"])
+
+    def study_names(self) -> set[str]:
+        return {row["study_name"] for row in self.connection.execute("SELECT study_name FROM studies")}
+
+    def add_study(self, study_name: str, spec_hash: str) -> None:
+        """Record a Study; it becomes the current Study."""
+        self.connection.execute(
+            "INSERT INTO studies (study_name, spec_hash, created_at) VALUES (?, ?, ?)",
+            (study_name, spec_hash, now()),
+        )
+
+    def resume_study(self, study_name: str, spec_hash: str) -> str:
+        """The current Study's name, checked against spec_hash; a first Study called study_name if none yet."""
+        current = self.current_study()
+        if current is None:
+            self.add_study(study_name, spec_hash)
+            return study_name
+        current_name, current_hash = current
+        if current_hash != spec_hash:
             raise SpecMismatch(
-                f"spec hash {spec_hash} differs from {row['spec_hash']}, which Study '{study_name}' was started "
+                f"spec hash {spec_hash} differs from {current_hash}, which Study '{current_name}' was started "
                 "with: Fit parameters, templates, render_glob, run command, run_vars or seed changed. "
-                "Resume refused; restore the spec or start a new Study."
+                "Resume refused; restore the spec or start a new Study with fit --new-study."
             )
+        return current_name
 
     def next_trial_number(self) -> int:
         (highest,) = self.connection.execute("SELECT MAX(trial_number) FROM trials").fetchone()
@@ -402,9 +411,17 @@ class TrialStore:
             raise
         self.connection.execute("COMMIT")
 
-    def trials(self) -> list[TrialRecord]:
-        rows = self.connection.execute("SELECT * FROM trials ORDER BY trial_number").fetchall()
+    def trials(self, study_name: str | None = None) -> list[TrialRecord]:
+        """Every Trial, or only study_name's, in Trial number order."""
+        rows = self.connection.execute(
+            "SELECT * FROM trials WHERE ? IS NULL OR study_name = ? ORDER BY trial_number", (study_name, study_name)
+        ).fetchall()
         return [to_record(row) for row in rows]
+
+    def scored_by(self, evaluator_id: str) -> dict[int, float]:
+        """Trial id to loss, for every Trial scored by evaluator_id."""
+        rows = self.connection.execute("SELECT trial_id, loss FROM scores WHERE evaluator_id = ?", (evaluator_id,))
+        return {row["trial_id"]: row["loss"] for row in rows}
 
     def scores(self) -> list[ScoreRecord]:
         rows = self.connection.execute(
@@ -458,30 +475,22 @@ class TrialStore:
         """The loss the fit told Optuna for a complete Trial: its first score."""
         return self.first_score(trial_id).loss
 
-    def unretried_failures(self) -> list[TrialRecord]:
-        """Failed Trials with no Retry yet, oldest ended_at first."""
+    def unretried_failures(self, study_name: str | None = None) -> list[TrialRecord]:
+        """Failed Trials with no Retry yet, every Study's or only study_name's, oldest ended_at first."""
         rows = self.connection.execute(
-            """SELECT * FROM trials AS failed WHERE state = 'failed'
+            """SELECT * FROM trials AS failed WHERE state = 'failed' AND (? IS NULL OR study_name = ?)
                AND NOT EXISTS (SELECT 1 FROM trials AS retry WHERE retry.retry_of = failed.id)
-               ORDER BY ended_at, id"""
+               ORDER BY ended_at, id""",
+            (study_name, study_name),
         ).fetchall()
         return [to_record(row) for row in rows]
 
-    def count_complete(self) -> int:
-        (count,) = self.connection.execute("SELECT COUNT(*) FROM trials WHERE state = 'complete'").fetchone()
-        return count
-
-    def best(self, evaluator_id: str) -> ScoredTrial | None:
-        row = self.connection.execute(
-            """SELECT trials.*, scores.loss, scores.evaluator_id FROM trials
-               JOIN scores ON scores.trial_id = trials.id
-               WHERE scores.evaluator_id = ? AND trials.state = 'complete'
-               ORDER BY scores.loss, trials.trial_number LIMIT 1""",
-            (evaluator_id,),
+    def first_trial_number(self, study_name: str) -> int | None:
+        """The Trial number of study_name's first Trial (its smoke run); None if it has none yet."""
+        (first,) = self.connection.execute(
+            "SELECT MIN(trial_number) FROM trials WHERE study_name = ?", (study_name,)
         ).fetchone()
-        if row is None:
-            return None
-        return ScoredTrial(to_record(row), row["loss"], row["evaluator_id"])
+        return first
 
 
 def to_record(row: sqlite3.Row) -> TrialRecord:
@@ -489,6 +498,7 @@ def to_record(row: sqlite3.Row) -> TrialRecord:
         id=row["id"],
         trial_number=row["trial_number"],
         optuna_trial_number=row["optuna_trial_number"],
+        study_name=row["study_name"],
         params=json.loads(row["params"]),
         seed=row["seed"],
         state=row["state"],

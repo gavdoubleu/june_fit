@@ -141,7 +141,7 @@ def test_resume_after_evaluator_edit_continues_and_scores_reattached_trials_unde
     with TrialStore(trial_root) as store:
         evaluator_by_trial = {score.trial_id: score.evaluator_id for score in store.scores()}
         assert sorted(evaluator_by_trial.values()) == sorted([old_id, old_id, old_id, new_id])
-        assert store.count_complete() == 4
+        assert [trial.state for trial in store.trials()].count("complete") == 4
 
 
 def test_evaluator_script_missing_at_evaluate_is_a_model_failure(tmp_path):

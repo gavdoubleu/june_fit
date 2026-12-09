@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 from typing import Any
 
@@ -29,10 +30,12 @@ def distributions(spec: FitSpec) -> dict[str, BaseDistribution]:
     }
 
 
-def build_sampler(spec: FitSpec, seed_offset: int = 0) -> optuna.samplers.BaseSampler:
+def build_sampler(spec: FitSpec, study_name: str, trial_count: int) -> optuna.samplers.BaseSampler:
     """Sampler by class name from optuna.samplers; seeded with the fit seed unless sampler_kwargs set one.
 
-    seed_offset is added to the seed, so a resumed Study does not replay the random draws of its first start.
+    The seed is set per Study and per open: hashed with the Study's name and its trial count (seeds
+    included), so no two Studies, nor two opens of one Study, share a random sequence; and the same
+    history gives the same draws.
     """
     sampler_class = getattr(optuna.samplers, spec.minimiser.sampler, None)
     if not (inspect.isclass(sampler_class) and issubclass(sampler_class, optuna.samplers.BaseSampler)):
@@ -41,28 +44,55 @@ def build_sampler(spec: FitSpec, seed_offset: int = 0) -> optuna.samplers.BaseSa
     if "seed" in inspect.signature(sampler_class).parameters:
         kwargs.setdefault("seed", spec.seed)
         if kwargs["seed"] is not None:
-            kwargs["seed"] += seed_offset
+            kwargs["seed"] = study_seed(kwargs["seed"], study_name, trial_count)
     try:
         return sampler_class(**kwargs)
     except TypeError as error:
         raise MinimiserError(f"minimiser.sampler_kwargs rejected by {spec.minimiser.sampler}: {error}") from error
 
 
+def study_seed(seed: int, study_name: str, trial_count: int) -> int:
+    """A sampler seed below 2**32 (numpy RandomState's limit) for one open of one Study."""
+    digest = hashlib.sha256(f"{seed}:{study_name}:{trial_count}".encode()).digest()
+    return int.from_bytes(digest[:4], "big")
+
+
+def journal_storage(spec: FitSpec) -> JournalStorage:
+    journal_path = str(spec.paths.trial_root / JOURNAL_FILE)
+    return JournalStorage(JournalFileBackend(journal_path, lock_obj=JournalFileOpenLock(journal_path)))
+
+
+def discard_study(spec: FitSpec, study_name: str) -> bool:
+    """Delete study_name from the journal if it is there; whether it was."""
+    storage = journal_storage(spec)
+    if study_name not in {summary.study_name for summary in optuna.get_all_study_summaries(storage)}:
+        return False
+    optuna.delete_study(study_name=study_name, storage=storage)
+    return True
+
+
 class Minimiser:
     def __init__(self, spec: FitSpec, study_name: str):
-        journal_path = str(spec.paths.trial_root / JOURNAL_FILE)
-        storage = JournalStorage(JournalFileBackend(journal_path, lock_obj=JournalFileOpenLock(journal_path)))
         optuna.logging.set_verbosity(optuna.logging.WARNING)
         self.study = optuna.create_study(
             study_name=study_name,
-            storage=storage,
-            sampler=build_sampler(spec),
+            storage=journal_storage(spec),
+            sampler=build_sampler(spec, study_name, trial_count=0),
             direction="minimize",
             load_if_exists=True,
         )
         if trial_count := len(self.study.get_trials(deepcopy=False)):
-            self.study.sampler = build_sampler(spec, seed_offset=trial_count)
+            self.study.sampler = build_sampler(spec, study_name, trial_count)
         self.distributions = distributions(spec)
+
+    def seed(self, seeds: list[tuple[dict[str, Any], float]]) -> None:
+        """Add (params, loss) pairs as COMPLETE trials, in order, so the sampler starts from them."""
+        self.study.add_trials(
+            [
+                optuna.trial.create_trial(params=params, distributions=self.distributions, value=loss)
+                for params, loss in seeds
+            ]
+        )
 
     def ask(self, fixed_values: dict[str, Any] | None = None) -> tuple[int, dict[str, Any]]:
         """A new Optuna trial: sampled, or with fixed_values (a retry of a failed Trial)."""

@@ -187,9 +187,9 @@ def test_resumed_fit_does_not_replay_the_samples_of_its_first_start(tmp_path):
     assert trials[2].params != trials[1].params, "first random sample after resume is a fresh draw"
 
 
-def start_fitter(fit_path: Path) -> subprocess.Popen:
+def start_fitter(fit_path: Path, *options: str) -> subprocess.Popen:
     return subprocess.Popen(
-        [sys.executable, "-m", "june_fit.cli", "fit", str(fit_path)],
+        [sys.executable, "-m", "june_fit.cli", "fit", str(fit_path), *options],
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,

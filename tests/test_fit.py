@@ -99,7 +99,6 @@ def test_trial_rows_move_rendered_submitted_complete_with_scores(finished_fit):
         assert all(trial.rendered_at <= trial.submitted_at <= trial.ended_at for trial in trials)
         assert all(trial.job_name == f"jf-toy-{trial.trial_number}" for trial in trials)
         assert all(trial.model_version == "toy-model 1.2" for trial in trials)
-        assert store.best(json.loads((finished_fit.parent / "trials" / "trial-0001" / "manifest.json").read_text())["evaluator_id"])
 
 
 def test_study_journal_matches_trial_database(finished_fit):

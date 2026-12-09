@@ -1,10 +1,11 @@
 """TrialLifecycle: start, poll and recover Trials; FitLoop decides only when.
 
-start asks, prepares and submits one Trial: the oldest pending Retry, else Trial 1 at the initial
-values (decided by the database, not Optuna), else a new ask. Pending Retries are never stored: they
+start asks, prepares and submits one Trial: the oldest pending Retry, else the Study's first Trial (its
+smoke run) at the initial values (decided by the database, not Optuna), else a new ask. Every read that
+decides what runs next is of the current Study only. Pending Retries are never stored: they
 are worked out from the database on every start. A Trial whose configs fail to render for its values is a Model failure with no job or
 trial dir, recorded and told FAIL like any other; start returns its end. Every end says whether it is
-the first Trial (Trial 1 or a Retry of it), so FitLoop does no first-Trial detection. poll_trial polls
+the first Trial (the Study's smoke run or a Retry of it), so FitLoop does no first-Trial detection. poll_trial polls
 one Trial's job and, once it has finished, collects and records it. recover repairs whatever a crash, kill or
 Ctrl-C left behind: trial dirs rendered but never recorded are removed, the Study is synced with the
 database, a rendered Trial is adopted by its job name or submitted, and a submitted one is returned to
@@ -37,7 +38,7 @@ Prepare = Callable[[FitSpec, int, dict[str, Any], Evaluator], PreparedTrial]
 class TrialEnd:
     """How one Trial ended: complete, or failed with its recorded class and reason.
 
-    is_first_trial is true for Trial 1 and any Retry of it. log_files are the job's stderr and stdout,
+    is_first_trial is true for the Study's first Trial (its smoke run) and any Retry of it. log_files are the job's stderr and stdout,
     or empty if no job was submitted. evaluator_change is (expected id, recorded id) when the job ran
     an Evaluator other than both the fit's and the one the Trial was prepared under (ADR-0002).
     """
@@ -97,7 +98,7 @@ class TrialLifecycle:
         trial_number = self.ledger.reads.next_trial_number()
         if retried is not None:
             fixed_values = retried.params
-        elif trial_number == 1:
+        elif self.ledger.study_first_trial_number() is None:
             fixed_values = self.spec.initial_values()
         else:
             fixed_values = None
@@ -168,19 +169,18 @@ class TrialLifecycle:
         """The end of the last Trial in chain; read before its end was recorded, so only its fixed fields are used."""
         trial = chain[-1]
         log_files = TrialDir.of(self.spec, trial.trial_number).log_files if trial.job_id else ()
-        return TrialEnd(
-            trial.id, trial.trial_number, chain[0].trial_number == 1, log_files, failure_class, failure_reason
-        )
+        is_first_trial = chain[0].trial_number == self.ledger.study_first_trial_number()
+        return TrialEnd(trial.id, trial.trial_number, is_first_trial, log_files, failure_class, failure_reason)
 
     def recover(self) -> list[RunningTrial]:
         """Bring the database, the Study and the backend back into step; return the Trials still running.
 
         Reports last how many Trials it re-attached and how many Retries are pending.
         """
-        trials = self.ledger.reads.trials()
-        self.remove_unrecorded_trial_dirs(trials)
+        self.remove_unrecorded_trial_dirs(self.ledger.reads.trials())
         for repair in self.ledger.sync_study():
             self.report(repair)
+        trials = self.ledger.study_trials()
         running = [self.reattach(trial) for trial in trials if trial.state not in FINAL_STATES]
         self.report_evaluator_change_since(trials)
         pending = sum(1 for _ in self.due_retries())
@@ -189,7 +189,7 @@ class TrialLifecycle:
         return running
 
     def report_evaluator_change_since(self, trials: list[TrialRecord]) -> None:
-        """Say so when the last complete Trial was scored by an Evaluator other than this fit's."""
+        """Say so when the Study's last complete Trial was scored by an Evaluator other than this fit's."""
         complete = [trial for trial in trials if trial.state == "complete"]
         if not complete:
             return
@@ -203,7 +203,7 @@ class TrialLifecycle:
 
     def due_retries(self) -> Iterator[TrialRecord]:
         """Failed Trials with no Retry yet and a Retry due, oldest failure first."""
-        for trial in self.ledger.reads.unretried_failures():
+        for trial in self.ledger.study_unretried_failures():
             earlier_classes = failure_classes(self.ledger.reads.retry_chain(trial.id)[:-1])
             if policy.retry_due(trial.failure_class, earlier_classes, self.spec.max_retries):
                 yield trial

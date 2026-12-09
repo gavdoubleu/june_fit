@@ -13,11 +13,17 @@ disk beyond the two stores.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
-from june_fit import minimiser
+from june_fit import minimiser, trial_queries
+from june_fit.evaluator import Evaluator
 from june_fit.fit_spec import FitSpec
-from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialReads, TrialStore
+from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialReads, TrialRecord, TrialStore, TrialStoreError
+
+
+class TrialsStillRunning(TrialStoreError):
+    """A new Study was asked for while the current one still has Trials rendered or submitted."""
 
 
 class TrialLedger:
@@ -31,10 +37,66 @@ class TrialLedger:
 
     @classmethod
     def open(cls, spec: FitSpec, store: TrialStore) -> TrialLedger:
-        """Record the Study (refusing a changed spec) before its journal is opened."""
+        """Open the current Study, or record the first, refusing a changed spec, before its journal is opened."""
         spec_hash = spec.spec_hash()
-        store.ensure_study(spec.name, spec_hash)
-        return cls(store, minimiser.Minimiser(spec, spec.name), spec.name, spec_hash, spec.seed)
+        study_name = store.resume_study(spec.name, spec_hash)
+        return cls(store, minimiser.Minimiser(spec, study_name), study_name, spec_hash, spec.seed)
+
+    @classmethod
+    def open_new_study(cls, spec: FitSpec, store: TrialStore, report: Callable[[str], None]) -> TrialLedger:
+        """Start a new Study seeded with this spec's complete Trials scored by its Evaluator; it becomes current.
+
+        With no Study yet, the first is opened as by open. Refused while any Trial is still running.
+        The studies row is written last: a crash before it leaves the old Study current, and the
+        half-made Optuna study is discarded on the next try.
+        """
+        if store.current_study() is None:
+            return cls.open(spec, store)
+        unfinished = [trial for trial in store.trials() if trial.state not in FINAL_STATES]
+        if unfinished:
+            raise TrialsStillRunning(
+                f"{len(unfinished)} Trial(s) still running; resume with fit (no --new-study) "
+                "to collect them before starting a new Study"
+            )
+        spec_hash = spec.spec_hash()
+        evaluator_id = Evaluator.of(spec).id
+        study_name = next_study_name(spec.name, store.study_names())
+        losses = store.scored_by(evaluator_id)
+        complete = [trial for trial in store.trials() if trial.state == "complete"]
+        this_spec = [trial for trial in complete if trial.spec_hash == spec_hash]
+        seeds = [(trial.params, losses[trial.id]) for trial in this_spec if trial.id in losses]
+        if minimiser.discard_study(spec, study_name):
+            report(f"new Study: discarded '{study_name}', left half-made by an earlier crash")
+        study = minimiser.Minimiser(spec, study_name)
+        study.seed(seeds)
+        store.add_study(study_name, spec_hash)
+        other_spec = len(complete) - len(this_spec)
+        report(
+            f"new Study '{study_name}': seeded {len(seeds)} Trial(s) scored by evaluator {evaluator_id}"
+            + (f"; not seeded: {other_spec} with another spec hash" if other_spec else "")
+        )
+        if unscored := len(this_spec) - len(seeds):
+            report(
+                f"new Study: {unscored} complete Trial(s) with this spec are unscored by evaluator {evaluator_id}; "
+                "run rescore first to seed them"
+            )
+        return cls(store, study, study_name, spec_hash, spec.seed)
+
+    # Reads of the current Study
+
+    def study_trials(self) -> list[TrialRecord]:
+        return self._store.trials(self.study_name)
+
+    def study_complete_count(self) -> int:
+        """Complete Trials run in this Study; seeds are not Trials of it."""
+        return trial_queries.study_complete_count(self._store.trials(self.study_name), self.study_name)
+
+    def study_unretried_failures(self) -> list[TrialRecord]:
+        return self._store.unretried_failures(self.study_name)
+
+    def study_first_trial_number(self) -> int | None:
+        """The Trial number of this Study's smoke run; None until it has been asked."""
+        return self._store.first_trial_number(self.study_name)
 
     # Writes
 
@@ -91,7 +153,7 @@ class TrialLedger:
             f"resume: Optuna trial {optuna_trial_number} was enqueued but never asked; told FAIL"
             for optuna_trial_number in self.study.fail_waiting()
         ]
-        trials = self._store.trials()
+        trials = self.study_trials()
         unfinished = self.study.running_numbers()
         recorded = {trial.optuna_trial_number for trial in trials}
         for optuna_trial_number in sorted(unfinished - recorded):
@@ -114,3 +176,11 @@ class ScoreLedger:
 
     def record_score(self, trial_id: int, evaluator_id: str, loss: float, status: str, terms: Any) -> None:
         self._store.add_score(trial_id, evaluator_id, loss, status, terms)
+
+
+def next_study_name(fit_name: str, taken: set[str]) -> str:
+    """<fit_name>-2, -3, ...: the first not yet recorded."""
+    number = 2
+    while f"{fit_name}-{number}" in taken:
+        number += 1
+    return f"{fit_name}-{number}"
