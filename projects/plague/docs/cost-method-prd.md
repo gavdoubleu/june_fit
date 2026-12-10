@@ -18,7 +18,7 @@ Correlated observations within a source must not swamp the other sources simply 
 
 A script inside the plague Project. It reads a Trial's JUNE2 slim events output and the prepared Targets, and gives each Data source a likelihood on the deviance scale:
 - **Priest deaths:** the log-density of each recorded reference date under the manor's simulated death times, convolved with a one-sided lag kernel for the date's reference type and mixed with a **Background floor**.
-- **Court rolls:** a Poisson deviance against **Tenant fraction** × simulated deaths in each window, with a censored (one-sided) term for lower-bound entries.
+- **Court rolls:** a Poisson deviance against **Tenant fraction** × simulated deaths in each window, with censored terms: one-sided for lower-bound entries, two-sided (lower bound plus a **Lost-court taper** cap) for interval entries.
 - **Rates:** Gaussian on the target rate and its stated sd.
 
 The terms are combined with the core `combine`: each is normalised by its observation count and weighted by its **Share**, giving a power (weighted composite) likelihood. The Evaluator searches whole-day **Day-0 shifts** in a configured range and keeps the shift with the lowest combined loss. It writes the loss, the terms per source and diagnostics with core `write_result`. All scoring settings sit on the evaluate command in `fit.yaml`, so changing one changes the **Evaluator id** and earlier Trials can be **rescored**.
@@ -34,7 +34,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 5. I require records "collated by lapse" excluded, so that a lag of about six months, of unknown length, does not pass as a few weeks.
 6. I require records whose institution date falls before their presentation date excluded and logged, so that year errors (e.g. Tolpuddle, −352 d) are not scored.
 7. I require Court roll entries kept only where their manor is a Region of the Medieval world, so that the same in-world rule holds for both sources.
-8. I require each Court roll entry to carry its Region, window start, window end, recorded death count and kind (**exact** or **lower bound**), so that the Evaluator only counts and scores. How windows are set, and how vague dates are handled, follow `projects/plague/data/court-roll-windows.md` (from [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42)).
+8. I require each Court roll entry to carry its Region, window start, window end, recorded death count and kind (**exact**, **interval** or **lower bound**), so that the Evaluator only counts and scores. How windows are set, and how vague dates are handled, follow `projects/plague/data/court-roll-windows.md` (from [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42)).
 9. I require the lag kernel for presentation-based dates worked out once during preparation by deconvolving the death-to-institution lag by the presentation-to-institution lag, with the result and its derivation recorded in the provenance note, so that the kernel has a stated basis despite only 9 direct samples.
 
 ### Reading the Trial
@@ -51,6 +51,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 16. I require a Region with no simulated deaths to score its Priest deaths at the Background floor alone, so that a Trial in which plague never reaches recorded manors is penalised heavily but finitely.
 17. I require each exact Court roll entry scored by Poisson deviance with expected count μ = Tenant fraction × simulated deaths in that Region and window, and μ floored at a small value (default 0.01), so that the many entries recording zero deaths are not always charged.
 18. I require each lower-bound Court roll entry scored as −2 log P(Y ≥ y | μ) from the Poisson survival function, so that it only costs when the simulation gives too few deaths.
+18a. I require each interval Court roll entry scored as the lower-bound term of requirement 18 plus −2 log P(Y ≤ y | μ_taper) from the Poisson CDF, where μ_taper = Tenant fraction × Σᵢ w(aᵢ) over the Region's simulated deaths in the window, aᵢ is the court date minus the death time, and w(a) = 1 / (1 + exp((a − m) / s)) is the **Lost-court taper** (default m = 21 d, s = 5 d), so that a court after a possibly lost court is charged for too many recent deaths but never for deaths early in its window.
 19. I require each rate scored as ((simulated − target) / sd)², with target and sd set in `fit.yaml`, so that a ball-park figure is a stated Gaussian likelihood and not a raw squared error.
 20. I require the Overall mortality rate to be simulated deaths / population of the whole Medieval world, and the Overall morbidity rate to be persons ever infected / that population, so that they match the glossary.
 21. I require Priest deaths and Court roll windows beyond the Data cut-off left out of every score, so that no shift in range scores data the run cannot cover.
@@ -60,7 +61,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 22. I require the loss to be core `combine` over the four sources. Each source's observation count is the number of scored observations (Priest deaths kept; Court roll entries kept; 1 for each rate), not a sum of deaths, so that each source is normalised per observation.
 23. I require the Shares set on the evaluate command, defaulting to Priest deaths 0.5, Court rolls 0.5, Overall mortality rate 0, Overall morbidity rate 0, so that the first Study fits to records alone.
 24. I require a source with Share 0 still computed and reported, so that its value is visible without it steering the fit.
-25. I require every scoring setting (Shares, ε, lag kernel parameters, Tenant fraction, μ floor, rate targets and sds, shift range, Data cut-off) passed on the evaluate command in `fit.yaml`, not read from a side file, so that any change changes the Evaluator id and the core's drift guard and rescore work.
+25. I require every scoring setting (Shares, ε, lag kernel parameters, Tenant fraction, μ floor, Lost-court taper midpoint and width, rate targets and sds, shift range, Data cut-off) passed on the evaluate command in `fit.yaml`, not read from a side file, so that any change changes the Evaluator id and the core's drift guard and rescore work.
 
 ### Day-0 shift
 
@@ -86,7 +87,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
   - **Output reader:** a Trial's events file gives simulated death times per Region, the ever-infected count and the population. Its only contact with the JUNE2 format.
   - **Lag kernel:** reference type and parameters give a vectorised log-density over lags ≥ 0.
   - **Priest-death scorer:** Targets, death times per Region, kernels, ε, L and shift give a deviance plus counts for diagnostics.
-  - **Court-roll scorer:** Targets, death times per Region, Tenant fraction, floor and shift give a deviance (exact plus censored).
+  - **Court-roll scorer:** Targets, death times per Region, Tenant fraction, floor and shift give a deviance (exact, interval and lower bound).
   - **Rate scorer:** simulated value, target and sd give a deviance.
   - **Shift search:** a function of shift giving per-source deviances; the search returns the best shift, its terms and the loss curve.
   - **CLI entry:** parses settings, wires the modules, calls `combine`, writes the result or failure.
@@ -102,7 +103,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 - Tested modules:
   - **lag kernel**: normalisation, zero below 0, parameters;
   - **Priest-death scorer**: floor-only Region equals −2 log(ε/L); denser deaths near the date give a lower deviance; a later shift moves the optimum as expected;
-  - **Court-roll scorer**: exact matches the core Poisson; lower bound costs about 0 when the simulation exceeds y; zero counts with μ ≈ 0 cost about 0;
+  - **Court-roll scorer**: exact matches the core Poisson; lower bound costs about 0 when the simulation exceeds y; interval: deaths early in the window cost nothing, recent deaths above y cost; zero counts with μ ≈ 0 cost about 0;
   - **Rate scorer**;
   - **Shift search**: recovers a known synthetic shift; edge flag; tie rule;
   - **Target preparation**: in-world filter, lapse and negative-lag exclusions, provenance counts;
@@ -122,7 +123,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Further Notes
 
-- South-West coverage is thin for Court rolls: 13 Targets at 5 Regions (6 manors match; `projects/plague/data/court-roll-windows.md`). With Share 0.5, each court entry weighs about 90 times as much as one Priest death. That is intended: the rolls are direct records, and the priest dates are proxies.
+- South-West coverage is thin for Court rolls: 17 Targets at 6 Regions (6 manors match; `projects/plague/data/court-roll-windows.md`). With Share 0.5, each court entry weighs about 70 times as much as one Priest death. That is intended: the rolls are direct records, and the priest dates are proxies.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
 - In the South-West there are about 1,116 institution-based and 92 presentation-based priest dates, and no recorded death dates.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.
