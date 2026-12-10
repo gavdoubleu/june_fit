@@ -1,0 +1,83 @@
+# Plague cost method: decisions
+
+Outcome of the grilling for [Plague cost method: port the conformal p-value cost or redesign](https://github.com/gavdoubleu/june_fit/issues/41), 2026-12-10. Spec: [cost-method-prd.md](cost-method-prd.md).
+
+## 1. Redesign on the core, don't port
+
+**Decision:** each **Data source** gets a likelihood on the deviance scale. Each is normalised by its observation count and weighted by its **Share** through core `combine`.
+
+**Why:** the old cost added a conformal p-value term (about 10³) to raw squared rate errors (about 10⁻³) with hand-tuned weights, so the relative weights had no meaning. The concern was that a source with many correlated points (e.g. many priests at one manor) would dominate a plain summed likelihood.
+
+**Options weighed:**
+- Plain joint likelihood assuming independence: has that very dominance problem.
+- **Weighted composite or power likelihood** (Varin, Reid & Firth 2011; Bissiri, Holmes & Walker 2016): chosen. Shares act as per-source learning rates, i.e. the effective information each source carries. The result is still a (tempered) likelihood. The optimum depends only on weight ratios; posteriors would need a curvature adjustment (Ribatet et al. 2012).
+- Modelling correlation inside each source (negative binomial, Dirichlet-multinomial), Francis-style reweighting (Francis 2011), and synthetic likelihood (Wood 2010). These are kept for grounding the Shares later: see `docs/v2-goals.md`, "Loss and Shares". Synthetic likelihood would need many seed repeats per Trial, which is too costly at about 1 h 40 m per run.
+
+## 2. Priest deaths: a log-density per death, with a lag kernel and a floor
+
+**Decision:** one term per Priest death: −2 log f(r). f is the manor's simulated death times convolved with a one-sided lag kernel for the date's reference type, mixed with a uniform **Background floor** (ε).
+
+**Why:**
+- The conformal p-value is not a likelihood, and it saturates at 1/(N+1).
+- A density is a likelihood. The floor keeps it robust: a stray date, or a manor with very few deaths, costs a finite amount.
+- Each death keeps its own term. Shares, not per-manor averaging, handle the correlation.
+
+**Lag kernel:** the recorded date is usually the date a replacement was presented or instituted, which comes *after* the death. A symmetric bandwidth around a filled-in date (the old 1.5 d) is the wrong shape.
+
+Evidence (report on `~/Documents/Black_Death/Deaths/`):
+- Death to institution, Lichfield BG2, n = 228: median 21 d, mean 37 d, 5th–95th percentile 6–142 d, right-skewed. Lognormal σ = 0.94, scale = 23 d fits well; an inverse Gaussian fits about as well.
+- Presentation to institution: n = 187, lognormal σ = 0.82, scale = 14.7 d.
+- Death to presentation: only n = 9 direct samples, median about 16 d, so it is derived by deconvolution.
+- South-West: 1,116 institution-based dates, 92 presentation-based dates, no recorded deaths.
+
+So the Evaluator scores from the **raw reference date** (presentation if present, else institution) with the matching kernel. The filled-in date had two problems: it used the −21 d and −7 d offsets, and it took institution over presentation even where both existed.
+
+**Exclusions:** records "collated by lapse" (a lag of about six months, of unknown length) and records whose institution date is before their presentation date (year errors).
+
+**Known limits:** lags lengthen later in the epidemic (r = 0.14), and BG2 comes from Lichfield, not the South-West.
+
+## 3. Regions with no simulated deaths
+
+**Decision:** their Priest deaths score at the Background floor. Priests outside the **Medieval world** are dropped when the Target is prepared.
+
+**Why:** the old cost skipped such manors, which rewarded Trials where plague never arrived. The floor penalises them heavily but finitely, with no special case.
+
+## 4. Court rolls: Poisson with a fixed Tenant fraction
+
+**Decision:**
+- Expected count = **Tenant fraction** × simulated deaths in the window.
+- Exact entries: Poisson deviance, μ floored at about 0.01.
+- Lower bounds: censored, −2 log P(Y ≥ y).
+
+**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. The value needs a literature source (a separate task). A small floor matters because many entries record 0 deaths.
+
+## 5. Overall rates: off at first
+
+**Decision:**
+- Both rates are built as Gaussian terms ((sim − target)/sd)², but start at Share 0.
+- Simulated rates always go to diagnostics.
+- Starting Shares: Priest deaths 0.5, Court rolls 0.5.
+- Observation count = number of scored observations.
+
+**Why:**
+- To see where the records alone take the fit.
+- An sd makes "ball-park" an honest likelihood.
+- Because settings sit on the evaluate command, turning the rates on later changes the **Evaluator id**, and earlier Trials can be rescored.
+
+## 6. Day-0 shift and anchor
+
+**Decision:**
+- Calendar date = 1348-01-01 + event time + shift. The old 1348-06-13 anchor is gone.
+- The Evaluator tries every whole-day shift in range, picks the lowest combined loss, and records the loss curve.
+- If the best shift sits on a range edge, the Trial gets a flag in diagnostics, not a failure.
+
+The range itself is settled in [Plague Fit parameters and templates](https://github.com/gavdoubleu/june_fit/issues/43) and may be revisited in [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48).
+
+## 7. Seed noise: one run per Trial
+
+**Decision:** no repeat runs and no pooling.
+
+**Why:**
+- Optuna's samplers cope with noise (TPE does not interpolate loss values), and nearby Trials are worth more than repeats.
+- A lucky seed is acceptable because the RNG seed is recorded.
+- Re-running the top Trials with several seeds after the fit is out of scope for now.
