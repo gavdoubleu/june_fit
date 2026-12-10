@@ -27,20 +27,19 @@ class TrialsStillRunning(TrialStoreError):
 
 
 class TrialLedger:
-    def __init__(self, store: TrialStore, study: minimiser.Minimiser, study_name: str, spec_hash: str, seed: int):
+    def __init__(self, store: TrialStore, study: minimiser.Minimiser, study_name: str, spec_hash: str):
         self._store = store
         self.reads: TrialReads = store
         self.study = study
         self.study_name = study_name
         self.spec_hash = spec_hash
-        self.seed = seed
 
     @classmethod
     def open(cls, spec: FitSpec, store: TrialStore) -> TrialLedger:
         """Open the current Study, or record the first, refusing a changed spec, before its journal is opened."""
         spec_hash = spec.spec_hash()
         study_name = store.resume_study(spec.name, spec_hash)
-        return cls(store, minimiser.Minimiser(spec, study_name), study_name, spec_hash, spec.seed)
+        return cls(store, minimiser.Minimiser(spec, study_name), study_name, spec_hash)
 
     @classmethod
     def open_new_study(cls, spec: FitSpec, store: TrialStore, report: Callable[[str], None]) -> TrialLedger:
@@ -80,7 +79,7 @@ class TrialLedger:
                 f"new Study: {unscored} complete Trial(s) with this spec are unscored by evaluator {evaluator_id}; "
                 "run rescore first to seed them"
             )
-        return cls(store, study, study_name, spec_hash, spec.seed)
+        return cls(store, study, study_name, spec_hash)
 
     # Reads of the current Study
 
@@ -110,7 +109,6 @@ class TrialLedger:
         return self._store.add_rendered(
             identity,
             study_name=self.study_name,
-            seed=self.seed,
             spec_hash=self.spec_hash,
             job_name=job_name,
             config_hash=config_hash,
@@ -125,7 +123,6 @@ class TrialLedger:
         trial_id = self._store.add_render_failed(
             identity,
             study_name=self.study_name,
-            seed=self.seed,
             spec_hash=self.spec_hash,
             job_name=job_name,
             failure_reason=failure_reason,

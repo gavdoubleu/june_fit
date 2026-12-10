@@ -59,6 +59,7 @@ REJECTED = {
     "missing render_glob": (remove("render_glob"), "missing required key 'render_glob'"),
     "missing templates": (remove("templates"), "missing required key 'templates'"),
     "zero seed": (lambda fit: fit.update(seed=0), "seed must be a non-zero integer"),
+    "unknown seed_policy": (lambda fit: fit.update(seed_policy="random"), "seed_policy must be one of fixed, per_trial"),
     "unknown top-level key": (lambda fit: fit.update(paramz={}), "unknown key 'paramz'"),
     "template dir missing": (lambda fit: fit.update(templates="nowhere"), "template dir does not exist"),
     "render_glob matches nothing": (lambda fit: fit["render_glob"].append("*.json"), "render_glob '*.json' matches no file"),
@@ -103,9 +104,37 @@ def test_defaults(fit_dir):
     assert spec.parameters["ignition_offset"].type == "int"
     assert spec.initial_values() == {"infectiousness_scale": 39.8, "seed_multiplier": 1.0, "ignition_offset": 0}
     assert spec.max_retries == 2 and spec.circuit_breaker == 3
+    assert spec.seed_policy == "fixed"
 
 
 def test_failure_settings_are_read(fit_dir):
     fit_dir.edit_fit(lambda fit: fit.update(max_retries=0, circuit_breaker=5))
     spec = fit_spec.load(fit_dir.fit_path)
     assert spec.max_retries == 0 and spec.circuit_breaker == 5
+
+
+def test_fixed_seed_policy_gives_every_trial_the_spec_seed(fit_dir):
+    spec = fit_spec.load(fit_dir.fit_path)
+    assert {spec.trial_seed(trial_number) for trial_number in range(1, 50)} == {spec.seed}
+
+
+def test_per_trial_seeds_are_reproducible_distinct_and_positive_int32(fit_dir):
+    fit_dir.edit_fit(lambda fit: fit.update(seed_policy="per_trial"))
+    spec = fit_spec.load(fit_dir.fit_path)
+    seeds = [spec.trial_seed(trial_number) for trial_number in range(1, 200)]
+    assert seeds == [fit_spec.load(fit_dir.fit_path).trial_seed(trial_number) for trial_number in range(1, 200)]
+    assert len(set(seeds)) == len(seeds)
+    assert all(0 < seed < 2**31 for seed in seeds)
+
+
+def test_per_trial_seeds_depend_on_the_spec_seed(fit_dir):
+    fit_dir.edit_fit(lambda fit: fit.update(seed_policy="per_trial"))
+    first = fit_spec.load(fit_dir.fit_path).trial_seed(1)
+    fit_dir.edit_fit(lambda fit: fit.update(seed=fit["seed"] + 1))
+    assert fit_spec.load(fit_dir.fit_path).trial_seed(1) != first
+
+
+def test_seed_policy_is_part_of_the_spec_hash(fit_dir):
+    fixed_hash = fit_spec.load(fit_dir.fit_path).spec_hash()
+    fit_dir.edit_fit(lambda fit: fit.update(seed_policy="per_trial"))
+    assert fit_spec.load(fit_dir.fit_path).spec_hash() != fixed_hash

@@ -55,7 +55,7 @@ def optuna_value(ledger: TrialLedger, optuna_trial_number: int) -> float | None:
 def asked_identity(ledger: TrialLedger) -> TrialIdentity:
     """A new Optuna trial at VALUES, numbered as the next Trial."""
     optuna_trial_number, values = ledger.ask(VALUES)
-    return TrialIdentity(ledger.reads.next_trial_number(), optuna_trial_number, values)
+    return TrialIdentity(ledger.reads.next_trial_number(), optuna_trial_number, values, 7)
 
 
 def rendered_trial(ledger: TrialLedger) -> tuple[int, TrialIdentity]:
@@ -104,7 +104,7 @@ def test_rendered_and_submitted_write_the_database_only(open_ledger):
     trial = ledger.reads.trial(trial_id)
     assert (trial.state, trial.job_id) == ("submitted", "job-id-1")
     assert trial.optuna_trial_number == identity.optuna_trial_number
-    assert (trial.spec_hash, trial.seed) == (ledger.spec_hash, ledger.seed)
+    assert (trial.spec_hash, trial.seed) == (ledger.spec_hash, identity.seed)
     assert optuna_state(ledger, identity.optuna_trial_number) == TrialState.RUNNING
 
 

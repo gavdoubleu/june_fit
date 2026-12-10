@@ -167,7 +167,7 @@ def spec_hash_warnings(trials: Iterable[TrialRecord], current_hash: str) -> list
         named = f"Trial{'s' if len(trial_numbers) > 1 else ''} {shown}" + (f" (+{hidden} more)" if hidden > 0 else "")
         warnings.append(
             f"warning: {named} ran under spec hash {old_hash}, not {current_hash}: Fit parameters, templates, "
-            "render_glob, run command, run_vars or seed changed since, so their outputs may not match the "
+            "render_glob, run command, run_vars, seed or seed_policy changed since, so their outputs may not match the "
             "current evaluate inputs"
         )
     return warnings

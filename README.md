@@ -28,7 +28,8 @@ june-fit render fit.yaml --out DIR  # render the templates with the initial valu
 name: covid_wave1                 # required; identifies jobs and trial dirs
 templates: templates              # required; template dir, relative to fit.yaml
 render_glob: ["**/*.yaml", "*.csv"]  # required; files rendered, relative to the template dir root (Path.glob); all others copied verbatim
-seed: 42                          # required; fixed non-zero seed for every Trial
+seed: 42                          # required; non-zero integer
+seed_policy: fixed                # optional; fixed (default): every Trial gets `seed`; per_trial: each Trial gets a hash of `seed` and its trial number (a Retry keeps its original's)
 workdir: .                        # optional; where commands run (default: fit.yaml's dir)
 trial_root: trials                # optional; Trial database, journal and trial dirs (default: <fit.yaml dir>/trials)
 allow_template_dir_refs: false    # optional; true turns off the leak guard (see Render checks)

@@ -64,7 +64,7 @@ def test_render_with_given_values(fit_dir, tmp_path):
     spec = fit_spec.load(fit_dir.fit_path)
     values = {"infectiousness_scale": 25.0, "seed_multiplier": 3.3, "ignition_offset": -2}
     trial_dir = TrialDir.of(spec, 7)
-    report = renderer.render(spec, values, RenderTarget.trial(spec, trial_dir))
+    report = renderer.render(spec, values, RenderTarget.trial(spec, trial_dir, spec.seed))
     config_dir = trial_dir.config_dir
     assert report.config_dir == config_dir
     assert yaml.safe_load((config_dir / "disease/disease.yaml").read_text())["max_infectiousness"] == 25.0
@@ -180,7 +180,7 @@ def test_render_out_refuses_dir_inside_trial_root(fit_dir, relative_out, capsys)
 def test_fit_owned_render_may_use_trial_root(fit_dir):
     spec = fit_spec.load(fit_dir.fit_path)
     trial_dir = TrialDir.of(spec, 1)
-    renderer.render(spec, spec.initial_values(), RenderTarget.trial(spec, trial_dir))
+    renderer.render(spec, spec.initial_values(), RenderTarget.trial(spec, trial_dir, spec.seed))
     assert (trial_dir.config_dir / "simulation.yaml").is_file()
 
 
@@ -200,7 +200,7 @@ def trial_record(spec, trial_number, seed, spec_hash) -> TrialRecord:
 def test_trial_target_renders_into_its_config_dir_as_the_fit(fit_dir):
     spec = fit_spec.load(fit_dir.fit_path)
     trial_dir = TrialDir.of(spec, 7)
-    target = RenderTarget.trial(spec, trial_dir)
+    target = RenderTarget.trial(spec, trial_dir, spec.seed)
     assert (target.out_dir, target.fit_owned) == (trial_dir.config_dir, True)
     assert target.builtins == {
         "trial_dir": str(trial_dir.path), "config_dir": str(trial_dir.config_dir), "seed": spec.seed, "trial_id": "trial-0007",

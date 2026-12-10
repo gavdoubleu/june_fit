@@ -7,9 +7,8 @@ from june_fit.trial_store import TrialIdentity, TrialStore, TrialStoreError
 
 def add_failed_trial(store: TrialStore, trial_number: int, retry_of: int | None = None) -> int:
     return store.add_render_failed(
-        TrialIdentity(trial_number, trial_number - 1, {"x": 0.5}, retry_of),
+        TrialIdentity(trial_number, trial_number - 1, {"x": 0.5}, 7, retry_of),
         study_name="toy",
-        seed=7,
         spec_hash="spec",
         job_name=f"job-{trial_number}",
         failure_reason="render failed",

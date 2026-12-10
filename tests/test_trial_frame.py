@@ -115,19 +115,25 @@ def quoting_spec(tmp_path):
 
 def test_job_script_runs_the_evaluators_own_command(quoting_spec):
     evaluator = Evaluator.of(quoting_spec)
-    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator, "jf-job")
-    builtins = RenderTarget.trial(quoting_spec, prepared.trial_dir).builtins
+    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), quoting_spec.seed, evaluator, "jf-job")
+    builtins = RenderTarget.trial(quoting_spec, prepared.trial_dir, quoting_spec.seed).builtins
     assert evaluate_line(prepared.trial_dir.job_script.read_text()) == evaluator.command(builtins)
     assert "'observed data'" in evaluator.command(builtins)
 
 
+def test_prepare_renders_and_records_the_trials_own_seed(quoting_spec):
+    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), 99, Evaluator.of(quoting_spec), "jf-job")
+    assert json.loads(prepared.trial_dir.manifest.read_text())["seed"] == 99
+    assert RenderTarget.trial(quoting_spec, prepared.trial_dir, 99).builtins["seed"] == 99
+
+
 def test_rescore_job_script_runs_the_evaluators_own_command(quoting_spec):
     evaluator = Evaluator.of(quoting_spec)
-    trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator, "jf-job")
+    trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), quoting_spec.seed, evaluator, "jf-job")
     trial = SimpleNamespace(trial_number=1, seed=7)
     rescore_dir = trial_frame.prepare_rescore(quoting_spec, trial, evaluator)
-    trial_builtins = RenderTarget.trial(quoting_spec, TrialDir.of(quoting_spec, 1)).builtins
-    builtins = {**trial_builtins, "seed": 7, "result_path": str(rescore_dir.result)}
+    trial_builtins = RenderTarget.trial(quoting_spec, TrialDir.of(quoting_spec, 1), 7).builtins
+    builtins = {**trial_builtins, "result_path": str(rescore_dir.result)}
     assert evaluate_line(rescore_dir.job_script.read_text()) == evaluator.command(builtins)
 
 

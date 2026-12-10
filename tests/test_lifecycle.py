@@ -25,7 +25,7 @@ class FakePreparer:
     def __init__(self, render_fails: set[int]):
         self.render_fails = render_fails
 
-    def __call__(self, spec, trial_number, values, evaluator, job_name) -> PreparedTrial:
+    def __call__(self, spec, trial_number, values, seed, evaluator, job_name) -> PreparedTrial:
         if trial_number in self.render_fails:
             raise renderer.RenderError(f"cannot render trial {trial_number}")
         trial_dir = TrialDir.of(spec, trial_number)
@@ -132,6 +132,20 @@ def test_infrastructure_failure_is_retried_up_to_max_retries(make_fitter):
     assert first.params == second.params == third.params
     token = fitter.store.fit_token().token
     assert fitter.backend.job_names() == [trial_frame.job_name(fitter.spec, token, number) for number in (1, 2, 3, 4)]
+
+
+@pytest.mark.parametrize("seed_policy", ["fixed", "per_trial"])
+def test_each_trial_gets_its_policys_seed_and_a_retry_its_originals(make_fitter, seed_policy):
+    fitter = make_fitter(seed_policy=seed_policy)
+    fitter.end(fitter.start(), JobState.INFRA_FAILED, "node lost")
+    fitter.start()
+    fitter.store.close()
+    fitter.restart()
+    fitter.start()
+    original, retry, fresh = (fitter.trial(number) for number in (1, 2, 3))
+    assert retry.retry_of == original.id
+    assert original.seed == retry.seed == fitter.spec.trial_seed(1)
+    assert fresh.seed == fitter.spec.trial_seed(3)
 
 
 def test_resource_limit_is_retried_once_then_recorded_as_model(fitter):

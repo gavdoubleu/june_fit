@@ -31,7 +31,9 @@ OPTIONAL_KEYS = (
     "circuit_breaker",
     "allow_template_dir_refs",
     "model_version_command",
+    "seed_policy",
 )
+SEED_POLICIES = ("fixed", "per_trial")
 SCALES = ("linear", "log")
 TYPES = ("float", "int")
 
@@ -103,6 +105,7 @@ class FitSpec:
     model_version_command: str | None = None
     max_retries: int = 2
     circuit_breaker: int = 3
+    seed_policy: str = "fixed"
     raw: dict[str, Any] = field(repr=False, default_factory=dict)
 
     def command_placeholders(self) -> set[str]:
@@ -123,6 +126,15 @@ class FitSpec:
             if path.is_relative_to("/tmp")
         ]
 
+    def trial_seed(self, trial_number: int) -> int:
+        """A new Trial's RNG seed. fixed: the spec seed. per_trial: a hash of the spec seed and trial number,
+        a positive int32, so a Study is reproducible from fit.yaml. A Retry keeps its original's seed instead.
+        """
+        if self.seed_policy == "fixed":
+            return self.seed
+        digest = hashlib.sha256(f"{self.seed}:{trial_number}".encode()).digest()
+        return int.from_bytes(digest[:8], "big") % (2**31 - 1) + 1
+
     def initial_values(self) -> dict[str, float]:
         return {name: parameter.initial for name, parameter in self.parameters.items()}
 
@@ -130,7 +142,7 @@ class FitSpec:
         """Identifies the fitting problem, so resume is refused if it changes.
 
         Covers Fit parameter names, bounds, scale and type; template dir contents; render_glob;
-        run command; run_vars; seed. Not initial values, budgets, evaluator or model version.
+        run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator or model version.
         """
         problem = {
             "params": {
@@ -141,6 +153,7 @@ class FitSpec:
             "run": self.run,
             "run_vars": self.run_vars,
             "seed": self.seed,
+            "seed_policy": self.seed_policy,
         }
         digest = hashlib.sha256(json.dumps(problem, sort_keys=True, default=str).encode())
         for path in sorted(self.paths.template_dir.rglob("*")):
@@ -172,6 +185,9 @@ def load(path: str | Path) -> FitSpec:
     seed = raw.get("seed")
     if "seed" in raw and (not is_integer(seed) or seed == 0):
         problems.append(f"seed must be a non-zero integer, got {seed!r}")
+    seed_policy = raw.get("seed_policy", "fixed")
+    if seed_policy not in SEED_POLICIES:
+        problems.append(f"seed_policy must be one of {', '.join(SEED_POLICIES)}, got {seed_policy!r}")
 
     parameters, parameter_problems = check_parameters(raw.get("params", {}))
     problems += parameter_problems
@@ -241,6 +257,7 @@ def load(path: str | Path) -> FitSpec:
         paths=paths,
         render_glob=tuple(render_glob),
         seed=seed,
+        seed_policy=seed_policy,
         parameters=parameters,
         run_vars=dict(run_vars),
         run=raw["run"],

@@ -195,11 +195,12 @@ class FitToken:
 
 @dataclass(frozen=True)
 class TrialIdentity:
-    """Who a Trial is, fixed when it is asked: its numbers, its params and the Trial it retries."""
+    """Who a Trial is, fixed when it is asked: its numbers, its params, its seed and the Trial it retries."""
 
     trial_number: int
     optuna_trial_number: int
     params: dict[str, Any]
+    seed: int
     retry_of: int | None = None
 
 
@@ -313,7 +314,7 @@ class TrialStore:
         if current_hash != spec_hash:
             raise SpecMismatch(
                 f"spec hash {spec_hash} differs from {current_hash}, which Study '{current_name}' was started "
-                "with: Fit parameters, templates, render_glob, run command, run_vars or seed changed. "
+                "with: Fit parameters, templates, render_glob, run command, run_vars, seed or seed_policy changed. "
                 "Resume refused; restore the spec or start a new Study with fit --new-study."
             )
         return current_name
@@ -331,7 +332,6 @@ class TrialStore:
         identity: TrialIdentity,
         *,
         study_name: str,
-        seed: int,
         spec_hash: str,
         job_name: str,
         config_hash: str | None,
@@ -346,7 +346,7 @@ class TrialStore:
                 identity.optuna_trial_number,
                 study_name,
                 json.dumps(identity.params),
-                seed,
+                identity.seed,
                 job_name,
                 config_hash,
                 spec_hash,
@@ -363,7 +363,6 @@ class TrialStore:
         identity: TrialIdentity,
         *,
         study_name: str,
-        seed: int,
         spec_hash: str,
         job_name: str,
         failure_reason: str,
@@ -373,7 +372,6 @@ class TrialStore:
             trial_id = self.add_rendered(
                 identity,
                 study_name=study_name,
-                seed=seed,
                 spec_hash=spec_hash,
                 job_name=job_name,
                 config_hash=None,

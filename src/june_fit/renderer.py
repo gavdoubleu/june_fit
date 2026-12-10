@@ -55,14 +55,14 @@ class RenderTarget:
     fit_owned: bool
 
     @classmethod
-    def trial(cls, spec: FitSpec, trial_dir: TrialDir) -> RenderTarget:
-        """A Trial's own render, into its config dir."""
-        return cls.fit_owned_in(spec, trial_dir, trial_dir.name)
+    def trial(cls, spec: FitSpec, trial_dir: TrialDir, seed: int) -> RenderTarget:
+        """A Trial's own render, into its config dir, with its own seed."""
+        return cls.fit_owned_in(trial_dir, seed, trial_dir.name)
 
     @classmethod
     def validate(cls, spec: FitSpec, scratch: Path) -> RenderTarget:
         """`validate`'s throwaway render, laid out as a Trial dir at scratch."""
-        return cls.fit_owned_in(spec, TrialDir(scratch), "validate")
+        return cls.fit_owned_in(TrialDir(scratch), spec.trial_seed(1), "validate")
 
     @classmethod
     def by_hand(cls, spec: FitSpec, out_dir: Path) -> RenderTarget:
@@ -75,17 +75,17 @@ class RenderTarget:
         if trial.spec_hash is not None and trial.spec_hash != spec.spec_hash():
             raise RenderError(
                 f"Trial {trial.trial_number} ran with spec hash {trial.spec_hash}, but {spec.path} now hashes to "
-                f"{spec.spec_hash()}: Fit parameters, templates, render_glob, run command, run_vars or seed changed, "
-                "so the output would not be the config the Trial ran"
+                f"{spec.spec_hash()}: Fit parameters, templates, render_glob, run command, run_vars, seed or "
+                "seed_policy changed, so the output would not be the config the Trial ran"
             )
         return cls.hand_rendered(out_dir, trial.seed, TrialDir.of(spec, trial.trial_number).name)
 
     @classmethod
-    def fit_owned_in(cls, spec: FitSpec, trial_dir: TrialDir, trial_id: str) -> RenderTarget:
+    def fit_owned_in(cls, trial_dir: TrialDir, seed: int, trial_id: str) -> RenderTarget:
         builtins = {
             "trial_dir": str(trial_dir.path),
             "config_dir": str(trial_dir.config_dir),
-            "seed": spec.seed,
+            "seed": seed,
             "trial_id": trial_id,
             "result_path": str(trial_dir.result),
         }

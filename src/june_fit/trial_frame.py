@@ -140,7 +140,7 @@ def job_name(spec: FitSpec, fit_token: str, trial_number: int) -> str:
 
 
 def prepare(
-    spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: Evaluator, job_name: str
+    spec: FitSpec, trial_number: int, values: dict[str, Any], seed: int, evaluator: Evaluator, job_name: str
 ) -> PreparedTrial:
     """Render configs and write manifest.json and job.sh into a new trial dir.
 
@@ -156,7 +156,7 @@ def prepare(
             f"{trial_dir.path} already exists, but no Trial {trial_number} is recorded; move it out of "
             f"{spec.paths.trial_root} to keep it, as the next fit removes unrecorded trial dirs when it resumes"
         ) from error
-    target = renderer.RenderTarget.trial(spec, trial_dir)
+    target = renderer.RenderTarget.trial(spec, trial_dir, seed)
     try:
         report = renderer.render(spec, values, target)
     except renderer.RenderError:
@@ -168,7 +168,7 @@ def prepare(
         "trial_number": trial_number,
         "job_name": job_name,
         "params": values,
-        "seed": spec.seed,
+        "seed": seed,
         "config_hash": report.config_hash,
         "evaluator_id": evaluator.id,
         "model_version": model_version,
@@ -226,8 +226,7 @@ def prepare_rescore(spec: FitSpec, trial: TrialRecord, evaluator: Evaluator) -> 
     rescore_dir = trial_dir.rescore(evaluator.id)
     rescore_dir.path.mkdir(parents=True)
     builtins = {
-        **renderer.RenderTarget.trial(spec, trial_dir).builtins,
-        "seed": trial.seed,
+        **renderer.RenderTarget.trial(spec, trial_dir, trial.seed).builtins,
         "result_path": str(rescore_dir.result),
     }
     rescore_dir.evaluator_command.write_text(evaluator.id_command)

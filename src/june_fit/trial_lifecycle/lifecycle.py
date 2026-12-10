@@ -32,7 +32,7 @@ from june_fit.trial_lifecycle import policy
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialRecord
 
-Prepare = Callable[[FitSpec, int, dict[str, Any], Evaluator, str], PreparedTrial]
+Prepare = Callable[[FitSpec, int, dict[str, Any], int, Evaluator, str], PreparedTrial]
 
 
 class SubmitFailedOnResume(Exception):
@@ -115,10 +115,11 @@ class TrialLifecycle:
             fixed_values = self.spec.initial_values()
         else:
             fixed_values = None
+        seed = retried.seed if retried is not None else self.spec.trial_seed(trial_number)
         optuna_trial_number, values = self.ledger.ask(fixed_values)
-        identity = TrialIdentity(trial_number, optuna_trial_number, values, retried.id if retried else None)
+        identity = TrialIdentity(trial_number, optuna_trial_number, values, seed, retried.id if retried else None)
         try:
-            prepared = self.prepare(self.spec, trial_number, values, self.evaluator, self.job_name(trial_number))
+            prepared = self.prepare(self.spec, trial_number, values, seed, self.evaluator, self.job_name(trial_number))
         except renderer.RenderError as error:
             return self.record_render_failure(identity, error)
         trial_id = self.ledger.record_rendered(
@@ -268,7 +269,7 @@ class TrialLifecycle:
             else:
                 self.report(f"resume: trial {trial.trial_number} was submitted but not recorded; adopted job {job_id}")
             self.ledger.record_submitted(trial.id, job_id)
-        identity = TrialIdentity(trial.trial_number, trial.optuna_trial_number, trial.params, trial.retry_of)
+        identity = TrialIdentity(trial.trial_number, trial.optuna_trial_number, trial.params, trial.seed, trial.retry_of)
         return RunningTrial(trial.id, identity, prepared, job_id, trial_frame.prepared_evaluator_id(trial_dir))
 
 
