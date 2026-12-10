@@ -1,0 +1,7 @@
+name,date,type,geo_level,geo_unit,trajectory_key,start_symptom,cases,filter.id
+# bubonic_seed,1348-09-03 08:00,exact,County,DURHAM,,exposed,1000,
+# bubonic_seed,1348-09-03 08:00,exact,MBD_Temp_ID,TEMP005602,,exposed,1,3448780
+bubonic_seed,1348-01-02 08:00,exact,MBD_Temp_ID,TEMP005602,,exposed,100,
+# pneumonic_seed,1348-01-02 08:00,exact,MBD_Temp_ID,TEMP003582,pneumonic_perished,pneumonia,3,,,18-60
+# bubonic_seed_chills,1348-01-03 08:00,exact,MBD_Temp_ID,TEMP003582,bubonic_perished,exposed,4,,,18-60
+# cases_per_capita,filter.properties.ethnicity,filter.sex,filter.age_groups,

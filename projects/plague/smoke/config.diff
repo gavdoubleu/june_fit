@@ -1,0 +1,495 @@
+diff -ru config_plague_fitting_short/activity_preferences.yaml config_plague_smoke/activity_preferences.yaml
+--- config_plague_fitting_short/activity_preferences.yaml	2026-05-28 13:44:10.387634769 +0100
++++ config_plague_smoke/activity_preferences.yaml	2026-12-10 02:25:21.914340819 +0000
+@@ -1,71 +1,2 @@
+-# Activity Preference Profiles
+-# ----------------------------
+-# These weights control WHICH venue category a person chooses when
+-# they have multiple options for a specific activity.
+-
+-profiles:
+-  # ---------------------------------------------------------
+-  # LEISURE PREFERENCES
+-  # ---------------------------------------------------------
+-  
+-  # 1. Young Adult Males: High preference for Gym and Pub
+-  - name: "Young Males (Leisure)"
+-    activity: "leisure"
+-    priority: 10
+-    selection:
+-      - property: "age"
+-        operator: "<"
+-        value: 30
+-      - property: "sex"
+-        operator: "=="
+-        value: "M"
+-    weights:
+-      gym: 5.0
+-      pub: 3.0
+-      cinema: 2.0
+-      grocery: 0.5
+-
+-  # 2. Young Adult Females: High preference for Gym and Cinema
+-  - name: "Young Females (Leisure)"
+-    activity: "leisure"
+-    priority: 10
+-    selection:
+-      - property: "age"
+-        operator: "<"
+-        value: 30
+-      - property: "sex"
+-        operator: "=="
+-        value: "F"
+-    weights:
+-      gym: 4.0
+-      cinema: 4.0
+-      pub: 2.0
+-      grocery: 1.0
+-
+-  # 3. Seniors: High preference for Groceries and Cinema, low Gym
+-  - name: "Seniors (Leisure)"
+-    activity: "leisure"
+-    priority: 5
+-    selection:
+-      - property: "age"
+-        operator: ">"
+-        value: 65
+-    weights:
+-      grocery: 5.0
+-      cinema: 3.0
+-      pub: 1.0
+-      gym: 0.1
+-
+-  # ---------------------------------------------------------
+-  # DEFAULT / FALLBACK
+-  # ---------------------------------------------------------
+-  - name: "Default"
+-    activity: "" # Empty means applies to ALL activities if no higher priority match
+-    priority: 0
+-    selection: [] 
+-    weights:
+-      pub: 1.0
+-      cinema: 1.0
+-      gym: 1.0
+-      grocery: 1.0
+-      residence: 1.0
++# Smoke copy: modern template profiles (leisure, gym, pub) removed; the medieval world has none of them.
++profiles: []
+Only in config_plague_smoke: bulk_seeds_plague.csv
+diff -ru config_plague_fitting_short/contact_matrices.yaml config_plague_smoke/contact_matrices.yaml
+--- config_plague_fitting_short/contact_matrices.yaml	2026-07-22 18:44:45.383106935 +0100
++++ config_plague_smoke/contact_matrices.yaml	2026-12-10 02:26:21.090695836 +0000
+@@ -1,8 +1,13 @@
++# Smoke copy of config_plague_fitting_short.
++# fomite rows added with zero contacts: every mode of a venue type must declare the
++# same bins; fomite transmission is driven by venue deposits (disease_plague.yaml).
++# allow_default_matrix: the old engine borrowed the default silently for venue types with no matrix.
++allow_default_matrix: true
+ contact_matrices:
+   church:
+     modes:
+       animal_bite:
+-        bins:
++        bins: &id001
+         - male
+         - female
+         contacts:
+@@ -19,10 +24,17 @@
+           - 0.5400390096087743
+         - - 0.5400390096087743
+           - 1.2600910224204733
++      fomite:
++        bins: *id001
++        contacts:
++        - - 0.0
++          - 0.0
++        - - 0.0
++          - 0.0
+   household:
+     modes:
+       animal_bite:
+-        bins:
++        bins: &id002
+         - all
+         contacts:
+         - - 0.1998699679707523
+@@ -31,10 +43,14 @@
+         - all
+         contacts:
+         - - 0.1998699679707523
++      fomite:
++        bins: *id002
++        contacts:
++        - - 0.0
+   land:
+     modes:
+       animal_bite:
+-        bins:
++        bins: &id003
+         - 0-12
+         - male
+         - female
+@@ -63,6 +79,18 @@
+         - - 0.041685188448709345
+           - 0.041685188448709345
+           - 0.10838148996664429
++      fomite:
++        bins: *id003
++        contacts:
++        - - 0.0
++          - 0.0
++          - 0.0
++        - - 0.0
++          - 0.0
++          - 0.0
++        - - 0.0
++          - 0.0
++          - 0.0
+ default_contacts_matrix:
+   bins:
+   - all
+diff -ru config_plague_fitting_short/coordinated_encounters.yaml config_plague_smoke/coordinated_encounters.yaml
+--- config_plague_fitting_short/coordinated_encounters.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/coordinated_encounters.yaml	2026-12-10 02:24:12.852667445 +0000
+@@ -1,19 +1,4 @@
++# Coordinated encounters off for plague. log_commitments and the unused encounter removed: old keys fail on slim-events-output.
+ coordinated_encounters:
+   enabled: false
+-  log_commitments: false
+-  encounters:
+-    - name: "social_encounters"
+-      priority: 10
+-      enabled: true
+-      network: "friendships"
+-      trigger_slots: ["leisure"]
+-      allowed_venues: ["pub", "cinema"]
+-      daily_max_distribution:
+-        type: poisson
+-        mean: 1.5
+-      proposal_probability: 0.05
+-      invite_distribution:
+-        type: binomial
+-        p: 0.3
+-      acceptance_probability: 0.8
+-      is_virtual: false
++  encounters: []
+diff -ru config_plague_fitting_short/disease_plague.yaml config_plague_smoke/disease_plague.yaml
+--- config_plague_fitting_short/disease_plague.yaml	2026-07-23 11:09:35.942423205 +0100
++++ config_plague_smoke/disease_plague.yaml	2026-12-10 02:25:42.772807943 +0000
+@@ -1,3 +1,4 @@
++# Smoke copy: four settings unused by the engine removed (default_lowest_stage, max_mild_symptom_tag, stay_at_home_stage, severe_symptoms_stay_at_home_stage); JUNE2 b13137a.
+ disease:
+   immunity:
+     level: 1.0
+@@ -5,18 +6,12 @@
+   name: plague
+   outcome_rates_csv: ../../data/infection_outcome_rates_plague.csv
+   settings:
+-    default_lowest_stage: exposed
+     fatality_stage:
+     - name: perished
+     hospitalised_stage: []
+     intensive_care_stage: []
+-    max_mild_symptom_tag: null
+     recovered_stage:
+     - name: recovered
+-    severe_symptoms_stay_at_home_stage:
+-    - name: primary_pneumonic
+-    stay_at_home_stage:
+-    - name: bacteraemia
+   symptom_tags:
+   - name: recovered
+     value: -2
+diff -ru config_plague_fitting_short/infection_seeds.yaml config_plague_smoke/infection_seeds.yaml
+--- config_plague_fitting_short/infection_seeds.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/infection_seeds.yaml	2026-12-10 02:26:29.661202726 +0000
+@@ -2,7 +2,6 @@
+ # Controls how and when infections are introduced into the simulation
+ 
+ global_parameters:
+-  default_seed_past_infections: false
+   default_seed_strength: 1.0
+   base_cases_per_capita: 0.0002
+ 
+@@ -27,5 +26,5 @@
+ #        "TEMP003582": [10]
+ #       "TEMP005602": [10]
+ 
+-bulk_csv: "data/bulk_seeds_plague.csv"
++bulk_csv: "configs/config_plague_smoke/bulk_seeds_plague.csv"
+ # config/bulk_seeds.csv"
+\ No newline at end of file
+Only in config_plague_fitting_short: output.yaml
+diff -ru config_plague_fitting_short/parallel.yaml config_plague_smoke/parallel.yaml
+--- config_plague_fitting_short/parallel.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/parallel.yaml	2026-12-10 02:23:56.610444557 +0000
+@@ -1,53 +1,13 @@
+-# Parallel execution configuration for MPI domain decomposition
+-
++# MPI domain decomposition (smoke copy of config_plague_fitting_short).
++# communication and output blocks removed: unknown keys on slim-events-output.
+ parallel:
+-  # Enable parallel mode (requires MPI build)
+   enabled: true
+-
+-  # Geographic partitioning settings
+   partitioning:
+-    # Which geographic level to partition on (e.g., "SGU", "MGU", "LGU", "XLGU")
+-    # This should match the level used in your centroid/adjacency files
+     level: "County"
+-
+-    # Path to centroid file (CSV with columns: geo_unit,X,Y)
+     centroids_file: "data/domain_decomposition/plague/coord_county.csv"
+-
+-    # Path to adjacency graph file (JSON with geo_unit -> [neighbor_ids])
+     adjacency_file: "data/domain_decomposition/plague/county_adjacency_graph.json"
+-
+-    # METIS graph partitioning options
+     metis:
+-      # Allow up to X% population imbalance between domains
+-      imbalance_tolerance: 0.05  # 5% imbalance allowed
+-
+-  # Chunked loading settings (for memory efficiency)
++      imbalance_tolerance: 0.05
+   chunked_loading:
+-    # Load person metadata in chunks of N people (Stage 1)
+-    # Reduces peak memory during partitioning
+     person_metadata_chunk_size: 100000
+-
+-    # Load domain data in chunks of N geo_units (Stage 2, parallel mode)
+-    # Optimal for large-scale: 500 geo_units = ~100MB per chunk
+-    # For 180K geo_units: adjust based on memory (500-1000 recommended)
+     geo_unit_chunk_size: 1000
+-
+-  # MPI communication options
+-  communication:
+-    # Buffer size for MPI_Alltoallv (in MB)
+-    buffer_size_mb: 256
+-
+-  # Output and reporting
+-  output:
+-    # Save domain partition to file for visualization
+-    save_partition: true
+-    partition_file: "output/partition.json"
+-
+-    # Report load balance statistics at initialization
+-    report_load_balance: true
+-
+-    # Report communication statistics during simulation
+-    report_communication: false
+-
+-    # How often to report stats (in simulation days)
+-    report_interval_days: 1
+diff -ru config_plague_fitting_short/performance.yaml config_plague_smoke/performance.yaml
+--- config_plague_fitting_short/performance.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/performance.yaml	2026-12-10 02:23:49.989980494 +0000
+@@ -1,18 +1,6 @@
+-# Performance Optimization Configuration
+-# This file controls performance optimizations for the June epidemic simulation
+-
++# Performance configuration (smoke copy of config_plague_fitting_short).
++# precompute_schedules and track_active_infections_only removed: unknown keys on slim-events-output.
+ performance:
+-  # Enable schedule pre-computation (Phase 1 optimization)
+-  precompute_schedules: true
+-
+-  # Option 1: List deterministic activities (Balanced Mode)
+-  # These activities will be pre-computed once and cached.
+-  # All other activities (leisure, social, etc.) will be computed stochastically at runtime,
+-  # saving significant memory compared to pre-computing everything.
+   deterministic_activities:
+     - "residence"
+     - "primary_activity"
+-
+-  # Active infection tracking
+-  # When enabled, only infected people are tracked for state updates
+-  track_active_infections_only: true
+Only in config_plague_smoke: schedules.csv
+diff -ru config_plague_fitting_short/schedules.yaml config_plague_smoke/schedules.yaml
+--- config_plague_fitting_short/schedules.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/schedules.yaml	2026-12-10 02:24:41.524124291 +0000
+@@ -19,7 +19,7 @@
+ default_schedule_type: "standard_worker"
+ 
+ # Probabilistic schedule assignment from CSV (evaluated before YAML criteria).
+-schedule_csv: "configs/config_plague_fitting/schedules.csv"
++schedule_csv: "configs/config_plague_smoke/schedules.csv"
+ 
+ # ============================================================================
+ # TEMPORARY SCHEDULES
+@@ -235,10 +235,8 @@
+   # --------------------------------------------------------------------------
+   merchant:
+     priority: 5
+-    selection:
+-      - property: "occupation"
+-        operator: "=="
+-        value: "merchant"
++    selection:   # CSV-only: world carries no occupation property
++      - {property: age, operator: "<", value: 0}
+ 
+     workday:
+       - name: "morning"
+diff -ru config_plague_fitting_short/simulation.yaml config_plague_smoke/simulation.yaml
+--- config_plague_fitting_short/simulation.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/simulation.yaml	2026-12-10 02:23:28.284335360 +0000
+@@ -4,16 +4,16 @@
+   
+ config_paths:
+ # Configuration paths
+-  disease_file: "configs/config_plague_fitting/disease_plague.yaml"
+-  contact_matrices_file: "configs/config_plague_fitting/contact_matrices.yaml"
+-  schedules_file: "configs/config_plague_fitting/schedules.yaml"
+-  vaccines_file: "configs/config_plague_fitting/vaccines.yaml"
+-  activity_preferences_file: "configs/config_plague_fitting/activity_preferences.yaml"
+-  coordinated_encounters_file: "configs/config_plague_fitting/coordinated_encounters.yaml"
+-  performance_file: "configs/config_plague_fitting/performance.yaml"
+-  parallel_file: "configs/config_plague_fitting/parallel.yaml"
+-  policies_file: "configs/config_plague_fitting/policies.yaml"
+-  infection_seeds_file: "configs/config_plague_fitting/infection_seeds.yaml"
++  disease_file: "configs/config_plague_smoke/disease_plague.yaml"
++  contact_matrices_file: "configs/config_plague_smoke/contact_matrices.yaml"
++  schedules_file: "configs/config_plague_smoke/schedules.yaml"
++  vaccines_file: "configs/config_plague_smoke/vaccines.yaml"
++  activity_preferences_file: "configs/config_plague_smoke/activity_preferences.yaml"
++  coordinated_encounters_file: "configs/config_plague_smoke/coordinated_encounters.yaml"
++  performance_file: "configs/config_plague_smoke/performance.yaml"
++  parallel_file: "configs/config_plague_smoke/parallel.yaml"
++  policies_file: "configs/config_plague_smoke/policies.yaml"
++  infection_seeds_file: "configs/config_plague_smoke/infection_seeds.yaml"
+ 
+ # Random seeds for reproducibility
+ random_seed: 1348
+@@ -21,16 +21,11 @@
+ verbose: true
+ 
+ output:
+-  stats_interval_days: 1          # Output statistics every N days
+-  track_by_age_group: true
+-  track_by_venue_type: true
+-  track_by_geography: true
++  stats_interval_days: 1
+   flush_interval_days: 7
+   max_event_buffer_size: 1000000
+-
+-  age_groups:
+-    - { name: "0-4", min: 0, max: 4 }
+-    - { name: "5-17", min: 5, max: 17 }
+-    - { name: "18-64", min: 18, max: 64 }
+-    - { name: "65+", min: 65, max: 99 }
+-
++  recorded_event_types: [infections, deaths]
++  save_full_person_details_for: event_people
++  save_person_activities_for: none
++  save_venue_lookup: false
++  save_population_summary: true
+diff -ru config_plague_fitting_short/vaccines.yaml config_plague_smoke/vaccines.yaml
+--- config_plague_fitting_short/vaccines.yaml	2026-05-28 13:44:10.388777231 +0100
++++ config_plague_smoke/vaccines.yaml	2026-12-10 02:24:03.919639753 +0000
+@@ -1,105 +1,2 @@
++# Vaccination off for plague. Campaigns removed: old keys (daily_coverage) fail on slim-events-output.
+ enabled: false
+-vaccines:
+-  Pfizer:
+-    doses:
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.52
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.52
+-      - days_to_effective: 7
+-        days_to_waning: 8
+-        days_to_finished: 9
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.95
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.95
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.98
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.98
+-
+-  AstraZeneca:
+-    doses:
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.32
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.32
+-      - days_to_effective: 7
+-        days_to_waning: 8
+-        days_to_finished: 9
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.75
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.75
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.88
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.88
+-
+-campaigns:
+-  "Care Home Pfizer":
+-    start_date: "2024-01-01"
+-    end_date: "2024-01-20"
+-    days_to_next_dose: [0, 14]
+-    daily_coverage: 0.3
+-    vaccine_type: "Pfizer"
+-    dose_sequence: [0, 1]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"
+-
+-  "Care Home AstraZeneca":
+-    start_date: "2024-01-01"
+-    end_date: "2024-01-20"
+-    days_to_next_dose: [0, 14]
+-    daily_coverage: 0.3
+-    vaccine_type: "AstraZeneca"
+-    dose_sequence: [0, 1]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"
+-
+-  "Care Home Pfizer Booster":
+-    start_date: "2024-02-15"
+-    end_date: "2024-02-27"
+-    days_to_next_dose: [0]
+-    daily_coverage: 1.0
+-    vaccine_type: "Pfizer"
+-    dose_sequence: [2]
+-    last_dose_type_filter: ["Pfizer", "AstraZeneca"]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"

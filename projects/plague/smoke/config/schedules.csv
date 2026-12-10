@@ -1,0 +1,35 @@
+# Smoke copy: traveller/sailor columns and their rows removed (not defined in config_plague_fitting_short/schedules.yaml).
+# Schedule assignment CSV — Medieval Plague World
+#
+# Rows are evaluated top-to-bottom; the first matching row wins.
+# Columns:
+#   filter.<property>   Value must equal the person's property for the row to
+#                       match.  Leave a cell empty to skip that filter (match all).
+#   schedule.<name>     Probability of assigning that schedule type.
+#                       Probabilities across all schedule.* columns should sum
+#                       to ≤ 1.0.  Any remainder is the YAML-fallback probability
+#                       (selection_criteria in schedules.yaml decide instead).
+#                       If they sum to ≥ 0.98 the loader normalises to 1.0.
+#
+# Only schedule types defined in schedules.yaml are valid in schedule.* columns.
+# Properties follow the same dot-notation as YAML selection_criteria.
+#
+# Row matching uses equality (==) for all filter columns.
+# For range filtering (age bands) use multiple rows, most-specific first.
+#
+# ─────────────────────────────────────────────────────────────────────────────
+# Assignment logic for this world:
+#   Adult men (18-60) have a 20 % chance of being merchants.
+#   Adult women (18-60) have a  5 % chance.
+#   Elderly and children default entirely to YAML (standard_worker fallback).
+#
+# The remaining probability (e.g. 0.80 for adult men) falls back to YAML
+# selection_criteria, which will assign standard_worker to everyone without an
+# explicit "occupation: merchant" property.
+# ─────────────────────────────────────────────────────────────────────────────
+
+filter.sex, filter.age, schedule.merchant, schedule.standard_worker
+M, 18-60, 0.05, 0.95
+F, 18-60, 0.05, 0.95
+M, , 0.00, 1.00
+F, , 0.00, 1.00

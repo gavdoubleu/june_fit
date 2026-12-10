@@ -1,0 +1,4 @@
+# Coordinated encounters off for plague. log_commitments and the unused encounter removed: old keys fail on slim-events-output.
+coordinated_encounters:
+  enabled: false
+  encounters: []

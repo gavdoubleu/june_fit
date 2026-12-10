@@ -1,0 +1,31 @@
+time:
+  start_date: "1348-01-01"
+  end_date: "1348-02-01"
+  
+config_paths:
+# Configuration paths
+  disease_file: "configs/config_plague_smoke/disease_plague.yaml"
+  contact_matrices_file: "configs/config_plague_smoke/contact_matrices.yaml"
+  schedules_file: "configs/config_plague_smoke/schedules.yaml"
+  vaccines_file: "configs/config_plague_smoke/vaccines.yaml"
+  activity_preferences_file: "configs/config_plague_smoke/activity_preferences.yaml"
+  coordinated_encounters_file: "configs/config_plague_smoke/coordinated_encounters.yaml"
+  performance_file: "configs/config_plague_smoke/performance.yaml"
+  parallel_file: "configs/config_plague_smoke/parallel.yaml"
+  policies_file: "configs/config_plague_smoke/policies.yaml"
+  infection_seeds_file: "configs/config_plague_smoke/infection_seeds.yaml"
+
+# Random seeds for reproducibility
+random_seed: 1348
+
+verbose: true
+
+output:
+  stats_interval_days: 1
+  flush_interval_days: 7
+  max_event_buffer_size: 1000000
+  recorded_event_types: [infections, deaths]
+  save_full_person_details_for: event_people
+  save_person_activities_for: none
+  save_venue_lookup: false
+  save_population_summary: true
