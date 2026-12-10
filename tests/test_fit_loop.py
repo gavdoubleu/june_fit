@@ -5,7 +5,12 @@ operations, never by patching FitLoop. Tests check only external state: the data
 the backend's job log and the reports.
 """
 
+import os
 import signal
+import subprocess
+import sys
+import threading
+import time
 from collections import Counter
 
 import pytest
@@ -13,8 +18,10 @@ from test_backends import FakeBackend
 from test_lifecycle import FakePreparer
 
 from june_fit import fit_spec, trial_frame
-from june_fit.backends import JobState
-from june_fit.fit_loop import CircuitBreakerTripped, Detached, FirstTrialFailed, FitLoop, FitSummary
+from june_fit.backends import JobState, SubmitError
+from june_fit.fit_loop import (
+    CircuitBreakerTripped, Detached, FirstTrialFailed, FitLoop, FitSummary, Interrupt, SubmitFailed, interrupt_flag,
+)
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_lifecycle.lifecycle import TrialLifecycle
 from june_fit.trial_dir import TrialDir
@@ -26,17 +33,25 @@ SUCCEEDED = (JobState.SUCCEEDED, 1)
 class ScriptedBackend(FakeBackend):
     """A FakeBackend whose nth submission ends as jobs[n] = (state, polls); unscripted jobs succeed after one poll.
 
-    running_at_submit logs how many jobs were running, the new one included, at each submission.
+    running_at_submit logs how many jobs were running, the new one included, at each submission. The nth
+    call to submit raises SubmitError if n is in refusals; if refusals[n] is true, Ctrl-C arrives during it.
     """
 
     def __init__(self, jobs: dict[int, tuple[JobState, int]]):
         super().__init__()
         self.jobs = jobs
+        self.refusals: dict[int, bool] = {}
+        self.attempts = 0
         self.polls_left: dict[str, int] = {}
         self.ending: dict[str, JobState] = {}
         self.running_at_submit: list[int] = []
 
     def submit(self, job_files, job_name) -> str:
+        self.attempts += 1
+        if self.attempts in self.refusals:
+            if self.refusals[self.attempts]:
+                signal.raise_signal(signal.SIGINT)
+            raise SubmitError("sbatch: error: Invalid partition name specified")
         job_id = super().submit(job_files, job_name)
         self.ending[job_id], self.polls_left[job_id] = self.jobs.get(len(self.submissions), SUCCEEDED)
         self.running_at_submit.append(sum(not status.state.finished for status in self.statuses.values()))
@@ -78,8 +93,11 @@ class InterruptingLifecycle:
     def evaluator_change(self):
         return self.lifecycle.evaluator_change()
 
-    def poll_trial(self, running):
-        end = self.lifecycle.poll_trial(running)
+    def poll_jobs(self, running):
+        return self.lifecycle.poll_jobs(running)
+
+    def poll_trial(self, running, status=None):
+        end = self.lifecycle.poll_trial(running, status)
         return end if end is None else self.called("finish", end)
 
 
@@ -237,6 +255,41 @@ def test_model_failure_of_retry_of_first_trial_stops_the_fit(make_fit):
     assert len(fit.backend.submissions) == 2
 
 
+# Refused submissions
+
+
+def test_refused_submission_stops_submitting_drains_and_leaves_the_trial_rendered(make_fit):
+    fit = make_fit(n_trials=5, max_concurrent=3, jobs={2: (JobState.SUCCEEDED, 5)})
+    fit.backend.refusals = {3: False}
+    with pytest.raises(SubmitFailed, match="Invalid partition name"):
+        fit.run()
+    assert fit.states() == ["complete", "complete", "rendered"], "Trial 2 drained; Trial 3 neither failed nor retried"
+    assert fit.backend.attempts == 3, "nothing is submitted after the refusal"
+    assert "stopped submitting; draining 1 running Trial(s)" in fit.reports
+
+
+def test_ctrl_c_while_sbatch_is_retried_detaches(make_fit):
+    fit = make_fit(n_trials=5, max_concurrent=3, jobs={2: (JobState.SUCCEEDED, 1000)})
+    fit.backend.refusals = {3: True}
+    with pytest.raises(Detached) as detached:
+        fit.run()
+    assert detached.value.left_running == 1
+    assert fit.states() == ["complete", "submitted", "rendered"]
+
+
+def test_refused_submission_on_resume_still_drains_the_reattached_trials(make_fit):
+    fit = make_fit(n_trials=5, max_concurrent=3, jobs={2: (JobState.SUCCEEDED, 20)})
+    fit.backend.refusals = {3: True}
+    with pytest.raises(Detached):
+        fit.run()
+    fit.backend.refusals = {4: False}
+    fit.restart()
+    with pytest.raises(SubmitFailed):
+        fit.run()
+    assert fit.states() == ["complete", "complete", "rendered"]
+    assert fit.backend.attempts == 4
+
+
 # Ctrl-C
 
 
@@ -284,3 +337,35 @@ def test_resume_reports_running_trials_and_pending_retries(make_fit):
     with pytest.raises(Detached):
         fit.run()
     assert fit.reports[-1] == "resume: re-attached 1 running Trial(s), 1 retry(ies) pending"
+
+
+# wait(0) keeps the main thread almost always in Python code inside the wait, where it holds the wait's lock:
+# a signal handled there must not need that lock again.
+SIGINT_DURING_WAIT = """
+import os, random, signal, threading
+from june_fit.fit_loop import Interrupt, interrupt_flag
+for _ in range(200):
+    with interrupt_flag(Interrupt()) as interrupted:
+        ctrl_c = threading.Timer(random.uniform(0, 0.003), os.kill, (os.getpid(), signal.SIGINT))
+        ctrl_c.start()
+        while not interrupted.wait(0):
+            pass
+        ctrl_c.join()
+"""
+
+
+def test_ctrl_c_always_wakes_the_wait_between_polls():
+    """A Ctrl-C landing anywhere in the fitter's wait between polls is noticed; it never deadlocks the fitter."""
+    subprocess.run([sys.executable, "-c", SIGINT_DURING_WAIT], check=True, timeout=30)
+
+
+def test_ctrl_c_cuts_the_wait_between_polls_short_and_later_waits_still_sleep():
+    with interrupt_flag(Interrupt()) as interrupted:
+        threading.Timer(0.1, os.kill, (os.getpid(), signal.SIGINT)).start()
+        started = time.monotonic()
+        assert interrupted.wait(10.0)
+        assert time.monotonic() - started < 5.0
+    with interrupt_flag(Interrupt()) as quiet:
+        started = time.monotonic()
+        assert not quiet.wait(0.2)
+        assert time.monotonic() - started >= 0.2

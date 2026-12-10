@@ -38,7 +38,7 @@ def june_fit(*arguments: str, timeout: float = 300) -> subprocess.CompletedProce
 
 def copy_example(destination: Path, initial: dict | None = None, n_trials: int = 40) -> Path:
     """examples/seir copied to destination, with fit options set and, if given, new initial values."""
-    shutil.copytree(EXAMPLE_DIR, destination, ignore=shutil.ignore_patterns("trials", "__pycache__"))
+    shutil.copytree(EXAMPLE_DIR, destination, ignore=shutil.ignore_patterns("trials*", "__pycache__"))
     fit_path = destination / "fit.yaml"
     set_fit_options(fit_path, n_trials=n_trials)
     if initial is not None:
@@ -77,3 +77,16 @@ def test_forty_trial_fit_recovers_truth_parameters(tmp_path):
     assert abs(best_params["beta"] / truth_parameters["beta"] - 1) <= 0.05, best_params
     assert abs(best_params["ignition_offset"] - truth_parameters["ignition_offset"]) <= 1, best_params
     assert tree_digest(EXAMPLE_DIR) == repo_before
+
+
+def test_slurm_example_validates_and_fits_the_same_problem_as_the_local_one(tmp_path):
+    from june_fit import fit_spec
+
+    shutil.copytree(EXAMPLE_DIR, tmp_path / "seir", ignore=shutil.ignore_patterns("trials*", "__pycache__"))
+    validated = june_fit("validate", str(tmp_path / "seir" / "fit_slurm.yaml"))
+    assert validated.returncode == 0, validated.stdout + validated.stderr
+    assert "sbatch flags: -p cpu -q debug -t 00:10:00 -n 1 --mem 1G" in validated.stdout
+    local = fit_spec.load(tmp_path / "seir" / "fit.yaml")
+    slurm = fit_spec.load(tmp_path / "seir" / "fit_slurm.yaml")
+    assert slurm.spec_hash() == local.spec_hash()
+    assert slurm.minimiser == local.minimiser and slurm.evaluate == local.evaluate

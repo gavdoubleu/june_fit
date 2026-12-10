@@ -38,6 +38,9 @@ class FakeBackend:
     def poll(self, job_id: str) -> JobStatus:
         return self.statuses.get(job_id, JobStatus(JobState.UNKNOWN, f"no record of fake job {job_id}"))
 
+    def poll_many(self, job_ids) -> dict[str, JobStatus]:
+        return {job_id: self.poll(job_id) for job_id in job_ids}
+
     def cancel(self, job_id: str) -> None:
         if job_id in self.statuses and not self.statuses[job_id].state.finished:
             self.statuses[job_id] = JobStatus(JobState.CANCELLED, "cancelled by june-fit")

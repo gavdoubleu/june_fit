@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import shlex
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, rescore, trial_frame, trial_store
+from june_fit.backends import SlurmUnreachable, sbatch_flags
 from june_fit.evaluator import Evaluator
 
 
@@ -23,6 +25,12 @@ def validate(arguments: argparse.Namespace) -> int:
         renderer.render(spec, spec.initial_values(), renderer.RenderTarget.validate(spec, scratch))
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
+    for warning in spec.warnings():
+        print(f"warning: {warning}", file=sys.stderr)
+    if spec.execution.slurm is not None:
+        print(f"sbatch flags: {shlex.join(sbatch_flags(spec.execution.slurm))}")
+    if spec.rescore_execution is not None and spec.rescore_execution.slurm is not None:
+        print(f"rescore sbatch flags: {shlex.join(sbatch_flags(spec.rescore_execution.slurm))}")
     print(f"{spec.path}: ok")
     return 0
 
@@ -134,18 +142,26 @@ def rescore_trials(arguments: argparse.Namespace) -> int:
     except KeyboardInterrupt:
         print("june-fit rescore: interrupted; run rescore again to finish", file=sys.stderr)
         return 130
+    except SlurmUnreachable as error:
+        print(f"june-fit rescore: {error}. Stopped; run rescore again to score the rest", file=sys.stderr)
+        return 1
     print(f"rescored {summary.scored} Trial(s) with evaluator {summary.evaluator_id}")
     if summary.failures:
         print(f"june-fit rescore: {len(summary.failures)} Trial(s) not scored:", file=sys.stderr)
         for failure in summary.failures:
             print(f"  {failure}", file=sys.stderr)
+    if summary.submit_error is not None:
+        print(
+            f"june-fit rescore: {summary.submit_error}. Stopped submitting; run rescore again to score the rest",
+            file=sys.stderr,
+        )
     if summary.evaluator_change is not None:
         old_id, new_id = summary.evaluator_change
         print(
             f"june-fit rescore: evaluator changed during the rescore ({old_id} → {new_id}); run rescore again",
             file=sys.stderr,
         )
-    if summary.failures or summary.evaluator_change is not None:
+    if summary.failures or summary.evaluator_change is not None or summary.submit_error is not None:
         return 1
     return 0
 

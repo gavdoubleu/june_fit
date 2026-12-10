@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import shlex
 import string
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ OPTIONAL_KEYS = (
     "workdir",
     "trial_root",
     "execution",
+    "rescore_execution",
     "minimiser",
     "max_retries",
     "circuit_breaker",
@@ -53,10 +55,26 @@ class FitParameter:
 
 
 @dataclass(frozen=True)
+class SlurmSettings:
+    """The execution.slurm block. Passed to sbatch as flags only (backends.sbatch_flags), never as #SBATCH lines."""
+
+    time: str
+    partition: str | None = None
+    qos: str | None = None
+    account: str | None = None
+    nodes: int | None = None
+    ntasks: int | None = None
+    cpus_per_task: int | None = None
+    mem: str | int | None = None
+    extra_args: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
 class Execution:
     backend: str = "local"
     max_concurrent: int = 1
     poll_interval: float = 30.0
+    slurm: SlurmSettings | None = None
 
 
 @dataclass(frozen=True)
@@ -80,6 +98,7 @@ class FitSpec:
     evaluate: str
     allow_template_dir_refs: bool = False
     execution: Execution = field(default_factory=Execution)
+    rescore_execution: Execution | None = None
     minimiser: Minimiser = field(default_factory=Minimiser)
     model_version_command: str | None = None
     max_retries: int = 2
@@ -89,6 +108,20 @@ class FitSpec:
     def command_placeholders(self) -> set[str]:
         """Names used as placeholders in the run and evaluate commands."""
         return command_placeholders(self.run) | command_placeholders(self.evaluate)
+
+    def rescore_with(self) -> Execution:
+        """How rescore runs its jobs: rescore_execution if fit.yaml has one, else execution. Never a merge of both."""
+        return self.rescore_execution if self.rescore_execution is not None else self.execution
+
+    def warnings(self) -> list[str]:
+        """Settings that are allowed but probably wrong: a job on a compute node cannot see the login node's /tmp."""
+        if "slurm" not in (self.execution.backend, self.rescore_with().backend):
+            return []
+        return [
+            f"{label} {path} is under /tmp, which is node-local; SLURM jobs will not see it. Use a shared filesystem"
+            for label, path in (("trial_root", self.paths.trial_root), ("workdir", self.paths.workdir))
+            if path.is_relative_to("/tmp")
+        ]
 
     def initial_values(self) -> dict[str, float]:
         return {name: parameter.initial for name, parameter in self.parameters.items()}
@@ -181,6 +214,10 @@ def load(path: str | Path) -> FitSpec:
                     problems.append(f"render_glob '{pattern}' matches no file in {template_dir}")
 
     execution, execution_problems = check_execution(raw.get("execution") or {})
+    rescore_execution = None
+    if raw.get("rescore_execution") is not None:
+        rescore_execution, rescore_problems = check_execution(raw["rescore_execution"], "rescore_execution")
+        execution_problems += rescore_problems
     minimiser, minimiser_problems = check_minimiser(raw.get("minimiser") or {})
     problems += execution_problems + minimiser_problems
 
@@ -210,6 +247,7 @@ def load(path: str | Path) -> FitSpec:
         evaluate=raw["evaluate"],
         allow_template_dir_refs=allow_template_dir_refs,
         execution=execution,
+        rescore_execution=rescore_execution,
         minimiser=minimiser,
         max_retries=max_retries,
         circuit_breaker=circuit_breaker,
@@ -269,23 +307,68 @@ def check_parameters(declarations: Any) -> tuple[dict[str, FitParameter], list[s
     return parameters, problems
 
 
-BACKENDS = ("local",)
+BACKENDS = ("local", "slurm")
+SLURM_STRINGS = ("partition", "qos", "account")
+SLURM_COUNTS = ("nodes", "ntasks", "cpus_per_task")
+SLURM_FIELDS = ("time", *SLURM_STRINGS, *SLURM_COUNTS, "mem", "extra_args")
+# sbatch -t: minutes, minutes:seconds, hours:minutes:seconds, days-hours, days-hours:minutes, days-hours:minutes:seconds.
+SLURM_TIME = re.compile(r"(\d+-\d+(:\d+){0,2}|\d+(:\d+){0,2}|UNLIMITED|INFINITE)")
 
 
-def check_execution(block: Any) -> tuple[Execution, list[str]]:
+def check_execution(block: Any, label: str = "execution") -> tuple[Execution, list[str]]:
+    """An execution block (or rescore_execution, which has the same schema); problems are named by label."""
     if not isinstance(block, dict):
-        return Execution(), ["execution must be a mapping"]
-    problems = [f"execution: unknown field '{key}'" for key in sorted(set(block) - {"backend", "max_concurrent", "poll_interval"})]
+        return Execution(), [f"{label} must be a mapping"]
+    known = {"backend", "max_concurrent", "poll_interval", "slurm"}
+    problems = [f"{label}: unknown field '{key}'" for key in sorted(set(block) - known)]
     backend = block.get("backend", "local")
     max_concurrent = block.get("max_concurrent", 1)
     poll_interval = block.get("poll_interval", 30.0)
     if backend not in BACKENDS:
-        problems.append(f"execution.backend must be one of {list(BACKENDS)}, got {backend!r}")
+        problems.append(f"{label}.backend must be one of {list(BACKENDS)}, got {backend!r}")
     if not (is_integer(max_concurrent) and max_concurrent >= 1):
-        problems.append(f"execution.max_concurrent must be a positive integer, got {max_concurrent!r}")
+        problems.append(f"{label}.max_concurrent must be a positive integer, got {max_concurrent!r}")
     if not (is_number(poll_interval) and poll_interval > 0):
-        problems.append(f"execution.poll_interval must be a positive number of seconds, got {poll_interval!r}")
-    return Execution(backend, max_concurrent, poll_interval), problems
+        problems.append(f"{label}.poll_interval must be a positive number of seconds, got {poll_interval!r}")
+    slurm = None
+    if backend == "slurm":
+        slurm, slurm_problems = check_slurm(block.get("slurm") or {}, label)
+        problems += slurm_problems
+    elif "slurm" in block:
+        problems.append(f"{label}.slurm is only allowed when {label}.backend is slurm")
+    return Execution(backend, max_concurrent, poll_interval, slurm), problems
+
+
+def check_slurm(block: Any, label: str = "execution") -> tuple[SlurmSettings | None, list[str]]:
+    if not isinstance(block, dict):
+        return None, [f"{label}.slurm must be a mapping"]
+    problems = [f"{label}.slurm: unknown field '{key}'" for key in sorted(set(block) - set(SLURM_FIELDS))]
+    time = block.get("time")
+    if time is None:
+        problems.append(f"{label}.slurm.time is required when {label}.backend is slurm")
+    elif not isinstance(time, str):
+        problems.append(
+            f"{label}.slurm.time must be a quoted string such as '04:00:00' "
+            f"(YAML reads an unquoted 04:00:00 as a number), got {time!r}"
+        )
+    elif not SLURM_TIME.fullmatch(time):
+        problems.append(f"{label}.slurm.time must be a SLURM time such as '04:00:00' or '2-00:00:00', got {time!r}")
+    for key in SLURM_STRINGS:
+        if key in block and not (isinstance(block[key], str) and block[key]):
+            problems.append(f"{label}.slurm.{key} must be a non-empty string, got {block[key]!r}")
+    for key in SLURM_COUNTS:
+        if key in block and not (is_integer(block[key]) and block[key] >= 1):
+            problems.append(f"{label}.slurm.{key} must be a positive integer, got {block[key]!r}")
+    mem = block.get("mem")
+    if "mem" in block and not ((isinstance(mem, str) and mem) or (is_integer(mem) and mem >= 1)):
+        problems.append(f"{label}.slurm.mem must be a size string such as '16G' or a whole number of MB, got {mem!r}")
+    extra_args = block.get("extra_args", [])
+    if not (isinstance(extra_args, list) and all(isinstance(arg, str) for arg in extra_args)):
+        problems.append(f"{label}.slurm.extra_args must be a list of strings, got {extra_args!r}")
+    if problems:
+        return None, problems
+    fields = {key: block[key] for key in SLURM_FIELDS if key in block}
+    return SlurmSettings(**{**fields, "extra_args": tuple(extra_args)}), []
 
 
 def check_minimiser(block: Any) -> tuple[Minimiser, list[str]]:
@@ -340,7 +423,18 @@ def check_result_path(evaluate: Any) -> list[str]:
     return ["evaluate: must write its result to {result_path}, not a fixed path, so rescore never overwrites it"]
 
 
+SHELL_EXPANSION = re.compile(r"\$\{([^{}]*)\}")
+
+
+def protect_shell_expansions(command: str) -> str:
+    """The command with each shell ${...} expansion (e.g. ${SLURM_NTASKS:-4}) brace-escaped, so str.format
+    leaves it for the job's shell instead of reading it as a {name} placeholder."""
+    return SHELL_EXPANSION.sub(r"${{\1}}", command)
+
+
 def command_placeholders(command: str) -> set[str]:
     """Names used as {name} placeholders in a command; raises ValueError if malformed."""
-    fields = [field for _, field, _, _ in string.Formatter().parse(command) if field is not None]
+    fields = [
+        field for _, field, _, _ in string.Formatter().parse(protect_shell_expansions(command)) if field is not None
+    ]
     return {field.split(".")[0].split("[")[0] for field in fields}

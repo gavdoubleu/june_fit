@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from june_fit.fit_spec import FitSpec
+from june_fit.fit_spec import FitSpec, protect_shell_expansions
 
 if TYPE_CHECKING:
     from june_fit.trial_dir import JobDir
@@ -64,7 +64,8 @@ class Evaluator:
 
     def command(self, builtins: dict[str, Any]) -> str:
         """The evaluate command with run_vars and built-ins filled, shell-quoted."""
-        return self.spec.evaluate.format(**quote_values({**self.spec.run_vars, **builtins}))
+        variables = quote_values({**self.spec.run_vars, **builtins})
+        return protect_shell_expansions(self.spec.evaluate).format(**variables)
 
 
 def recorded_evaluator_id(job_dir: JobDir) -> str | None:
@@ -94,7 +95,7 @@ class _KeepPlaceholders(dict):
 
 def _fill_run_vars(command: str, run_vars: dict[str, Any]) -> str:
     """Fill only run_var placeholders; built-ins are left as {name}."""
-    return command.format_map(_KeepPlaceholders(quote_values(run_vars)))
+    return protect_shell_expansions(command).format_map(_KeepPlaceholders(quote_values(run_vars)))
 
 
 def _find_script(workdir: Path, evaluate: str) -> Path | None:

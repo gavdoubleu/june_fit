@@ -3,6 +3,7 @@
 Tests check only external state: the database, the Study and the fake backend's job log.
 """
 
+import dataclasses
 import time
 
 import pytest
@@ -12,7 +13,7 @@ from test_backends import FakeBackend
 from june_fit import fit_spec, renderer, trial_frame
 from june_fit.backends import JobState
 from june_fit.trial_dir import TrialDir
-from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, MODEL_FAILURE, TIMEOUT_FAILURE, PreparedTrial
+from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, MODEL_FAILURE, RESOURCE_LIMIT_FAILURE, PreparedTrial
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_lifecycle.lifecycle import RunningTrial, TrialEnd, TrialLifecycle
 from june_fit.trial_store import TrialStore
@@ -24,13 +25,13 @@ class FakePreparer:
     def __init__(self, render_fails: set[int]):
         self.render_fails = render_fails
 
-    def __call__(self, spec, trial_number, values, evaluator) -> PreparedTrial:
+    def __call__(self, spec, trial_number, values, evaluator, job_name) -> PreparedTrial:
         if trial_number in self.render_fails:
             raise renderer.RenderError(f"cannot render trial {trial_number}")
         trial_dir = TrialDir.of(spec, trial_number)
         trial_dir.path.mkdir(parents=True)
         trial_dir.job_script.write_text("true\n")
-        return PreparedTrial(trial_dir, trial_frame.job_name(spec, trial_number), "config", "v1")
+        return PreparedTrial(trial_dir, job_name, "config", "v1")
 
 
 class Fitter:
@@ -98,7 +99,7 @@ def fitter(make_fitter):
         (JobState.SUCCEEDED, 2.5, None),
         (JobState.SUCCEEDED, None, MODEL_FAILURE),
         (JobState.FAILED, None, MODEL_FAILURE),
-        (JobState.TIMEOUT, None, TIMEOUT_FAILURE),
+        (JobState.RESOURCE_LIMIT, None, RESOURCE_LIMIT_FAILURE),
         (JobState.INFRA_FAILED, None, INFRASTRUCTURE_FAILURE),
         (JobState.CANCELLED, None, INFRASTRUCTURE_FAILURE),
         (JobState.UNKNOWN, 2.5, None),
@@ -129,18 +130,19 @@ def test_infrastructure_failure_is_retried_up_to_max_retries(make_fitter):
     first, second, third, fresh = (fitter.trial(number) for number in (1, 2, 3, 4))
     assert [second.retry_of, third.retry_of, fresh.retry_of] == [first.id, second.id, None]
     assert first.params == second.params == third.params
-    assert fitter.backend.job_names() == [trial_frame.job_name(fitter.spec, number) for number in (1, 2, 3, 4)]
+    token = fitter.store.fit_token().token
+    assert fitter.backend.job_names() == [trial_frame.job_name(fitter.spec, token, number) for number in (1, 2, 3, 4)]
 
 
-def test_timeout_is_retried_once_then_recorded_as_model(fitter):
-    fitter.end(fitter.start(), JobState.TIMEOUT, "wall time")
-    end = fitter.end(fitter.start(), JobState.TIMEOUT, "wall time")
+def test_resource_limit_is_retried_once_then_recorded_as_model(fitter):
+    fitter.end(fitter.start(), JobState.RESOURCE_LIMIT, "wall time")
+    end = fitter.end(fitter.start(), JobState.RESOURCE_LIMIT, "wall time")
     fitter.start()
     first, retry, fresh = (fitter.trial(number) for number in (1, 2, 3))
-    assert first.failure_class == TIMEOUT_FAILURE
+    assert first.failure_class == RESOURCE_LIMIT_FAILURE
     assert retry.retry_of == first.id and retry.params == first.params
     assert end.failure_class == retry.failure_class == MODEL_FAILURE
-    assert retry.failure_reason.startswith("timed out again")
+    assert retry.failure_reason.startswith("hit a resource limit again")
     assert fresh.retry_of is None
 
 
@@ -220,3 +222,51 @@ def test_job_the_backend_forgot_is_decided_by_its_result_file(fitter, loss, stat
     if loss is None:
         assert trial.failure_class == INFRASTRUCTURE_FAILURE
     assert fitter.backend.submissions == []
+
+
+# A database written before Timeout failure was renamed Resource-limit failure
+
+
+def store_legacy_timeout(fitter, trial_number: int) -> None:
+    fitter.store.connection.execute(
+        "UPDATE trials SET failure_class = 'timeout' WHERE trial_number = ?", (trial_number,)
+    )
+    fitter.store.connection.commit()
+
+
+def test_stored_timeout_failure_is_retried_on_resume(fitter):
+    fitter.end(fitter.start(), JobState.FAILED, "stand-in")
+    store_legacy_timeout(fitter, 1)
+    fitter.restart()
+    fitter.start()
+    assert fitter.trial(1).failure_class == RESOURCE_LIMIT_FAILURE
+    assert fitter.trial(2).retry_of == fitter.trial(1).id
+
+
+def test_resource_limit_after_a_stored_timeout_is_recorded_as_model(fitter):
+    fitter.end(fitter.start(), JobState.FAILED, "stand-in")
+    store_legacy_timeout(fitter, 1)
+    fitter.restart()
+    end = fitter.end(fitter.start(), JobState.RESOURCE_LIMIT, "wall time")
+    assert end.failure_class == fitter.trial(2).failure_class == MODEL_FAILURE
+
+
+# A database written before fit tokens
+
+
+def test_trial_in_flight_in_a_database_from_before_tokens_is_adopted_by_its_stored_name(fitter):
+    old_name = f"jf-{fitter.spec.name}-1"
+    running = fitter.start()
+    fitter.store.connection.execute(
+        "UPDATE trials SET job_name = ?, state = 'rendered', job_id = NULL, submitted_at = NULL", (old_name,)
+    )
+    fitter.store.connection.execute("DROP TABLE fit")
+    fitter.backend.submissions[0] = dataclasses.replace(fitter.backend.submissions[0], job_name=old_name)
+    fitter.restart()
+    [recovered] = fitter.lifecycle.recover()
+    assert recovered.job_id == running.job_id
+    assert fitter.trial(1).job_name == old_name
+    fitter.end(recovered, JobState.SUCCEEDED, loss=1.0)
+    fitter.start()
+    token = fitter.store.fit_token().token
+    assert fitter.backend.job_names() == [old_name, f"jf-{fitter.spec.name}-{token}-2"]

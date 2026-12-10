@@ -15,6 +15,8 @@ run_vars:
 run: python model.py --config {config_dir}/seir.yaml --out {trial_dir}/output --seed {seed}
 evaluate: python evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path}
 
+# On a cluster: backend: slurm, plus a slurm block with a quoted time, e.g. slurm: {time: "00:10:00", ntasks: 1}.
+# An MPI model would take its rank count from SLURM: mpirun -n "${SLURM_NTASKS:-4}" ... (see README, Execution).
 execution:
   backend: local
   max_concurrent: 1

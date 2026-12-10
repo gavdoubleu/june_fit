@@ -1,0 +1,4 @@
+sbatch: error: Batch job submission failed: Invalid account or account/partition combination specified
+sbatch: error: Batch job submission failed: Requested time limit is invalid (missing or exceeds some limit)
+sbatch: error: Batch job submission failed: Requested node configuration is not available
+sbatch: error: something this fitter has never seen

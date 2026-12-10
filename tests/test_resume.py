@@ -22,6 +22,7 @@ from june_fit.trial_lifecycle.lifecycle import TrialLifecycle
 from june_fit.trial_store import TrialStore
 from test_fit import write_model_fit
 from test_fit_concurrency import write_timed_fit
+from test_slurm_backend import BACKENDS, on_backend
 
 HOST = socket.gethostname()
 
@@ -98,8 +99,10 @@ def edit_fit(fit_path, change) -> None:
     fit_path.write_text(yaml.safe_dump(fit, sort_keys=False))
 
 
-def test_unchanged_spec_resumes_and_stamps_one_spec_hash_on_every_trial(tmp_path):
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_unchanged_spec_resumes_and_stamps_one_spec_hash_on_every_trial(tmp_path, monkeypatch, backend):
     fit_path = write_model_fit(tmp_path, n_trials=1)
+    on_backend(fit_path, backend, monkeypatch)
     assert main(["fit", str(fit_path)]) == 0
     edit_fit(fit_path, lambda fit: fit["minimiser"].update(n_trials=2))
     edit_fit(fit_path, lambda fit: fit["params"]["x"].update(initial=0.5))
@@ -140,17 +143,26 @@ def test_changed_spec_refuses_resume(tmp_path, capsys, change):
 
 
 LOGGING_MODEL_SCRIPT = """\
-import json, sys, time, yaml
+import json, os, sys, time, yaml
 open("runs.log", "a").write(sys.argv[3] + "\\n")
 sleeps = json.load(open("sleeps.json"))
-time.sleep(sleeps.get(sys.argv[3], sleeps["default"]))
+sleep = sleeps.get(sys.argv[3], sleeps["default"])
+if sleep == "hold":
+    while not os.path.exists("release"):
+        time.sleep(0.02)
+else:
+    time.sleep(sleep)
 config = yaml.safe_load(open(sys.argv[1]))
 json.dump({"x": config["x"], "k": config["k"]}, open(sys.argv[2], "w"))
 """
 
 
 def write_logging_fit(root: Path, n_trials: int, sleeps: dict | None = None) -> Path:
-    """The toy fit with 3 slots; its model sleeps per trial id and logs each run to runs.log."""
+    """The toy fit with 3 slots; its model sleeps per trial id and logs each run to runs.log.
+
+    A sleep of "hold" makes the run wait until root/release exists, so it is still running however slowly
+    the fitter or the machine goes.
+    """
     fit_path = write_timed_fit(root, sleeps or {"default": 0.2}, n_trials)
     (root / "model.py").write_text(LOGGING_MODEL_SCRIPT)
     return fit_path
@@ -205,30 +217,49 @@ def wait_for_runs(root: Path, count: int, timeout: float = 30.0) -> None:
     raise TimeoutError(f"fewer than {count} runs started")
 
 
+def wait_for_results(root: Path, trial_ids: list[str], timeout: float = 30.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if all((root / "trials" / trial_id / "result.json").exists() for trial_id in trial_ids):
+            return
+        time.sleep(0.05)
+    raise TimeoutError(f"no result.json within {timeout} s for some of {trial_ids}")
+
+
 def started_but_unfinished(root: Path) -> list[str]:
     started = (root / "runs.log").read_text().split()
     return [trial_id for trial_id in started if not (root / "trials" / trial_id / "result.json").exists()]
 
 
-def test_ctrl_c_detaches_leaving_jobs_running_and_restart_collects_them(tmp_path):
-    fit_path = write_logging_fit(tmp_path, n_trials=5, sleeps={"trial-0001": 0.1, "default": 1.5})
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_ctrl_c_detaches_leaving_jobs_running_and_restart_collects_them(tmp_path, monkeypatch, backend):
+    fit_path = write_logging_fit(tmp_path, n_trials=5, sleeps={"trial-0001": 0.1, "default": "hold"})
+    fake_slurm = on_backend(fit_path, backend, monkeypatch)
     fitter = start_fitter(fit_path)
-    wait_for_runs(tmp_path, 3)
-    fitter.send_signal(signal.SIGINT)
-    _, error = fitter.communicate(timeout=20)
-    assert fitter.returncode == 130
-    assert "detached" in error and "left running" in error
-    left_running = started_but_unfinished(tmp_path)
-    assert left_running, "Ctrl-C does not cancel jobs"
-    assert not (tmp_path / "trials" / "fit.lock").exists(), "a detached fitter releases its lock"
-    time.sleep(2.0)
-    assert all((tmp_path / "trials" / trial_id / "result.json").exists() for trial_id in left_running)
+    try:
+        wait_for_runs(tmp_path, 3)
+        fitter.send_signal(signal.SIGINT)
+        _, error = fitter.communicate(timeout=20)
+        assert fitter.returncode == 130
+        assert "detached" in error and "left running" in error
+        left_running = started_but_unfinished(tmp_path)
+        assert left_running, "Ctrl-C does not cancel jobs"
+        if fake_slurm is not None:
+            assert fake_slurm.calls("sbatch") and not fake_slurm.calls("scancel"), "SLURM jobs are left running"
+        assert not (tmp_path / "trials" / "fit.lock").exists(), "a detached fitter releases its lock"
+    finally:
+        (tmp_path / "release").touch()  # held jobs never outlive the test
+        if fitter.poll() is None:
+            fitter.kill()
+    wait_for_results(tmp_path, left_running)  # a cancelled job never writes one
     assert main(["fit", str(fit_path)]) == 0
     assert_resumed_cleanly(tmp_path, 5)
 
 
-def test_killed_fitter_restarts_without_losing_or_duplicating_trials(tmp_path, capsys):
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_killed_fitter_restarts_without_losing_or_duplicating_trials(tmp_path, capsys, monkeypatch, backend):
     fit_path = write_logging_fit(tmp_path, n_trials=6, sleeps={"trial-0001": 0.1, "default": 0.8})
+    on_backend(fit_path, backend, monkeypatch)
     fitter = start_fitter(fit_path)
     wait_for_runs(tmp_path, 3)
     fitter.kill()
@@ -258,8 +289,10 @@ def ctrl_c_after(monkeypatch, owner: type, method_name: str, on_call: int = 1) -
     monkeypatch.setattr(owner, method_name, then_interrupt)
 
 
-def test_ctrl_c_after_first_trial_failed_reports_the_failure(tmp_path, monkeypatch):
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_ctrl_c_after_first_trial_failed_reports_the_failure(tmp_path, monkeypatch, backend):
     fit_path = write_logging_fit(tmp_path, n_trials=5, sleeps={"default": 0.1})
+    on_backend(fit_path, backend, monkeypatch)
     (tmp_path / "model.py").write_text("import sys\nsys.exit('model crashed')\n")
     ctrl_c_after(monkeypatch, TrialLifecycle, "poll_trial")
     assert main(["fit", str(fit_path)]) == 1, "a fatal failure is not hidden as a detach"

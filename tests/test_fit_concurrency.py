@@ -5,11 +5,13 @@ import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
 import yaml
 
 from june_fit.cli import main
 from june_fit.trial_store import TrialStore
 from test_fit import write_model_fit
+from test_slurm_backend import BACKENDS, on_backend
 
 TIMED_MODEL_SCRIPT = """\
 import json, sys, time, yaml
@@ -65,9 +67,11 @@ def test_slots_are_refilled_out_of_order_up_to_max_concurrent(tmp_path):
     assert intervals[5][0] < intervals[2][1], "slots freed by later Trials are refilled while Trial 2 runs"
 
 
-def test_breaker_trip_drains_running_trials_then_exits_non_zero(tmp_path, capsys):
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_breaker_trip_drains_running_trials_then_exits_non_zero(tmp_path, capsys, monkeypatch, backend):
     sleeps = {"trial-0002": "crash", "trial-0003": "crash", "default": 1.0}
     fit_path = write_timed_fit(tmp_path, sleeps | {"trial-0001": 0.1}, n_trials=10, circuit_breaker=2)
+    on_backend(fit_path, backend, monkeypatch)
     assert main(["fit", str(fit_path)]) == 1
     captured = capsys.readouterr()
     assert "circuit breaker tripped after 2 failures in a row" in captured.err
@@ -82,15 +86,18 @@ def test_breaker_trip_drains_running_trials_then_exits_non_zero(tmp_path, capsys
 
 
 def test_max_hours_stops_submission_and_drains_then_exits_zero(tmp_path, capsys):
-    max_seconds = 1.5
-    fit_path = write_timed_fit(tmp_path, {"default": 0.6}, n_trials=50, max_hours=max_seconds / 3600)
-    fit_started = datetime.now(timezone.utc)
+    # Trial 1 runs alone for ~1 s, then Trials 2-4 fill the slots and run for ~1 s more. The deadline
+    # falls mid-way through that second wave, when no slot frees, so no submit decision is near it.
+    max_seconds = 1.6
+    fit_path = write_timed_fit(tmp_path, {"default": 1.0}, n_trials=50, max_hours=max_seconds / 3600)
     assert main(["fit", str(fit_path)]) == 0
     assert "max_hours reached" in capsys.readouterr().out
     with TrialStore(tmp_path / "trials") as store:
         trials = store.trials()
-    assert 1 < len(trials) < 50
+    assert len(trials) == 4, "Trial 1, then one full wave of max_concurrent"
     assert all(trial.state == "complete" for trial in trials), "running Trials are drained, not cancelled"
-    deadline = fit_started + timedelta(seconds=max_seconds)
+    # max_hours counts from this fitter's start, which its status snapshot records.
+    fitter = json.loads((tmp_path / "trials" / "status.json").read_text())["fitter"]
+    deadline = datetime.fromisoformat(fitter["started_at"]) + timedelta(seconds=max_seconds)
     assert all(datetime.fromisoformat(trial.submitted_at) <= deadline for trial in trials)
-    assert datetime.fromisoformat(max(trial.ended_at for trial in trials)) > deadline
+    assert all(datetime.fromisoformat(trial.ended_at) > deadline for trial in trials[1:]), "the wave is drained"

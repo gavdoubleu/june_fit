@@ -5,8 +5,9 @@ smoke run) at the initial values (decided by the database, not Optuna), else a n
 decides what runs next is of the current Study only. Pending Retries are never stored: they
 are worked out from the database on every start. A Trial whose configs fail to render for its values is a Model failure with no job or
 trial dir, recorded and told FAIL like any other; start returns its end. Every end says whether it is
-the first Trial (the Study's smoke run or a Retry of it), so FitLoop does no first-Trial detection. poll_trial polls
-one Trial's job and, once it has finished, collects and records it. recover repairs whatever a crash, kill or
+the first Trial (the Study's smoke run or a Retry of it), so FitLoop does no first-Trial detection. poll_jobs polls
+every running Trial's job in one backend call; poll_trial takes one Trial's status from it (or polls the
+job itself) and, once the job has finished, collects and records the Trial. recover repairs whatever a crash, kill or
 Ctrl-C left behind: trial dirs rendered but never recorded are removed, the Study is synced with the
 database, a rendered Trial is adopted by its job name or submitted, and a submitted one is returned to
 be polled again. Every write goes through TrialLedger, which sets the order of database and Study writes.
@@ -22,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 from june_fit import renderer, trial_frame
-from june_fit.backends import ExecutionBackend
+from june_fit.backends import ExecutionBackend, JobStatus, SlurmError, SubmitError
 from june_fit.evaluator import Evaluator, recorded_evaluator_id
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_dir import TrialDir, unrecorded_after
@@ -31,7 +32,19 @@ from june_fit.trial_lifecycle import policy
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialRecord
 
-Prepare = Callable[[FitSpec, int, dict[str, Any], Evaluator], PreparedTrial]
+Prepare = Callable[[FitSpec, int, dict[str, Any], Evaluator, str], PreparedTrial]
+
+
+class SubmitFailedOnResume(Exception):
+    """recover re-attached the Trials in running, but could not submit one it found rendered and never submitted.
+
+    That Trial stays rendered, to be submitted on the next resume.
+    """
+
+    def __init__(self, running: list[RunningTrial], error: SubmitError):
+        self.running = running
+        self.error = error
+        super().__init__(str(error))
 
 
 @dataclass(frozen=True)
@@ -105,7 +118,7 @@ class TrialLifecycle:
         optuna_trial_number, values = self.ledger.ask(fixed_values)
         identity = TrialIdentity(trial_number, optuna_trial_number, values, retried.id if retried else None)
         try:
-            prepared = self.prepare(self.spec, trial_number, values, self.evaluator)
+            prepared = self.prepare(self.spec, trial_number, values, self.evaluator, self.job_name(trial_number))
         except renderer.RenderError as error:
             return self.record_render_failure(identity, error)
         trial_id = self.ledger.record_rendered(
@@ -123,16 +136,27 @@ class TrialLifecycle:
         failure_reason = f"render failed: {error}"
         trial_id = self.ledger.record_render_failed(
             identity,
-            job_name=trial_frame.job_name(self.spec, identity.trial_number),
+            job_name=self.job_name(identity.trial_number),
             failure_reason=failure_reason,
         )
         trial_name = TrialDir.of(self.spec, identity.trial_number).name
         self.report(f"{trial_name}: {trial_frame.MODEL_FAILURE} failure: {failure_reason}")
         return self.trial_end(self.ledger.reads.retry_chain(trial_id), trial_frame.MODEL_FAILURE, failure_reason)
 
-    def poll_trial(self, running: RunningTrial) -> TrialEnd | None:
-        """Poll one Trial's job; once it has finished, collect and record the Trial and return its end."""
-        status = self.backend.poll(running.job_id)
+    def job_name(self, trial_number: int) -> str:
+        return trial_frame.job_name(self.spec, self.ledger.reads.fit_token().token, trial_number)
+
+    def poll_jobs(self, running: list[RunningTrial]) -> dict[str, JobStatus]:
+        """The status of each running Trial's job, keyed by job id, from one poll_many call."""
+        return self.backend.poll_many([trial.job_id for trial in running])
+
+    def poll_trial(self, running: RunningTrial, status: JobStatus | None = None) -> TrialEnd | None:
+        """Once running's job has finished, collect and record the Trial and return its end.
+
+        status is the job's status from poll_jobs; without one, the job is polled now.
+        """
+        if status is None:
+            status = self.backend.poll(running.job_id)
         if not status.state.finished:
             return None
         prepared = running.prepared
@@ -175,17 +199,27 @@ class TrialLifecycle:
     def recover(self) -> list[RunningTrial]:
         """Bring the database, the Study and the backend back into step; return the Trials still running.
 
-        Reports last how many Trials it re-attached and how many Retries are pending.
+        Reports last how many Trials it re-attached and how many Retries are pending. If a rendered Trial
+        cannot be submitted, the rest are still re-attached, then SubmitFailedOnResume carries them.
         """
         self.remove_unrecorded_trial_dirs(self.ledger.reads.trials())
         for repair in self.ledger.sync_study():
             self.report(repair)
         trials = self.ledger.study_trials()
-        running = [self.reattach(trial) for trial in trials if trial.state not in FINAL_STATES]
+        running, submit_error = [], None
+        for trial in trials:
+            if trial.state in FINAL_STATES:
+                continue
+            try:
+                running.append(self.reattach(trial))
+            except SubmitError as error:
+                submit_error = submit_error or error
         self.report_evaluator_change_since(trials)
         pending = sum(1 for _ in self.due_retries())
         if running or pending:
             self.report(f"resume: re-attached {len(running)} running Trial(s), {pending} retry(ies) pending")
+        if submit_error is not None:
+            raise SubmitFailedOnResume(running, submit_error)
         return running
 
     def report_evaluator_change_since(self, trials: list[TrialRecord]) -> None:
@@ -221,7 +255,13 @@ class TrialLifecycle:
         prepared = PreparedTrial(trial_dir, trial.job_name, trial.config_hash, trial.model_version)
         job_id = trial.job_id
         if trial.state == "rendered":
-            job_id = self.backend.find_by_name(trial.job_name)
+            try:
+                job_id = self.backend.find_by_name(trial.job_name)
+            except SlurmError as error:  # submitting without the answer could duplicate the job
+                raise SubmitError(
+                    f"could not tell whether trial {trial.trial_number}'s job {trial.job_name} was submitted "
+                    f"before the last fitter stopped, so it was not submitted again: {error}"
+                ) from error
             if job_id is None:
                 job_id = self.backend.submit(prepared.trial_dir.job_files(), prepared.job_name)
                 self.report(f"resume: trial {trial.trial_number} was rendered but not submitted; submitted")

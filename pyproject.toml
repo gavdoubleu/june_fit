@@ -29,8 +29,11 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: full fits that take minutes; run with -m slow"]
-addopts = "-m 'not slow'"
+markers = [
+    "slow: full fits that take minutes; run with -m slow",
+    "slurm: submits real jobs; run with -m slurm on an NCC login node",
+]
+addopts = "-m 'not slow and not slurm'"
 
 # GPSampler needs torch; the CPU wheels avoid pulling CUDA onto login and compute nodes.
 [[tool.uv.index]]

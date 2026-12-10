@@ -8,16 +8,16 @@ from __future__ import annotations
 
 import dataclasses
 
-from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, MODEL_FAILURE, TIMEOUT_FAILURE, Outcome
+from june_fit.trial_frame import INFRASTRUCTURE_FAILURE, MODEL_FAILURE, RESOURCE_LIMIT_FAILURE, Outcome
 
 
 def recorded_class(collected: Outcome, earlier_classes: list[str]) -> Outcome:
-    """The failed Outcome to record: a timeout with a timeout earlier in its chain becomes Model."""
-    if collected.failure_class == TIMEOUT_FAILURE and TIMEOUT_FAILURE in earlier_classes:
+    """The failed Outcome to record: a Resource-limit failure with another earlier in its chain becomes Model."""
+    if collected.failure_class == RESOURCE_LIMIT_FAILURE and RESOURCE_LIMIT_FAILURE in earlier_classes:
         return dataclasses.replace(
             collected,
             failure_class=MODEL_FAILURE,
-            failure_reason=f"timed out again after one retry ({collected.failure_reason})",
+            failure_reason=f"hit a resource limit again after one retry ({collected.failure_reason})",
         )
     return collected
 
@@ -25,10 +25,10 @@ def recorded_class(collected: Outcome, earlier_classes: list[str]) -> Outcome:
 def retry_due(recorded: str, earlier_classes: list[str], max_retries: int) -> bool:
     """Whether a Trial failed with this recorded class is retried with the same params.
 
-    Timeout: always (recorded_class has already made a second one Model). Infrastructure: while fewer
+    Resource-limit: always (recorded_class has already made a second one Model). Infrastructure: while fewer
     than max_retries Trials precede it in its chain. Model: never.
     """
-    if recorded == TIMEOUT_FAILURE:
+    if recorded == RESOURCE_LIMIT_FAILURE:
         return True
     if recorded == INFRASTRUCTURE_FAILURE:
         return len(earlier_classes) < max_retries

@@ -1,7 +1,8 @@
 """Rescore: score finished Trials with fit.yaml's current evaluate command, without rerunning the model.
 
 Each complete Trial not yet scored by the current evaluator_id gets an evaluate-only job in its rescore dir
-(TrialDir.rescore), run through the configured backend, up to max_concurrent at once. A valid result is
+(TrialDir.rescore), run through the backend fit.yaml's rescore_execution names (execution if it has none, never a
+merge of the two), up to its max_concurrent at once. A valid result is
 stored as a score under that evaluator_id via ScoreLedger; no Trial is added and the Study is never opened.
 A failed evaluation is reported and not retried, and leaves no score. Trials that ran under another spec hash
 are still scored, with a warning: their outputs may come from other run_vars than the evaluate command now gets.
@@ -10,10 +11,14 @@ Rescore holds the fit's lockfile, as the Trial database is opened exclusively. A
 earlier rescore (failed, interrupted or crashed) is never reused: any job the backend still knows by its name
 is cancelled and waited out, then the dir is cleared and the Trial rescored from scratch. Evaluation is cheap,
 and reusing a finished job would repeat its failure even after the user fixed the cause.
+
+A job the backend cannot submit (SubmitError) stops submission: running jobs are drained and scored, and the
+rest are left for the next rescore, which clears the refused job's rescore dir like any other leftover.
 """
 
 from __future__ import annotations
 
+import shlex
 import shutil
 import time
 from collections import defaultdict, deque
@@ -21,7 +26,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 from june_fit import trial_frame, trial_queries
-from june_fit.backends import ExecutionBackend, make_backend
+from june_fit.backends import ExecutionBackend, SubmitError, make_backend, sbatch_flags
 from june_fit.evaluator import Evaluator, recorded_evaluator_id
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_dir import JobDir, TrialDir
@@ -39,6 +44,8 @@ class RescoreSummary:
     failures: list[str] = field(default_factory=list)
     # (rescorer's id, current id) once the Evaluator changed mid-rescore (ADR-0002); no more rescores start.
     evaluator_change: tuple[str, str] | None = None
+    # The error that stopped submission, if a job could not be submitted; the Trials not started stay unscored.
+    submit_error: SubmitError | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +70,7 @@ class Rescorer:
         self.evaluator = evaluator
         self.summary = RescoreSummary(evaluator.id)
         self.report = report
+        self.execution = spec.rescore_with()
 
     @property
     def evaluator_id(self) -> str:
@@ -78,17 +86,25 @@ class Rescorer:
             self.report(warning)
         running: list[RescoreJob] = []
         while waiting or running:
-            while waiting and len(running) < self.spec.execution.max_concurrent:
+            while waiting and len(running) < self.execution.max_concurrent:
                 current_id = Evaluator.of(self.spec).id
                 if self.summary.evaluator_change is None and current_id != self.evaluator_id:
                     self.summary.evaluator_change = (self.evaluator_id, current_id)
                 if self.summary.evaluator_change is not None:
                     waiting.clear()
                     break
-                running.append(self.start(waiting.popleft()))
-            time.sleep(self.spec.execution.poll_interval)
+                try:
+                    running.append(self.start(waiting.popleft()))
+                except SubmitError as error:
+                    self.summary.submit_error = error
+                    self.report(f"rescore: a job could not be submitted; draining {len(running)} running job(s)")
+                    waiting.clear()
+            if not running:
+                break
+            time.sleep(self.execution.poll_interval)
+            statuses = self.backend.poll_many([job.job_id for job in running])
             for job in list(running):
-                status = self.backend.poll(job.job_id)
+                status = statuses[job.job_id]
                 if status.state.finished:
                     running.remove(job)
                     self.finish(job, trial_frame.collect(job.rescore_dir, status))
@@ -96,7 +112,9 @@ class Rescorer:
 
     def start(self, trial: TrialRecord) -> RescoreJob:
         rescore_dir = TrialDir.of(self.spec, trial.trial_number).rescore(self.evaluator_id)
-        job_name = trial_frame.rescore_job_name(self.spec, trial.trial_number, self.evaluator_id)
+        job_name = trial_frame.rescore_job_name(
+            self.spec, self.ledger.reads.fit_token().token, trial.trial_number, self.evaluator_id
+        )
         if rescore_dir.path.exists():
             leftover_job_id = self.backend.find_by_name(job_name)
             if leftover_job_id is not None:
@@ -113,7 +131,7 @@ class Rescorer:
         """Cancel job_id and wait until it has finished, so it never writes into a rescore dir being cleared."""
         self.backend.cancel(job_id)
         while not self.backend.poll(job_id).state.finished:
-            time.sleep(self.spec.execution.poll_interval)
+            time.sleep(self.execution.poll_interval)
 
     def finish(self, job: RescoreJob, outcome: trial_frame.Outcome) -> None:
         if outcome.result is None:
@@ -160,4 +178,9 @@ def run_rescore(spec: FitSpec, report: Callable[[str], None] = print) -> Rescore
         raise TrialStoreError(f"no Trial database in {spec.paths.trial_root}; nothing to rescore")
     evaluator = Evaluator.of(spec)
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
-        return Rescorer(spec, ScoreLedger(store), make_backend(spec), evaluator, report).run()
+        ledger = ScoreLedger(store)
+        execution = spec.rescore_with()
+        if execution.slurm is not None:
+            report(f"rescore sbatch flags: {shlex.join(sbatch_flags(execution.slurm))}")
+        backend = make_backend(execution, spec.paths.trial_root, ledger.reads.fit_token().created_at, report=report)
+        return Rescorer(spec, ledger, backend, evaluator, report).run()

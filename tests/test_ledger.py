@@ -119,9 +119,9 @@ def test_complete_writes_both_stores(open_ledger):
 def test_failed_writes_both_stores(open_ledger):
     ledger = open_ledger()
     trial_id, identity = rendered_trial(ledger)
-    ledger.record_failed(trial_id, identity, "Timeout", "walltime")
+    ledger.record_failed(trial_id, identity, "resource_limit", "walltime")
     trial = ledger.reads.trial(trial_id)
-    assert (trial.state, trial.failure_class, trial.failure_reason) == ("failed", "Timeout", "walltime")
+    assert (trial.state, trial.failure_class, trial.failure_reason) == ("failed", "resource_limit", "walltime")
     assert optuna_state(ledger, identity.optuna_trial_number) == TrialState.FAIL
 
 
@@ -146,7 +146,7 @@ def test_trial_end_writes_the_database_before_the_study(open_ledger, monkeypatch
         if ending == "complete":
             ledger.record_complete(trial_id, identity, "default", 0.25, "ok", {})
         elif ending == "failed":
-            ledger.record_failed(trial_id, identity, "Timeout", "walltime")
+            ledger.record_failed(trial_id, identity, "resource_limit", "walltime")
         else:
             ledger.record_render_failed(identity, job_name="job-1", failure_reason="bad template")
     (trial,) = ledger.reads.trials()
@@ -198,7 +198,7 @@ def test_final_trial_still_running_is_told_again(open_ledger, monkeypatch, endin
             if ending == "complete":
                 ledger.record_complete(trial_id, identity, "default", 0.25, "ok", {})
             else:
-                ledger.record_failed(trial_id, identity, "Timeout", "walltime")
+                ledger.record_failed(trial_id, identity, "resource_limit", "walltime")
     ledger = open_ledger()
     repairs = ledger.sync_study()
     assert repairs == [f"resume: trial 1 was {ending} but not told; told again"]

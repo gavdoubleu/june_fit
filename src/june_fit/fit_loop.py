@@ -8,7 +8,10 @@ FAIL; trial_lifecycle.policy decides whether it is retried, as a new row with th
 and retry_of set. A Trial whose configs fail to render for its values is a Model failure with
 no job or trial dir. No Trial is submitted beyond the budget: complete plus running never exceeds
 n_trials, and none is submitted after max_hours (counted from this fitter's start). When a budget
-or a fatal failure stops submission, running Trials are drained, never cancelled.
+or a fatal failure stops submission, running Trials are drained, never cancelled. A job the backend cannot
+submit (SubmitError) stops submission the same way; its Trial stays rendered, uses no retry, does not count
+towards the breaker, and is submitted on resume. A Trial whose logs say the disk is full stops submission the
+same way: it is an Infrastructure failure, not retried in this fit, and retried on resume.
 
 On start, resume() has TrialLifecycle.recover repair whatever a crash, kill or Ctrl-C left
 behind. Pending Retries are not queued: TrialLifecycle.start works them out from the database. max_hours and the breaker's failure streak count afresh in each fitter run.
@@ -23,19 +26,20 @@ submitted after it, and the fitter exits leaving its jobs running for the next `
 from __future__ import annotations
 
 import os
+import select
+import shlex
 import signal
 import socket
-import threading
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 
 from june_fit import fit_status, trial_frame
-from june_fit.backends import make_backend
+from june_fit.backends import SlurmUnreachable, SubmitError, make_backend, sbatch_flags
 from june_fit.fit_spec import FitSpec
 from june_fit.trial_lifecycle.ledger import TrialLedger
-from june_fit.trial_lifecycle.lifecycle import RunningTrial, TrialEnd, TrialLifecycle
+from june_fit.trial_lifecycle.lifecycle import RunningTrial, SubmitFailedOnResume, TrialEnd, TrialLifecycle
 from june_fit.trial_store import FitLock, TrialStore, now
 
 
@@ -63,6 +67,35 @@ class CircuitBreakerTripped(FitLoopError):
     """Too many failures in a row: submitting stopped so a systemic fault doesn't burn the allocation."""
 
 
+class DiskFull(FitLoopError):
+    """A Trial's logs said the disk or quota was full: more jobs would fail the same way until space is freed."""
+
+    def __init__(self, trial_root, trial_number: int):
+        super().__init__(
+            f"disk full: free space under trial_root ({trial_root}), then resume. "
+            f"Trial {trial_number} failed for want of space and is retried on resume"
+        )
+
+
+class SubmitFailed(FitLoopError):
+    """A job could not be submitted. The Trial is neither failed nor retried: it stays rendered for the next fit."""
+
+    def __init__(self, error: SubmitError):
+        super().__init__(
+            f"{error}. Stopped submitting; the Trial stays rendered and is submitted when fit is run again"
+        )
+
+
+class AccountingUnreachable(FitLoopError):
+    """sacct or squeue kept failing, so running Trials cannot be collected. The fit stops at once and leaves them running."""
+
+    def __init__(self, error: SlurmUnreachable, running: int):
+        super().__init__(
+            f"{error}. Stopped without waiting for {running} running Trial(s), whose jobs keep running; "
+            "run fit again to collect them once SLURM answers"
+        )
+
+
 class EvaluatorChanged(FitLoopError):
     """The Evaluator changed during the fit: scores from before and after are not comparable."""
 
@@ -86,6 +119,7 @@ class FitLoop:
         ledger: TrialLedger,
         lifecycle: TrialLifecycle,
         report: Callable[[str], None],
+        interrupted: Interrupt | None = None,
     ):
         self.spec = spec
         self.ledger = ledger
@@ -101,7 +135,7 @@ class FitLoop:
         self.owner = f"{socket.gethostname()}:{os.getpid()}"
         self.started_at = now()
         self.published: tuple[int, int] | None = None
-        self.interrupted = threading.Event()
+        self.interrupted = interrupted or Interrupt()
 
     def run(self) -> FitSummary:
         try:
@@ -139,7 +173,11 @@ class FitLoop:
 
     def resume(self) -> None:
         """Recover what an earlier fitter left running."""
-        self.running.extend(self.lifecycle.recover())
+        try:
+            self.running.extend(self.lifecycle.recover())
+        except SubmitFailedOnResume as failed:
+            self.running.extend(failed.running)
+            self.submit_failed(failed.error)
 
     def slots(self) -> int:
         """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent."""
@@ -170,14 +208,25 @@ class FitLoop:
             except trial_frame.TrialDirExists as error:
                 self.stop_submitting(TrialDirBlocked(str(error)))
                 return
+            except SubmitError as error:
+                self.submit_failed(error)
+                return
             if isinstance(started, TrialEnd):
                 self.handle_end(started)
             else:
                 self.running.append(started)
 
     def collect_finished(self) -> None:
+        """Poll every running Trial's job in one batch, then record each that has finished.
+
+        If sacct or squeue has kept failing past the backend's limit, draining could never end: stop now instead.
+        """
+        try:
+            statuses = self.lifecycle.poll_jobs(self.running)
+        except SlurmUnreachable as error:
+            raise AccountingUnreachable(error, len(self.running)) from error
         for running in list(self.running):
-            end = self.lifecycle.poll_trial(running)
+            end = self.lifecycle.poll_trial(running, statuses[running.job_id])
             if end is not None:
                 self.running.remove(running)
                 self.handle_end(end)
@@ -193,6 +242,11 @@ class FitLoop:
         if self.fatal is None and (fatal := self.fatal_failure(end)) is not None:
             self.stop_submitting(fatal)
 
+    def submit_failed(self, error: SubmitError) -> None:
+        """Stop submitting, unless Ctrl-C cut sbatch's retries short: then the fitter detaches as for any Ctrl-C."""
+        if not self.interrupted.is_set():
+            self.stop_submitting(SubmitFailed(error))
+
     def stop_submitting(self, fatal: FitLoopError) -> None:
         """Record the error that ends the fit; running Trials are drained before it is raised."""
         self.fatal = fatal
@@ -200,7 +254,9 @@ class FitLoop:
             self.report(f"stopped submitting; draining {len(self.running)} running Trial(s)")
 
     def fatal_failure(self, end: TrialEnd) -> FitLoopError | None:
-        """The error that ends the fit, if any: a Model failure of the first Trial, or a breaker trip."""
+        """The error that ends the fit, if any: a full disk, a Model failure of the first Trial, or a breaker trip."""
+        if end.failure_reason == trial_frame.DISK_FULL:
+            return DiskFull(self.spec.paths.trial_root, end.trial_number)
         if end.failure_class == trial_frame.MODEL_FAILURE and end.is_first_trial:
             logs = " See " + " and ".join(str(log_file) for log_file in end.log_files) if end.log_files else ""
             return FirstTrialFailed(
@@ -218,16 +274,60 @@ def run_fit(spec: FitSpec, report: Callable[[str], None] = print, new_study: boo
     """Resume the current Study (or start the first); with new_study, start a new seeded Study first."""
     if spec.minimiser.n_trials is None:
         raise FitLoopError("minimiser.n_trials must be set to run a fit")
+    if spec.execution.slurm is not None:
+        report(f"sbatch flags: {shlex.join(sbatch_flags(spec.execution.slurm))}")
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
         ledger = TrialLedger.open_new_study(spec, store, report) if new_study else TrialLedger.open(spec, store)
-        return FitLoop(spec, ledger, TrialLifecycle(spec, ledger, make_backend(spec), report), report).run()
+        interrupted = Interrupt()
+        backend = make_backend(
+            spec.execution, spec.paths.trial_root, ledger.reads.fit_token().created_at, interrupted.wait, report
+        )
+        return FitLoop(spec, ledger, TrialLifecycle(spec, ledger, backend, report), report, interrupted).run()
+
+
+class Interrupt:
+    """Ctrl-C as a flag the loop checks between steps, and a wait between polls that Ctrl-C cuts short.
+
+    The SIGINT handler only sets a bool. A Python signal handler runs in the main thread between any two
+    bytecodes, so one that took a lock could find the main thread already holding it and deadlock: that is
+    what threading.Event.set does when the signal lands inside Event.wait. The wait is woken instead by the
+    byte signal.set_wakeup_fd writes to a pipe, at the C level, when the signal arrives.
+    """
+
+    def __init__(self):
+        self.flag = False
+        self.wakeup: int | None = None  # read end of the wakeup pipe while interrupt_flag is active
+
+    def is_set(self) -> bool:
+        return self.flag
+
+    def wait(self, timeout: float) -> bool:
+        """Sleep up to timeout, returning early on Ctrl-C; whether Ctrl-C has been seen."""
+        if self.flag:
+            return True
+        if self.wakeup is None:
+            time.sleep(timeout)
+        elif select.select([self.wakeup], [], [], timeout)[0]:
+            with suppress(BlockingIOError):  # drain, or the next wait would return at once
+                while os.read(self.wakeup, 512):
+                    pass
+        return self.flag
 
 
 @contextmanager
-def interrupt_flag(interrupted: threading.Event) -> Iterator[threading.Event]:
-    """Turn SIGINT into an Event the loop checks between steps, so a write is never cut short."""
-    previous = signal.signal(signal.SIGINT, lambda signal_number, frame: interrupted.set())
+def interrupt_flag(interrupted: Interrupt) -> Iterator[Interrupt]:
+    """Turn SIGINT into a flag the loop checks between steps, so a write is never cut short."""
+    read_end, write_end = os.pipe()
+    os.set_blocking(read_end, False)
+    os.set_blocking(write_end, False)
+    previous_handler = signal.signal(signal.SIGINT, lambda signal_number, frame: setattr(interrupted, "flag", True))
+    previous_wakeup = signal.set_wakeup_fd(write_end, warn_on_full_buffer=False)
+    interrupted.wakeup = read_end
     try:
         yield interrupted
     finally:
-        signal.signal(signal.SIGINT, previous)
+        interrupted.wakeup = None
+        signal.set_wakeup_fd(previous_wakeup)
+        signal.signal(signal.SIGINT, previous_handler)
+        os.close(read_end)
+        os.close(write_end)

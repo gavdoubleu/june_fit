@@ -15,9 +15,9 @@ from june_fit.trial_lifecycle.policy import recorded_class, retry_due
         ("model", [], "model"),
         ("infrastructure", [], "infrastructure"),
         ("infrastructure", ["infrastructure", "infrastructure"], "infrastructure"),
-        ("timeout", [], "timeout"),
-        ("timeout", ["infrastructure"], "timeout"),
-        ("timeout", ["timeout"], "model"),
+        ("resource_limit", [], "resource_limit"),
+        ("resource_limit", ["infrastructure"], "resource_limit"),
+        ("resource_limit", ["resource_limit"], "model"),
     ],
 )
 def test_recorded_class(collected, earlier, expected):
@@ -25,15 +25,15 @@ def test_recorded_class(collected, earlier, expected):
     assert recorded_class(outcome, earlier).failure_class == expected
 
 
-def test_second_timeout_reason_says_it_timed_out_again():
-    outcome = Outcome(failure_class="timeout", failure_reason="timeout: walltime")
-    recorded = recorded_class(outcome, ["timeout"])
-    assert recorded.failure_reason == "timed out again after one retry (timeout: walltime)"
+def test_second_resource_limit_reason_says_it_hit_one_again():
+    outcome = Outcome(failure_class="resource_limit", failure_reason="resource limit: walltime")
+    recorded = recorded_class(outcome, ["resource_limit"])
+    assert recorded.failure_reason == "hit a resource limit again after one retry (resource limit: walltime)"
 
 
 def test_unchanged_class_keeps_its_reason():
-    outcome = Outcome(failure_class="timeout", failure_reason="timeout: walltime")
-    assert recorded_class(outcome, []).failure_reason == "timeout: walltime"
+    outcome = Outcome(failure_class="resource_limit", failure_reason="resource limit: walltime")
+    assert recorded_class(outcome, []).failure_reason == "resource limit: walltime"
 
 
 @pytest.mark.parametrize(
@@ -43,8 +43,8 @@ def test_unchanged_class_keeps_its_reason():
         ("infrastructure", [], True),
         ("infrastructure", ["infrastructure"], True),
         ("infrastructure", ["infrastructure", "infrastructure"], False),
-        ("timeout", [], True),
-        ("timeout", ["infrastructure"], True),
+        ("resource_limit", [], True),
+        ("resource_limit", ["infrastructure"], True),
     ],
 )
 def test_retry_due(recorded, earlier, expected):

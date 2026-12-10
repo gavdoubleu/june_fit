@@ -10,6 +10,7 @@ from __future__ import annotations
 import fcntl
 import json
 import os
+import secrets
 import socket
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -24,6 +25,11 @@ LOCK_FILE = "fit.lock"
 TAKEOVER_GUARD_FILE = "fit.lock.takeover"
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS fit (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    fit_token TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS studies (
     study_name TEXT PRIMARY KEY,
     spec_hash TEXT,
@@ -180,6 +186,14 @@ class FitLock:
 
 
 @dataclass(frozen=True)
+class FitToken:
+    """The fit's token, in every job name it submits, and when it was made: the earliest any job can be."""
+
+    token: str
+    created_at: str
+
+
+@dataclass(frozen=True)
 class TrialIdentity:
     """Who a Trial is, fixed when it is asked: its numbers, its params and the Trial it retries."""
 
@@ -223,6 +237,8 @@ class ScoreRecord:
 class TrialReads(Protocol):
     """Read-only view of the Trial database: what a ledger hands out so nothing else can write."""
 
+    def fit_token(self) -> FitToken: ...
+
     def trials(self, study_name: str | None = None) -> list[TrialRecord]: ...
 
     def trial(self, trial_id: int) -> TrialRecord: ...
@@ -256,6 +272,10 @@ class TrialStore:
         self.connection.execute("PRAGMA locking_mode=EXCLUSIVE")
         self.connection.execute("PRAGMA foreign_keys=ON")
         self.connection.executescript(SCHEMA)
+        # Made with a new database, or when a database from before fit tokens is first opened.
+        self.connection.execute(
+            "INSERT OR IGNORE INTO fit (id, fit_token, created_at) VALUES (1, ?, ?)", (secrets.token_hex(3), now())
+        )
 
     def close(self) -> None:
         self.connection.close()
@@ -297,6 +317,10 @@ class TrialStore:
                 "Resume refused; restore the spec or start a new Study with fit --new-study."
             )
         return current_name
+
+    def fit_token(self) -> FitToken:
+        row = self.connection.execute("SELECT fit_token, created_at FROM fit WHERE id = 1").fetchone()
+        return FitToken(row["fit_token"], row["created_at"])
 
     def next_trial_number(self) -> int:
         (highest,) = self.connection.execute("SELECT MAX(trial_number) FROM trials").fetchone()
@@ -493,6 +517,10 @@ class TrialStore:
         return first
 
 
+# Failure classes stored under an older name, read as their current one.
+RENAMED_FAILURE_CLASSES = {"timeout": "resource_limit"}
+
+
 def to_record(row: sqlite3.Row) -> TrialRecord:
     return TrialRecord(
         id=row["id"],
@@ -505,7 +533,7 @@ def to_record(row: sqlite3.Row) -> TrialRecord:
         job_id=row["job_id"],
         job_name=row["job_name"],
         retry_of=row["retry_of"],
-        failure_class=row["failure_class"],
+        failure_class=RENAMED_FAILURE_CLASSES.get(row["failure_class"], row["failure_class"]),
         failure_reason=row["failure_reason"],
         config_hash=row["config_hash"],
         spec_hash=row["spec_hash"],

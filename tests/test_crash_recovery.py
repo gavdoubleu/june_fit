@@ -10,10 +10,12 @@ from collections import Counter
 import pytest
 from conftest import FitDir
 from optuna.trial import TrialState
+from fake_slurm import FakeSlurm
 from test_backends import FakeBackend
+from test_slurm_backend import HeldSlurmBackend
 from test_lifecycle import FakePreparer
 
-from june_fit import fit_spec, minimiser, trial_frame
+from june_fit import fit_spec, minimiser
 from june_fit.backends import JobState
 from june_fit.trial_lifecycle.ledger import TrialLedger
 from june_fit.trial_lifecycle.lifecycle import RunningTrial, TrialLifecycle
@@ -71,11 +73,11 @@ class CrashingProxy:
 class CrashingFit:
     """One fit's files and backend; boot() models the fitter coming up, with every dependency proxied."""
 
-    def __init__(self, root, counter: CallCounter, monkeypatch):
+    def __init__(self, root, counter: CallCounter, monkeypatch, fake_slurm: FakeSlurm | None):
         FitDir(root)
         self.spec = fit_spec.load(root / "fit.yaml")
         self.counter = counter
-        self.backend = FakeBackend()
+        self.backend = FakeBackend() if fake_slurm is None else HeldSlurmBackend(fake_slurm, self.spec.paths.trial_root)
         self.store: TrialStore | None = None
 
         def crashing_minimiser(*args, **kwargs):
@@ -108,7 +110,7 @@ class CrashingFit:
         """End the job, unless it ended before a crash, and poll its Trial to record it."""
         if not self.backend.poll(running.job_id).state.finished:
             job_name = self.backend.submission(running.job_id).job_name
-            trial_number = next(number for number in range(1, 10) if trial_frame.job_name(self.spec, number) == job_name)
+            trial_number = int(job_name.rpartition("-")[2])
             if trial_number in INFRASTRUCTURE_FAILS:
                 self.backend.finish(running.job_id, JobState.INFRA_FAILED, "node lost")
             else:
@@ -124,9 +126,11 @@ class CrashingFit:
         ]
 
 
-def run_with_crash_at(tmp_path, monkeypatch, crash_at: int | None) -> tuple[CrashingFit, CallCounter]:
+def run_with_crash_at(
+    tmp_path, monkeypatch, crash_at: int | None, fake_slurm: FakeSlurm | None
+) -> tuple[CrashingFit, CallCounter]:
     counter = CallCounter(crash_at)
-    fit = CrashingFit(tmp_path / f"fit-{crash_at}", counter, monkeypatch)
+    fit = CrashingFit(tmp_path / f"fit-{crash_at}", counter, monkeypatch, fake_slurm)
     try:
         fit.run()
     except SimulatedCrash:
@@ -157,13 +161,21 @@ def assert_clean_resume(fit: CrashingFit, clean_outline: list[tuple]) -> None:
     assert trials[0].trial_number == 1 and trials[0].params == fit.spec.initial_values()
 
 
-def test_fit_resumes_cleanly_after_a_crash_at_every_call(tmp_path, monkeypatch):
-    clean_fit, clean_counter = run_with_crash_at(tmp_path, monkeypatch, None)
+@pytest.mark.parametrize(
+    "backend",
+    # Each fake SLURM command starts Python, so the slurm sweep takes about 90 s.
+    ["in-memory", pytest.param("slurm", marks=pytest.mark.slow)],
+)
+def test_fit_resumes_cleanly_after_a_crash_at_every_call(tmp_path, monkeypatch, backend):
+    """On slurm every fit shares one fake SLURM, so a lookup by name also sees the other fits' jobs, which differ
+    only in fit token."""
+    fake_slurm = FakeSlurm.install(tmp_path / "fake_slurm", monkeypatch, hold=True) if backend == "slurm" else None
+    clean_fit, clean_counter = run_with_crash_at(tmp_path, monkeypatch, None, fake_slurm)
     clean_outline = clean_fit.outline()
     assert [state for _, state, _, _ in clean_outline] == ["complete", "failed", "complete", "failed", "complete"]
     clean_fit.store.close()
     for crash_at in range(1, clean_counter.calls + 1):
-        fit, counter = run_with_crash_at(tmp_path, monkeypatch, crash_at)
+        fit, counter = run_with_crash_at(tmp_path, monkeypatch, crash_at, fake_slurm)
         try:
             assert counter.crashed
             assert_clean_resume(fit, clean_outline)

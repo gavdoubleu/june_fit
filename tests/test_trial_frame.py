@@ -65,9 +65,9 @@ def test_failed_job_is_model_failure(tmp_path):
     assert outcome.failure_class == "model" and outcome.failure_reason == "run command exited 3"
 
 
-def test_timed_out_job_is_timeout_failure(tmp_path):
-    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.TIMEOUT, "wall time reached"))
-    assert outcome.failure_class == "timeout" and "wall time reached" in outcome.failure_reason
+def test_job_over_a_resource_limit_is_resource_limit_failure(tmp_path):
+    outcome = collect(TrialDir(tmp_path), JobStatus(JobState.RESOURCE_LIMIT, "wall time reached"))
+    assert outcome.failure_class == "resource_limit" and "wall time reached" in outcome.failure_reason
 
 
 @pytest.mark.parametrize("state", [JobState.INFRA_FAILED, JobState.CANCELLED])
@@ -115,7 +115,7 @@ def quoting_spec(tmp_path):
 
 def test_job_script_runs_the_evaluators_own_command(quoting_spec):
     evaluator = Evaluator.of(quoting_spec)
-    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator)
+    prepared = trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator, "jf-job")
     builtins = RenderTarget.trial(quoting_spec, prepared.trial_dir).builtins
     assert evaluate_line(prepared.trial_dir.job_script.read_text()) == evaluator.command(builtins)
     assert "'observed data'" in evaluator.command(builtins)
@@ -123,9 +123,48 @@ def test_job_script_runs_the_evaluators_own_command(quoting_spec):
 
 def test_rescore_job_script_runs_the_evaluators_own_command(quoting_spec):
     evaluator = Evaluator.of(quoting_spec)
-    trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator)
+    trial_frame.prepare(quoting_spec, 1, quoting_spec.initial_values(), evaluator, "jf-job")
     trial = SimpleNamespace(trial_number=1, seed=7)
     rescore_dir = trial_frame.prepare_rescore(quoting_spec, trial, evaluator)
     trial_builtins = RenderTarget.trial(quoting_spec, TrialDir.of(quoting_spec, 1)).builtins
     builtins = {**trial_builtins, "seed": 7, "result_path": str(rescore_dir.result)}
     assert evaluate_line(rescore_dir.job_script.read_text()) == evaluator.command(builtins)
+
+
+DISK_FULL_MESSAGES = ["No space left on device", "Disk quota exceeded"]
+
+
+@pytest.mark.parametrize("message", DISK_FULL_MESSAGES)
+@pytest.mark.parametrize("log", ["stdout", "stderr"])
+@pytest.mark.parametrize(
+    "status",
+    [
+        JobStatus(JobState.FAILED, "run command exited 1"),
+        JobStatus(JobState.SUCCEEDED),  # exited 0 but wrote no result
+        JobStatus(JobState.RESOURCE_LIMIT, "wall time reached"),
+        JobStatus(JobState.UNKNOWN, "no record"),
+    ],
+)
+def test_failed_job_that_logged_disk_full_is_infrastructure_failure_whatever_its_exit(tmp_path, message, log, status):
+    job_dir = TrialDir(tmp_path)
+    getattr(job_dir, log).write_text(f"writing output\nOSError: [Errno 28] {message}: 'out.h5'\n")
+    outcome = collect(job_dir, status)
+    assert (outcome.failure_class, outcome.failure_reason) == ("infrastructure", trial_frame.DISK_FULL)
+
+
+def test_disk_full_is_found_near_the_end_of_a_large_log(tmp_path):
+    job_dir = TrialDir(tmp_path)
+    job_dir.stderr.write_text("x" * 5_000_000 + "\nNo space left on device\n" + "y" * 60_000)
+    assert collect(job_dir, JobStatus(JobState.FAILED, "run command exited 1")).failure_reason == trial_frame.DISK_FULL
+
+
+def test_only_the_last_64_kib_of_a_log_is_scanned(tmp_path):
+    job_dir = TrialDir(tmp_path)
+    job_dir.stderr.write_text("No space left on device\n" + "y" * 70_000)
+    assert collect(job_dir, JobStatus(JobState.FAILED, "run command exited 1")).failure_class == "model"
+
+
+def test_complete_job_that_logged_disk_full_is_still_complete(tmp_path):
+    write_result(tmp_path, '{"loss": 0.25, "status": "ok"}')
+    TrialDir(tmp_path).stderr.write_text("No space left on device\n")
+    assert collect(TrialDir(tmp_path), JobStatus(JobState.SUCCEEDED)).result.loss == 0.25

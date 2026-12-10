@@ -185,9 +185,10 @@ def test_rescore_job_left_running_by_an_interrupted_rescore_is_cancelled_and_run
     evaluator = Evaluator.of(spec)
     with TrialStore(spec.paths.trial_root) as store:
         first_trial = store.trials()[0]
+        token = store.fit_token().token
     rescore_dir = trial_frame.prepare_rescore(spec, first_trial, evaluator)
     rescore_dir.job_script.write_text("sleep 600\n")
-    job_name = trial_frame.rescore_job_name(spec, first_trial.trial_number, evaluator.id)
+    job_name = trial_frame.rescore_job_name(spec, token, first_trial.trial_number, evaluator.id)
     leftover_backend = LocalBackend(spec.paths.trial_root)
     job_id = leftover_backend.submit(rescore_dir.job_files(), job_name)
     capsys.readouterr()

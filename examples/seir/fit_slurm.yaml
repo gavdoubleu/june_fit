@@ -1,0 +1,47 @@
+# fit.yaml's SEIR fit, run through SLURM on NCC: each Trial is one small job on the debug QOS.
+# Activate the project's venv first: sbatch exports PATH, so the jobs' `python` is the venv's and can import june_fit.
+# Commands run in this file's directory (the default workdir), which must be on a filesystem every node sees.
+name: seir_recovery
+templates: templates
+render_glob: ["seir.yaml"]
+seed: 42
+trial_root: trials_slurm
+
+params:
+  beta: {bounds: [0.25, 1.0], scale: log, initial: 0.75}
+  ignition_offset: {bounds: [-14, 14], type: int, initial: 7}
+
+run_vars:
+  data_dir: data
+
+# The SEIR model is serial. An MPI model would take its rank count from SLURM:
+#   run: mpirun -n "${SLURM_NTASKS:-4}" disease_sim --config {config_dir}/simulation.yaml --seed {seed}
+run: python model.py --config {config_dir}/seir.yaml --out {trial_dir}/output --seed {seed}
+evaluate: python evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path}
+
+execution:
+  backend: slurm
+  max_concurrent: 3
+  poll_interval: 10
+  slurm:
+    time: "00:10:00"      # quoted: YAML reads an unquoted 00:10:00 as a number
+    partition: cpu
+    qos: debug
+    ntasks: 1
+    mem: 1G
+
+# Rescores only evaluate, so they get a shorter limit.
+rescore_execution:
+  backend: slurm
+  max_concurrent: 3
+  poll_interval: 10
+  slurm:
+    time: "00:05:00"
+    partition: cpu
+    qos: debug
+    ntasks: 1
+    mem: 1G
+
+minimiser:
+  sampler: GPSampler
+  n_trials: 40

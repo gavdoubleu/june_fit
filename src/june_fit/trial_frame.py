@@ -17,13 +17,18 @@ from typing import Any
 from june_fit import renderer
 from june_fit.backends import JobState, JobStatus
 from june_fit.evaluator import Evaluator, quote_values
-from june_fit.fit_spec import FitSpec
+from june_fit.fit_spec import FitSpec, protect_shell_expansions
 from june_fit.trial_dir import JobDir, TrialDir
 from june_fit.trial_store import TrialRecord
 
 MODEL_FAILURE = "model"
 INFRASTRUCTURE_FAILURE = "infrastructure"
-TIMEOUT_FAILURE = "timeout"
+RESOURCE_LIMIT_FAILURE = "resource_limit"
+
+DISK_FULL = "disk full"
+"""The reason recorded for a failed Trial whose logs say the disk or quota was full; FitLoop stops on it."""
+DISK_FULL_MESSAGES = (b"No space left on device", b"Disk quota exceeded")
+LOG_TAIL_BYTES = 64 * 1024
 
 
 class TrialDirExists(Exception):
@@ -81,12 +86,36 @@ def read_result(path: Path) -> Result:
 
 
 def collect(trial_dir: JobDir, status: JobStatus) -> Outcome:
-    """Classify a finished job from its backend state plus result.json.
+    """Classify a finished job from its backend state plus result.json, and its logs if it failed.
 
-    succeeded + valid result -> complete; succeeded + bad/missing result or failed -> model;
-    timeout -> timeout; unknown (the backend has forgotten the job) -> complete if result.json
-    is valid, else infrastructure; any other finished state -> infrastructure.
+    A failed job whose stdout or stderr ends with a disk-full message is an Infrastructure failure with reason
+    DISK_FULL, whatever its state. Otherwise: succeeded + valid result -> complete; succeeded + bad/missing
+    result or failed -> model; resource_limit -> resource_limit; unknown (the backend has forgotten the job)
+    -> complete if result.json is valid, else infrastructure; any other finished state -> infrastructure.
     """
+    outcome = classify(trial_dir, status)
+    if outcome.result is None and logged_disk_full(trial_dir):
+        return Outcome(failure_class=INFRASTRUCTURE_FAILURE, failure_reason=DISK_FULL)
+    return outcome
+
+
+def logged_disk_full(job_dir: JobDir) -> bool:
+    """Whether the last LOG_TAIL_BYTES of the job's stdout or stderr report a full disk or quota."""
+    for log_file in job_dir.log_files:
+        try:
+            with log_file.open("rb") as log:
+                log.seek(0, 2)
+                log.seek(max(0, log.tell() - LOG_TAIL_BYTES))
+                tail = log.read()
+        except OSError:
+            continue
+        if any(message in tail for message in DISK_FULL_MESSAGES):
+            return True
+    return False
+
+
+def classify(trial_dir: JobDir, status: JobStatus) -> Outcome:
+    """collect's classification from the backend state and result.json alone."""
     if status.state is JobState.UNKNOWN:
         try:
             return Outcome(result=read_result(trial_dir.result))
@@ -99,17 +128,20 @@ def collect(trial_dir: JobDir, status: JobStatus) -> Outcome:
             return Outcome(failure_class=MODEL_FAILURE, failure_reason=str(error))
     if status.state is JobState.FAILED:
         return Outcome(failure_class=MODEL_FAILURE, failure_reason=status.reason)
-    if status.state is JobState.TIMEOUT:
-        return Outcome(failure_class=TIMEOUT_FAILURE, failure_reason=f"timeout: {status.reason}")
+    if status.state is JobState.RESOURCE_LIMIT:
+        return Outcome(failure_class=RESOURCE_LIMIT_FAILURE, failure_reason=f"resource limit: {status.reason}")
     # infra_failed, cancelled (by someone else) and unknown: nothing to do with the params.
     return Outcome(failure_class=INFRASTRUCTURE_FAILURE, failure_reason=f"{status.state.value}: {status.reason}")
 
 
-def job_name(spec: FitSpec, trial_number: int) -> str:
-    return f"jf-{spec.name}-{trial_number}"
+def job_name(spec: FitSpec, fit_token: str, trial_number: int) -> str:
+    """A new Trial's job name. A Trial already recorded keeps the name it was stored with."""
+    return f"jf-{spec.name}-{fit_token}-{trial_number}"
 
 
-def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: Evaluator) -> PreparedTrial:
+def prepare(
+    spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator: Evaluator, job_name: str
+) -> PreparedTrial:
     """Render configs and write manifest.json and job.sh into a new trial dir.
 
     On a RenderError the trial dir is removed before the error is raised again. A trial dir
@@ -131,11 +163,10 @@ def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator:
         shutil.rmtree(trial_dir.path, ignore_errors=True)
         raise
     model_version = read_model_version(spec)
-    name = job_name(spec, trial_number)
     manifest = {
         "trial_id": target.builtins["trial_id"],
         "trial_number": trial_number,
-        "job_name": name,
+        "job_name": job_name,
         "params": values,
         "seed": spec.seed,
         "config_hash": report.config_hash,
@@ -146,7 +177,7 @@ def prepare(spec: FitSpec, trial_number: int, values: dict[str, Any], evaluator:
     trial_dir.evaluator_command.write_text(evaluator.id_command)
     trial_dir.job_script.write_text(job_script_text(spec, trial_dir, target.builtins, evaluator))
     trial_dir.job_script.chmod(0o755)
-    return PreparedTrial(trial_dir, name, report.config_hash, model_version)
+    return PreparedTrial(trial_dir, job_name, report.config_hash, model_version)
 
 
 def prepared_evaluator_id(trial_dir: TrialDir) -> str | None:
@@ -159,7 +190,7 @@ def prepared_evaluator_id(trial_dir: TrialDir) -> str | None:
 
 def format_command(command: str, variables: dict[str, Any]) -> str:
     """Fill {name} placeholders with shell-quoted values."""
-    return command.format(**quote_values(variables))
+    return protect_shell_expansions(command).format(**quote_values(variables))
 
 
 def job_script_text(spec: FitSpec, trial_dir: TrialDir, builtins: dict[str, Any], evaluator: Evaluator) -> str:
@@ -181,8 +212,8 @@ fi
 {evaluate_block(evaluator, builtins, trial_dir)}"""
 
 
-def rescore_job_name(spec: FitSpec, trial_number: int, evaluator: str) -> str:
-    return f"{job_name(spec, trial_number)}-rescore-{evaluator}"
+def rescore_job_name(spec: FitSpec, fit_token: str, trial_number: int, evaluator: str) -> str:
+    return f"{job_name(spec, fit_token, trial_number)}-rescore-{evaluator}"
 
 
 def prepare_rescore(spec: FitSpec, trial: TrialRecord, evaluator: Evaluator) -> JobDir:

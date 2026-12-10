@@ -1,0 +1,7 @@
+sbatch: error: Batch job submission failed: Socket timed out on send/recv operation
+sbatch: error: Batch job submission failed: Unable to contact slurm controller (connect failure)
+sbatch: error: Batch job submission failed: Slurm temporarily unable to accept job, sleeping and retrying
+sbatch: error: Batch job submission failed: Resource temporarily unavailable
+sbatch: error: Batch job submission failed: Slurm controller not responding, sleeping and retrying
+sbatch: error: Batch job submission failed: Slurm backup controller in standby mode
+sbatch: error: slurm_receive_msg: Zero Bytes were transmitted or received

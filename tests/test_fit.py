@@ -97,7 +97,8 @@ def test_trial_rows_move_rendered_submitted_complete_with_scores(finished_fit):
         trials = store.trials()
         assert [trial.state for trial in trials] == ["complete"] * 6
         assert all(trial.rendered_at <= trial.submitted_at <= trial.ended_at for trial in trials)
-        assert all(trial.job_name == f"jf-toy-{trial.trial_number}" for trial in trials)
+        token = store.fit_token().token
+        assert all(trial.job_name == f"jf-toy-{token}-{trial.trial_number}" for trial in trials)
         assert all(trial.model_version == "toy-model 1.2" for trial in trials)
 
 

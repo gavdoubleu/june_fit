@@ -4,4 +4,5 @@ __pycache__/
 .claude/
 /data/
 examples/seir/trials/
+examples/seir/trials_slurm/
 tmp/

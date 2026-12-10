@@ -13,6 +13,7 @@ june-fit recovers known Truth parameters (`beta`, `ignition_offset`) from synthe
 | `data/deaths.csv`, `data/admissions.csv` | Synthetic Targets |
 | `make_data.py` | Regenerates the Targets from the truth config |
 | `fit.yaml` | The fit spec: 40 Trials of `GPSampler`, local backend |
+| `fit_slurm.yaml` | The same fit through SLURM on NCC: 1-task jobs on qos `debug`, 3 at once; Trials go under `trials_slurm/` |
 
 ## Commands
 
@@ -48,6 +49,25 @@ Run the slow recovery test (works on a copy in a temp dir; skipped by a plain `p
 ```sh
 uv run pytest -m slow
 ```
+
+On an NCC login node, run the same fit through SLURM. Activate the venv first: `sbatch` exports `PATH`, so the
+jobs' `python` is the venv's and can import june_fit.
+
+```sh
+source .venv/bin/activate
+june-fit validate examples/seir/fit_slurm.yaml   # prints the sbatch flags
+june-fit fit examples/seir/fit_slurm.yaml
+```
+
+Run the real-cluster acceptance test (6 Trials of `fit_slurm.yaml`, a killed and restarted fitter, then a
+rescore; it submits real jobs and is skipped by a plain `pytest`):
+
+```sh
+uv run pytest -m slurm
+```
+
+It works on a copy under `JUNE_FIT_SLURM_DIR` (default `~/.cache/june_fit_slurm_tests`), because compute nodes
+cannot see the login node's `/tmp`.
 
 ## Warning: template and truth config can drift
 

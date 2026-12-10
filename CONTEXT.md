@@ -76,6 +76,10 @@ _Avoid_: crash, error (unqualified)
 A **Trial** whose job hit its time or memory limit, which could be the infrastructure's fault (settings too tight, a crowded node) or its **Fit parameter** values'; retried once, and a second resource-limit failure in the same retry chain is recorded as a **Model failure**.
 _Avoid_: timeout failure (it now covers memory too), walltime, OOM (unqualified)
 
+**Command outage**:
+A run of consecutive failures of one SLURM command the fitter polls with (sacct, or squeue); warned about after a while, and the fit stops if it lasts long enough. It ends when the command answers. Not a failed **Trial**: the jobs may be running fine.
+_Avoid_: failure streak (that is consecutive failed **Trials**), SLURM down (unqualified)
+
 **Retry**:
 A new **Trial** with the same **Fit parameter** values as a failed one, linked back to it; a chain of **Retries** leads back to one original **Trial**.
 _Avoid_: rerun, resubmission
@@ -98,6 +102,7 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - A **Project** supplies one or more **Backends** and **Data sources**; the fitter core knows nothing project-specific
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
 - A failed **Trial** is an **Infrastructure failure**, a **Resource-limit failure** or a **Model failure**; only the first two get a **Retry**
+- A **Trial** whose job script recorded run and evaluate both succeeding is never failed by how its job ended afterwards (a limit, a lost node, a pre-emption or a cancel); its result still has to read as valid
 - Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
 - A **Backend** has exactly one **Evaluator** at a time; changing it gives a new **Evaluator id**
 - A complete **Trial** has at most one score per **Evaluator id**; a **Rescore** adds one, never replaces one
@@ -109,4 +114,5 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 
 - "Target" meant only a daily series — resolved: a **Target** can also be a set of dated events, a windowed count or a rate, so the plague **Project**'s data fit without binning.
 - "Timeout failure" covered only the time limit; an out-of-memory kill has the same either-cause character — resolved: widened to **Resource-limit failure**.
+- "failure streak" could mean consecutive failed **Trials** or consecutive failed sacct/squeue calls — resolved: the former keeps the name, the latter is a **Command outage**.
 - "study" for one application of the fitter clashed with the minimiser's **Study** — resolved: **Project**.

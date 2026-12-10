@@ -42,3 +42,11 @@ def test_retry_chain_raises_on_a_dangling_retry_of(tmp_path):
         store.connection.execute("UPDATE trials SET retry_of = 999 WHERE id = ?", (retry,))
         with pytest.raises(TrialStoreError, match="no Trial with id 999"):
             store.retry_chain(retry)
+
+
+def test_failure_class_stored_before_the_rename_reads_as_resource_limit(tmp_path):
+    with TrialStore(tmp_path) as store:
+        store.add_study("toy", "spec")
+        trial_id = add_failed_trial(store, 1)
+        store.connection.execute("UPDATE trials SET failure_class = 'timeout' WHERE id = ?", (trial_id,))
+        assert store.trial(trial_id).failure_class == "resource_limit"
