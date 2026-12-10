@@ -34,7 +34,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 5. I require records "collated by lapse" excluded, so that a lag of about six months, of unknown length, does not pass as a few weeks.
 6. I require records whose institution date falls before their presentation date excluded and logged, so that year errors (e.g. Tolpuddle, −352 d) are not scored.
 7. I require Court roll entries kept only where their manor is a Region of the Medieval world, so that the same in-world rule holds for both sources.
-8. I require each Court roll entry to carry its Region, window start, window end, recorded death count and kind (**exact** or **lower bound**), so that the Evaluator only counts and scores. How windows are set, and how vague dates are handled, follow [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42).
+8. I require each Court roll entry to carry its Region, window start, window end, recorded death count and kind (**exact** or **lower bound**), so that the Evaluator only counts and scores. How windows are set, and how vague dates are handled, follow `projects/plague/data/court-roll-windows.md` (from [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42)).
 9. I require the lag kernel for presentation-based dates worked out once during preparation by deconvolving the death-to-institution lag by the presentation-to-institution lag, with the result and its derivation recorded in the provenance note, so that the kernel has a stated basis despite only 9 direct samples.
 
 ### Reading the Trial
@@ -122,7 +122,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Further Notes
 
-- South-West coverage is thin for Court rolls: roughly 34 entries at about 11 manors on a longitude rule, to be confirmed against the world's Region ids. With Share 0.5, each court entry weighs about 40 times as much as one Priest death. That is intended: the rolls are direct records, and the priest dates are proxies.
+- South-West coverage is thin for Court rolls: 13 Targets at 5 Regions (6 manors match; `projects/plague/data/court-roll-windows.md`). With Share 0.5, each court entry weighs about 90 times as much as one Priest death. That is intended: the rolls are direct records, and the priest dates are proxies.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
 - In the South-West there are about 1,116 institution-based and 92 presentation-based priest dates, and no recorded death dates.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.
@@ -131,6 +131,5 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 - Default ε, the Background floor share: 0.01 or 0.05?
 - The narrow kernel for recorded death dates: none exist in the South-West. Keep it for completeness, or drop the type?
-- Court roll windows and vague dates ([Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42)).
 - Final shift range and Data cut-off ([Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48)).
 - Rate targets and sds, for any later Study that turns the rates on.

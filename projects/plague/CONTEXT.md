@@ -17,7 +17,7 @@ A **Data source**: individual clergy death dates, each matched to its nearest ma
 _Avoid_: clergy data, bishops' registers (the archive, not the data)
 
 **Court rolls**:
-A **Data source**: death counts recorded at manor courts, each covering the window since that manor's previous court, some exact and some lower bounds.
+A **Data source**: death counts recorded at manor courts, each matched to the nearest **Region** within 3 km (rolls of manors farther away are not part of it), each covering the window since that manor's previous court. An entry is exact when that previous court is at most 100 days earlier and no vaguely dated court of the manor could fall between them; otherwise it is a lower bound, since a longer gap suggests a lost court. Only exactly dated courts start a window. An entry dated only to a regnal year or to one of several feasts is a lower bound over its widest possible window.
 _Avoid_: manor rolls, court data
 
 **Tenant fraction**:
@@ -52,7 +52,3 @@ _Avoid_: end date (the run's), horizon
 
 - Each **Priest death** belongs to exactly one **Region**; a **Region** with no simulated deaths still scores its **Priest deaths**, at the **Background floor**
 - A **Court roll** entry belongs to one **Region** and covers one window
-
-## Flagged ambiguities
-
-- **Court rolls** with vague dates ("June 1349", "1349") — open: how to set their windows.
