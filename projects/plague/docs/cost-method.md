@@ -49,7 +49,7 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 - Exact entries: Poisson deviance, μ floored at about 0.01.
 - Lower bounds: censored, −2 log P(Y ≥ y).
 
-**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. The value needs a literature source (a separate task). A small floor matters because many entries record 0 deaths.
+**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. Value 0.18, with sensitivity fits at 0.13 and 0.25 (Walsham-le-Willows reconstruction plus household multipliers): see `projects/plague/data/tenant-fraction.md`. A small floor matters because many entries record 0 deaths.
 
 ## 5. Overall rates: off at first
 
