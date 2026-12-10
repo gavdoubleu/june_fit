@@ -41,7 +41,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 10. I require the Evaluator to read the Trial's slim JUNE2 events output (deaths, infections, population) as set out in [Plague JUNE2 output: what the Evaluator can read](https://github.com/gavdoubleu/june_fit/issues/39), so that it needs no JUNE2 source change.
 11. I require each simulated death assigned to the person's home Region (home `geo_unit_id`), not taken from `is_dead` or `death_time`, which are stale, so that deaths land on the right manor.
-12. I require simulated event times mapped to calendar date 1348-01-01 + time + Day-0 shift, so that one rule places every simulated event on the calendar.
+12. I require simulated event times mapped to calendar date run `start_date` (1348-06-01) + time + Day-0 shift, since JUNE2 event `time` counts days from `start_date`, so that one rule places every simulated event on the calendar.
 13. I require missing or malformed output to produce a failed result (core `write_failure`) and exit code 1, so that the core records a **Model failure**.
 
 ### Scoring
@@ -65,7 +65,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ### Day-0 shift
 
-26. I require the Evaluator to try every whole-day Day-0 shift in the configured range (default [−30, +120], subject to [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48)) and keep the one with the lowest combined loss, so that the epidemic's calendar placement is not a Fit parameter.
+26. I require the Evaluator to try every whole-day Day-0 shift in the configured range (default [−30, +120], confirmed in [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48)) and keep the one with the lowest combined loss, so that the epidemic's calendar placement is not a Fit parameter.
 27. I require ties broken by the shift closest to 0, so that the result is deterministic.
 
 ### Result
@@ -132,5 +132,4 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 - Default ε, the Background floor share: 0.01 or 0.05?
 - The narrow kernel for recorded death dates: none exist in the South-West. Keep it for completeness, or drop the type?
-- Final shift range and Data cut-off ([Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48)).
 - Rate targets and sds, for any later Study that turns the rates on.

@@ -67,11 +67,11 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 ## 6. Day-0 shift and anchor
 
 **Decision:**
-- Calendar date = 1348-01-01 + event time + shift. The old 1348-06-13 anchor is gone.
+- Calendar date = run `start_date` + event time + shift (JUNE2 event `time` counts days from `start_date`; 1348-06-01 for the fit). The old 1348-06-13 anchor is gone. Correction from [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48): an earlier draft said 1348-01-01, the old smoke config's start.
 - The Evaluator tries every whole-day shift in range, picks the lowest combined loss, and records the loss curve.
 - If the best shift sits on a range edge, the Trial gets a flag in diagnostics, not a failure.
 
-The range itself is settled in [Plague Fit parameters and templates](https://github.com/gavdoubleu/june_fit/issues/43) and may be revisited in [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48).
+The range itself is settled in [Plague Fit parameters and templates](https://github.com/gavdoubleu/june_fit/issues/43) and confirmed in [Revisit run window and Day-0 shift after the rat-coupled smoke run](https://github.com/gavdoubleu/june_fit/issues/48): rat seasonality is on and keyed to `start_date`, so a shift also moves the epidemic against the rat seasons; accepted for the first fit.
 
 ## 7. Seed noise: one run per Trial
 
