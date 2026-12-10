@@ -32,6 +32,14 @@ _Avoid_: attack rate, infection rate
 The two-way link between the rat/flea compartmental model and the human agent model; its internal rat/flea dynamics are fixed, only its coupling strengths may be **Fit parameters**.
 _Avoid_: rat model, vector plugin
 
+**Day-0 shift**:
+Whole days added to simulated times to place them on the calendar, chosen by the **Evaluator** per **Trial** to minimise its loss; not a **Fit parameter**, and the simulated seed date never moves.
+_Avoid_: Ignition offset (the core's fitted, re-run alternative), day0 offset
+
+**Data cut-off**:
+The last calendar date every **Day-0 shift** in range can cover (run end plus the most negative shift); **Priest deaths** and **Court roll** windows past it are left out of every score.
+_Avoid_: end date (the run's), horizon
+
 ## Relationships
 
 - Each **Priest death** belongs to exactly one **Region**; a **Region** with no simulated deaths contributes nothing
