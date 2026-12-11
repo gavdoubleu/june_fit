@@ -123,13 +123,13 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Further Notes
 
-- South-West coverage is thin for Court rolls: 17 Targets at 6 Regions (6 manors match; `projects/plague/data/court-roll-windows.md`). With Share 0.5, each court entry weighs about 70 times as much as one Priest death. That is intended: the rolls are direct records, and the priest dates are proxies.
+- The full world has 310 Court roll Targets at 83 Regions and 4,875 Priest deaths (`projects/plague/data/court-roll-windows.md`). With Share 0.5 each, a court entry weighs about 16 times as much as a Priest death.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
-- In the South-West there are about 1,116 institution-based and 92 presentation-based priest dates, and no recorded death dates.
+- Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. The nearest manor must be recomputed from latitude and longitude, as the file's `MBD_Temp_ID` is wrong for 123 records.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.
 
 ## Unresolved questions
 
 - Default ε, the Background floor share: 0.01 or 0.05?
-- The narrow kernel for recorded death dates: none exist in the South-West. Keep it for completeness, or drop the type?
+- Width of the narrow kernel for recorded death dates (231 in the full world, so the type stays).
 - Rate targets and sds, for any later Study that turns the rates on.
