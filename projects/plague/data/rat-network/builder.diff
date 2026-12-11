@@ -1,0 +1,39 @@
+--- a/build_combined_graph.py
++++ b/build_combined_graph.py
+@@ -32,6 +32,7 @@
+ import argparse
+ import glob
+ import logging
++import os
+ 
+ import h5py
+ import numpy as np
+@@ -52,8 +53,8 @@
+ logging.basicConfig(level=logging.INFO, format="%(message)s")
+ log = logging.getLogger(__name__)
+ 
+-WORLD_H5           = "../../MAY2/MAY/output/Medieval/world_state_medieval_with_fairs.h5"
+-OUTPUT_H5          = "rat_network_sparse.h5"
++WORLD_H5           = "../../MAY2/MAY/output/Medieval/world_state_medieval_with_fairs_full.h5"
++OUTPUT_H5          = "rat_network_sparse_full_world.h5"
+ SEED               = 42
+ MAX_VENUE_DIST_M   = 100.0
+ MAX_SCATTER_DIST_M = 500.0
+@@ -251,7 +252,8 @@
+     builder.add_nodes(NodeSet(
+         lats=hlc_lats,
+         lons=hlc_lons,
+-        venue_id_lists=[[c['object_id']] for c in surviving_cells],
++        # JUNE2 reads every entry as a venue id, so land cells must have none.
++        venue_id_lists=[[] for _ in surviving_cells],
+     ))
+     for idx, cell in enumerate(surviving_cells):
+         col, row = cell['grid_col'], cell['grid_row']
+@@ -336,6 +338,7 @@
+         max_venue_dist_m=max_venue_dist_m,
+         max_scatter_dist_m=max_scatter_dist_m,
+         seed=seed,
++        world_h5=os.path.basename(world_h5),
+     )
+     with h5py.File(output_h5, 'a') as f:
+         f['nodes'].create_dataset('node_type', data=node_type, dtype=np.int8)

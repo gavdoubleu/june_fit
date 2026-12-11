@@ -1,0 +1,14 @@
+rats_per_node: 25.0
+fleas_per_rat: 4.0
+seed_infected_frac: 0.0  # use seed_compartments below instead
+
+# Compartment values set at the seed node after DFE defaults.
+# Any compartment name valid in run.yaml can be used.
+# If RI or RR are specified without RS, RS is adjusted automatically
+# to conserve the total adult rat count.
+# Hosted flea compartments (HXY) are class totals. Unless overridden here,
+# HSS/HSI/HSR = fleas_per_rat x RS/RI/RR, using the overridden rat counts.
+seed_compartments:
+  RI: 10.0
+  HII: 1.0   # infectious fleas on infected rats, total (0.1 per rat x 10 rats)
+  FI: 10.0
