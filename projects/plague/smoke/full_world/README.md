@@ -22,10 +22,10 @@ For [Smoke-run the rat-coupled config on the full world](https://github.com/gavd
 
 ## Start-up venue check
 
-Fails over the full window: `Fair_lodging` events hosted at settlements with no `guest_house` (11 in the window, 30 in the whole calendar; 4 settlements: `R000064`, `R000029`, `S008996`, `S005294`). The month-1 run (1348-06) passes. Workaround for the smoke run only: `drop_unhosted_events.py` writes a calendar copy without them; point `calendar_events_file` at it.
+Fails over the full window: `Fair_lodging` events hosted at settlements with no `guest_house` (11 in the window, 30 in the whole calendar; 4 settlements: `R000064`, `R000029`, `S008996`, `S005294`). The month-1 run (1348-06) passes. Workaround for the smoke run only: `drop_unhosted_events.py` writes a calendar copy without them; point `calendar_events_file` at it. **Superseded** 2026-12-13: the world builder now gives every lodging host somewhere to sleep, and the rebuilt world passes the check ([fair-lodging-fallback.md](../../data/fair-lodging-fallback.md)).
 
 ## Scripts
 
 - `run.sh <run_id> <seed> <config dir name>`: one run under `/usr/bin/time -v`.
 - `summarise_run.py <run_dir> <world.h5>`: totals, modes, monthly deaths, spread from Weymouth, where deaths happen by schedule type.
-- `drop_unhosted_events.py <world.h5> <calendar_events.csv> <out.csv>`.
+- `drop_unhosted_events.py <world.h5> <calendar_events.csv> <out.csv>`: superseded, not needed with the 13 Dec world.
