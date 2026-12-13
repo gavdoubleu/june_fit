@@ -1,0 +1,16 @@
+Suggested JUNE2 fix (not applied to JUNE2; used only in a scratch build for this smoke run).
+Bug: on every JUNE2 branch checked (slim-events-output 4589299, fork/main, fork/sticky_venues,
+fork/raise-policy-cap-128). When a temporary hop's last slot gives no venue,
+advanceHoppedSchedule() ends the hop (ScheduleHop::clear(), hopped_schedule_id = -1), then the
+policy branch of assignHoppedSlot() still calls findLastNonNullVenueOnHop(), which indexes
+schedule_types[-1] and divides by its flat_slots size: SIGFPE. Every run has a PolicyManager,
+so emptying the policies does not avoid it. Seen in the rat-coupled config with Fair_lodging
+(790 times in one month) and Fair_day_trip (13 times).
+
+--- a/src/activity/activity_manager.cpp
++++ b/src/activity/activity_manager.cpp
+@@ assignHoppedSlot
+-    if (effective_venue < 0 && hopped_sched.is_temporary) {
++    if (effective_venue < 0 && hopped_sched.is_temporary &&
++        person.schedule_hop.isActive()) {
+       auto [lv, ls] = findLastNonNullVenueOnHop(person);

@@ -1,0 +1,28 @@
+time:
+  start_date: "1348-06-01"
+  end_date: "1348-07-01"
+
+config_paths:
+  activity_preferences_file: configs/config_plague_rats_smoke/activity_preferences.yaml
+  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_event_catchment_rules_with_markets.csv
+  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_events_with_markets.csv
+  compartmental_model_sidecar: configs/config_plague_rats_smoke/rats_plugin_sidecar.yaml
+  contact_matrices_file: configs/config_plague_rats_smoke/contact_matrices.yaml
+  coordinated_encounters_file: configs/config_plague_rats_smoke/coordinated_encounters.yaml
+  disease_file: configs/config_plague_rats_smoke/disease_plague.yaml
+  infection_seeds_file: configs/config_plague_rats_smoke/infection_seeds.yaml
+  on_the_fly_venues_file: configs/config_plague_rats_smoke/on_the_fly_venues.yaml
+  parallel_file: configs/config_plague_rats_smoke/parallel.yaml
+  performance_file: configs/config_plague_rats_smoke/performance.yaml
+  policies_file: configs/config_plague_rats_smoke/policies.yaml
+  schedules_file: configs/config_plague_rats_smoke/schedules.yaml
+  vaccines_file: configs/config_plague_rats_smoke/vaccines.yaml
+output:
+  flush_interval_days: 30
+  max_event_buffer_size: 1000000
+  stats_interval_days: 1
+  recorded_event_types: [infections, deaths]
+  save_full_person_details_for: event_people
+  save_person_activities_for: none
+  save_venue_lookup: false
+  save_population_summary: true

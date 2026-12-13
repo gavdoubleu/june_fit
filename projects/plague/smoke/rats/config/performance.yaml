@@ -1,0 +1,6 @@
+# Performance configuration (smoke copy of config_plague_fitting_short).
+# precompute_schedules and track_active_infections_only removed: unknown keys on slim-events-output.
+performance:
+  deterministic_activities:
+    - "residence"
+    - "primary_activity"

@@ -1,0 +1,253 @@
+disease:
+  immunity:
+    level: 1.0
+    waning_rate: 1.0e-06
+  name: plague
+  outcome_rates_csv: ../../data/infection_outcome_rates_plague.csv
+  settings:
+    fatality_stage:
+    - name: perished
+    hospitalised_stage: []
+    intensive_care_stage: []
+    recovered_stage:
+    - name: recovered
+  symptom_tags:
+  - name: recovered
+    value: -2
+  - name: healthy
+    value: -1
+  - name: exposed
+    value: 0
+  - name: buboes_and_fever
+    value: 2
+  - name: bacteraemia
+    value: 4
+  - name: secondary_pneumonic
+    value: 5
+  - name: primary_pneumonic_onset
+    value: 3
+  - name: primary_pneumonic
+    value: 6
+  - name: perished
+    value: 8
+  trajectories:
+  - description: 'Bubonic: exposed => buboes_and_fever => recovered'
+    selection_key: bubonic_mild_recovered
+    severity: 0.0
+    stages:
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 0.5
+        scale: 12.0
+        type: beta
+      symptom_tag: exposed
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 2.0
+        scale: 4.0
+        type: beta
+      symptom_tag: buboes_and_fever
+    - completion_time:
+        type: constant
+        value: 0.0
+      symptom_tag: recovered
+  - description: 'Bubonic: exposed => buboes_and_fever => bacteraemia => recovered'
+    selection_key: bubonic_bacteraemia_recovered
+    severity: 0.0
+    stages:
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 0.5
+        scale: 12.0
+        type: beta
+      symptom_tag: exposed
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 2.0
+        scale: 2.0
+        type: beta
+      symptom_tag: buboes_and_fever
+    - completion_time:
+        loc: 0.0
+        s: 0.24
+        scale: 7.0
+        type: lognormal
+      symptom_tag: bacteraemia
+    - completion_time:
+        type: constant
+        value: 0.0
+      symptom_tag: recovered
+  - description: 'Bubonic: exposed => buboes_and_fever => bacteraemia => perished'
+    selection_key: bubonic_bacteraemia_perished
+    severity: 0.0
+    stages:
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 0.5
+        scale: 12.0
+        type: beta
+      symptom_tag: exposed
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 2.0
+        scale: 2.0
+        type: beta
+      symptom_tag: buboes_and_fever
+    - completion_time:
+        loc: 0.0
+        s: 0.14
+        scale: 4.0
+        type: lognormal
+      symptom_tag: bacteraemia
+    - completion_time:
+        type: constant
+        value: 0.0
+      symptom_tag: perished
+  - description: 'Bubonic: exposed => buboes_and_fever => bacteraemia => secondary_pneumonic
+      => perished'
+    selection_key: bubonic_bacteraemia_pneumonic_death
+    severity: 0.0
+    stages:
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 0.5
+        scale: 12.0
+        type: beta
+      symptom_tag: exposed
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 2.0
+        scale: 2.0
+        type: beta
+      symptom_tag: buboes_and_fever
+    - completion_time:
+        type: constant
+        value: 1
+      symptom_tag: bacteraemia
+    - completion_time:
+        loc: 0.0
+        s: 0.14
+        scale: 4.0
+        type: lognormal
+      symptom_tag: secondary_pneumonic
+    - completion_time:
+        type: constant
+        value: 0.0
+      symptom_tag: perished
+  - description: 'Pneumonic: exposed => primary_pneumonic => perished'
+    selection_key: pneumonic_perished
+    severity: 1.0
+    stages:
+    - completion_time:
+        a: 2
+        b: 5
+        loc: 0.0
+        scale: 5.0
+        type: beta
+      symptom_tag: exposed
+    - completion_time:
+        a: 2
+        b: 2
+        loc: 0.0
+        scale: 1.5
+        type: beta
+      symptom_tag: primary_pneumonic_onset
+    - completion_time:
+        loc: 0.0
+        s: 0.1
+        scale: 1.8
+        type: lognormal
+      symptom_tag: primary_pneumonic
+    - completion_time:
+        type: constant
+        value: 0.0
+      symptom_tag: perished
+  transmission:
+    mode: Stage-Driven
+    modes:
+    - name: animal_bite
+      mode_transmissibility_multiplier: 0.015
+    - name: respiratory
+      mode_transmissibility_multiplier: 0.05
+    - name: rat_flea_bite
+      mode_transmissibility_multiplier: 1.5
+      type: compartmental_uptake
+    - deposition_stages:
+        bacteraemia:
+          type: constant
+          value: 0.05
+        secondary_pneumonic:
+          type: constant
+          value: 0.05
+        buboes_and_fever:
+          type: constant
+          value: 0.05
+      name: compartmental_deposition
+      type: compartmental_deposition
+    stage_curves:
+      animal_bite:
+        bacteraemia:
+          type: constant
+          value: 1.0
+        buboes_and_fever:
+          end_value: 1.0
+          ramp_duration: 4.0
+          start_value: 0.0
+          type: linear_ramp
+        exposed:
+          type: constant
+          value: 0.0
+        perished:
+          type: constant
+          value: 0.0
+        primary_pneumonic:
+          end_value: 0.4
+          ramp_duration: 1.0
+          start_value: 0.2
+          type: linear_ramp
+        primary_pneumonic_onset:
+          end_value: 0.2
+          ramp_duration: 2.0
+          start_value: 0.0
+          type: linear_ramp
+        recovered:
+          type: constant
+          value: 0.0
+        secondary_pneumonic:
+          type: constant
+          value: 1.0
+      respiratory:
+        bacteraemia:
+          type: constant
+          value: 0.0
+        buboes_and_fever:
+          type: constant
+          value: 0.0
+        exposed:
+          type: constant
+          value: 0.0
+        perished:
+          type: constant
+          value: 0.0
+        primary_pneumonic:
+          type: constant
+          value: 1.0
+        primary_pneumonic_onset:
+          end_value: 1.0
+          ramp_duration: 1.5
+          start_value: 0.0
+          type: linear_ramp
+        recovered:
+          type: constant
+          value: 0.0
+        secondary_pneumonic:
+          type: constant
+          value: 1.0
