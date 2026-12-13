@@ -1,9 +1,9 @@
-# Rats ODE config for the full Medieval world.
+# Rats ODE config for the lay-subsidies Medieval world.
 # Copied from Black_Death/Rats/Simulation/cpp/configs/sparse_run/run.yaml (Rats 376752e):
 # ode_params, round-down and seasonality as there. Paths relative to the JUNE2 root.
 input:
-  graph_h5: data/data_plague/rat_network_sparse_full_world.h5
-  initial_state_h5: data/data_plague/initial_state_sparse_full_world_seeded.h5
+  graph_h5: data/data_plague/rat_network_sparse_lay_subsidies.h5
+  initial_state_h5: data/data_plague/initial_state_sparse_lay_subsidies_seeded.h5
 
 simulation:
   dt: 0.2
