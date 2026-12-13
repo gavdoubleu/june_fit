@@ -1,0 +1,29 @@
+{
+  "institution": {
+    "sigma": 0.935,
+    "scale_days": 23.05,
+    "median_days": 21.0,
+    "sample_size": 228,
+    "source": "raw/BG2.csv: death to institution, rows with a death date"
+  },
+  "presentation": {
+    "sigma": 1.028,
+    "scale_days": 10.75,
+    "median_days": 16.0,
+    "sample_size": 8,
+    "source": "raw/CleanPriests.csv: death to presentation, distinct pairs with a death date"
+  },
+  "not_used": {
+    "presentation_to_institution": {
+      "sigma": 0.817,
+      "scale_days": 14.75,
+      "median_days": 14.0,
+      "sample_size": 186,
+      "source": "raw/CleanPriests.csv: positive lags"
+    },
+    "deconvolved_presentation": {
+      "sigma": 2.129,
+      "scale_days": 2.35
+    }
+  }
+}

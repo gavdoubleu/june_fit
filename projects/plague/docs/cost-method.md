@@ -27,7 +27,7 @@ Outcome of the grilling for [Plague cost method: port the conformal p-value cost
 Evidence (report on `~/Documents/Black_Death/Deaths/`):
 - Death to institution, Lichfield BG2, n = 228: median 21 d, mean 37 d, 5th–95th percentile 6–142 d, right-skewed. Lognormal σ = 0.94, scale = 23 d fits well; an inverse Gaussian fits about as well.
 - Presentation to institution: n = 187, lognormal σ = 0.82, scale = 14.7 d.
-- Death to presentation: only n = 9 direct samples, median about 16 d, so it is derived by deconvolution.
+- Death to presentation: only n = 9 direct samples (8 distinct), median about 16 d. Deconvolution proved ill-posed, so the kernel is fitted to the direct pairs: lognormal σ 1.03, scale 10.75 d (`data/raw/README.md`, 2026-12-13).
 - South-West: 1,116 institution-based dates, 92 presentation-based dates, no recorded deaths.
 
 So the Evaluator scores from the **raw reference date** (presentation if present, else institution) with the matching kernel. The filled-in date had two problems: it used the −21 d and −7 d offsets, and it took institution over presentation even where both existed.

@@ -35,7 +35,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 6. I require records whose institution date falls before their presentation date excluded and logged, so that year errors (e.g. Tolpuddle, −352 d) are not scored.
 7. I require Court roll entries kept only where their manor is a Region of the Medieval world, so that the same in-world rule holds for both sources.
 8. I require each Court roll entry to carry its Region, window start, window end, recorded death count and kind (**exact**, **interval** or **lower bound**), so that the Evaluator only counts and scores. How windows are set, and how vague dates are handled, follow `projects/plague/data/court-roll-windows.md` (from [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42)).
-9. I require the lag kernel for presentation-based dates worked out once during preparation by deconvolving the death-to-institution lag by the presentation-to-institution lag, with the result and its derivation recorded in the provenance note, so that the kernel has a stated basis despite only 9 direct samples.
+9. I require the lag kernel for presentation-based dates worked out once during preparation by fitting the 8 distinct direct death-to-presentation pairs, with the result and its derivation recorded in the provenance note, so that the kernel has a stated basis. Deconvolving the death-to-institution lag by the presentation-to-institution lag was tried and rejected: it is ill-posed and gives a median of about 2 d against 16 d in the direct pairs (`data/raw/README.md`).
 
 ### Reading the Trial
 
@@ -47,7 +47,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 ### Scoring
 
 14. I require each Priest death scored as −2 log f(r), where f(r) = (1 − ε) · (1/N) · Σᵢ k_type(r − shift − tᵢ) + ε / L, the tᵢ are the N simulated death times in the priest's Region, L is the length in days of the scoring window [run start, **Data cut-off**], and k_type is the lag kernel for the reference type. This gives a real likelihood of the recorded date.
-15. I require the lag kernels to be one-sided (zero for negative lags): lognormal for institution-based dates (default σ = 0.94, scale = 23 d, from Lichfield BG2, n = 228), lognormal for presentation-based dates (from requirement 9), and narrow for recorded death dates. This mimics the real gap between a death and the record of it.
+15. I require the lag kernels to be one-sided (zero for negative lags): lognormal for institution-based dates (default σ = 0.94, scale = 23 d, from Lichfield BG2, n = 228), lognormal for presentation-based dates (default σ = 1.03, scale = 10.75 d, from requirement 9), and narrow for recorded death dates. This mimics the real gap between a death and the record of it.
 16. I require a Region with no simulated deaths to score its Priest deaths at the Background floor alone, so that a Trial in which plague never reaches settlements with records is penalised heavily but finitely.
 17. I require each exact Court roll entry scored by Poisson deviance with expected count μ = Tenant fraction × simulated deaths in that Region and window, and μ floored at a small value (default 0.01), so that the many entries recording zero deaths are not always charged.
 18. I require each lower-bound Court roll entry scored as −2 log P(Y ≥ y | μ) from the Poisson survival function, so that it only costs when the simulation gives too few deaths.
