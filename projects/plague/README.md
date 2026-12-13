@@ -9,6 +9,7 @@ Fits four transmission params of JUNE2 + rats plugin to Priest deaths and Court 
 | `fit.yaml` | Fit spec: params, machine paths (`run_vars`), run and evaluate commands. Moving machine: edit `run_vars` only |
 | `templates/` | JUNE2 + rats configs, rendered per Trial |
 | `evaluate.py` | Evaluator. Single file on purpose: Evaluator id hashes command + this file |
+| `cleanup.py` | Cleanup: writes `run/trial_summary.h5`, deletes `run/simulation_events.h5` (not in the Evaluator id) |
 | `data/*-targets.csv`, `target-regions.csv` | Targets, matched to the world by `match_targets.py` |
 | `data/court-roll-windows.csv` | World-free Court roll windows, from `build_court_roll_windows.py` |
 | `data/lag-kernel-parameters.json` | Priest-death lag kernels, from `derive_lag_kernels.py` |
@@ -16,7 +17,7 @@ Fits four transmission params of JUNE2 + rats plugin to Priest deaths and Court 
 | `data/rat-network/` | Rat graph/initial-state record and sha256s |
 | `docs/` | PRDs and cost method |
 | `smoke/` | Smoke-run records; `full_world/` is current, rest stale |
-| `tests/` | Evaluator, kernel and Target-preparation tests |
+| `tests/` | Evaluator, Cleanup, kernel and Target-preparation tests |
 | `trials/` | Trial root (gitignored) |
 
 ## Regenerate Targets
@@ -58,6 +59,17 @@ june-fit apply-best fit.yaml --out <dir>   # configs at best params
 
 Trial outputs: `trials/trial-NNNN/run/`.
 
+## Cleanup and Rescore
+
+`fit.yaml`'s `cleanup:` runs `cleanup.py` after a Trial is scored. It builds the Evaluator input from `run/simulation_events.h5`, writes the Trial summary to `run/trial_summary.h5.tmp`, rereads and checks it, renames it to `run/trial_summary.h5`, then deletes the events file. Everything else in `run/` stays (`configs/`, JUNE2's `manifest.yaml` and `cpu_profile.prof`, ~3 MB). Failed Trials are not cleaned up.
+
+- Trial summary: Evaluator input (start date, population, ever-infected count, each death's time and home Region) + total deaths, Overall mortality and morbidity rates, `format_version`. HDF5, gzip. No Fit parameters or seed.
+- `evaluate.py` reads the events file if present, else the summary, else fails. It refuses a summary `format_version` other than its own.
+- Killed Cleanup: leaves the events file (maybe with a stray `.tmp`), or the events file plus a complete summary. Run it again by hand to finish: `python cleanup.py --trial-dir trials/trial-NNNN`.
+- Rescore (`june-fit rescore`) scores from the summary. Works for any change to scoring flags (Tenant fraction, Shares, kernels, Court roll windows), not for an Evaluator that needs more than the Evaluator input.
+
+Checked 2026-12-13 on NCC: copy of the month-1 run (`~/Work/plague_ncc_smoke/month1_seed1348`, 809 deaths): scored, cleaned up, rescored. Result JSON identical; events 120 MB → summary 18 KB; Cleanup 2 s, 0.14 GB.
+
 ## Pins
 
 - JUNE2: `sticky-venues-port` `a5fe82d`.
@@ -78,7 +90,8 @@ From the full-window smoke runs, two sharing a 14-core laptop, `OMP_NUM_THREADS=
 
 - ~3.7 h wall (3 h 47 m, 3 h 39 m).
 - 8.0 GB peak RSS.
-- Disk: ~1.2 GB events. The 2.1 GB rats `state.bin` is no longer written (`compartments: []`).
+- Disk: ~1.2 GB events while the Trial runs. The 2.1 GB rats `state.bin` is no longer written (`compartments: []`).
+- After Cleanup: ~15 MB per Trial, estimated. The summary costs 7.7 bytes per death on the Evaluator fixture (cut from a full-window run: 61,371 deaths, 470 KB); a full window has ~1.7 M deaths (47–48 % of 3.57 M) → ~13 MB, plus ~3 MB JUNE2 leftovers in `run/`. Not yet measured on a whole full-window run.
 - Evaluation: ~5.5 s, 0.3 GB.
 
 ## Hand run of Evaluator (2026-12-13)

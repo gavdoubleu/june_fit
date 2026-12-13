@@ -3,8 +3,9 @@
 Run as:
     python evaluate.py --trial-dir TRIAL_DIR --data DATA_DIR --out RESULT_PATH [scoring settings]
 
-Reads TRIAL_DIR/<run id>/simulation_events.h5 and the run's config snapshot
-TRIAL_DIR/<run id>/configs/simulation.yaml (JUNE2 `--runs-dir TRIAL_DIR --run-id <run id>`).
+Reads the run's Evaluator input from TRIAL_DIR/<run id>/simulation_events.h5 and the run's config
+snapshot TRIAL_DIR/<run id>/configs/simulation.yaml (JUNE2 `--runs-dir TRIAL_DIR --run-id <run id>`),
+or, once Cleanup (cleanup.py) has deleted the events file, from TRIAL_DIR/<run id>/trial_summary.h5.
 Scores four Data sources on the deviance scale, combines them with core `combine` and the
 Shares, and writes the result with core `write_result`. Missing or malformed output, or a
 non-finite loss, writes a failed result and exits 1.
@@ -50,18 +51,23 @@ SHIFT_TIE_TOLERANCE = 1e-9
 KERNEL_CHUNK_ELEMENTS = 4_000_000
 EVENTS_FILE = "simulation_events.h5"
 RUN_CONFIG_FILE = Path("configs") / "simulation.yaml"
+# Trial summary written by cleanup.py. Its Evaluator input part is laid out here, so a change to it
+# changes the Evaluator id; the version is the one this script writes and the only one it reads.
+TRIAL_SUMMARY_FILE = "trial_summary.h5"
+TRIAL_SUMMARY_FORMAT_VERSION = 1
 
 
 class OutputError(ValueError):
     """The Trial's run output is missing or malformed: a Model failure."""
 
 
-# Output reader: the only part that knows the JUNE2 `a5fe82d` slim events layout (E 10–12).
+# Evaluator input: the only part that knows the JUNE2 `a5fe82d` slim events layout (E 10–12) and the
+# Trial summary layout.
 
 
 @dataclass(frozen=True)
-class SimulatedRun:
-    """What the Evaluator needs from one run. Death times are days from start_date."""
+class EvaluatorInput:
+    """What the Evaluator scores from one run. Death times are days from start_date."""
 
     start_date: datetime.date
     population: int
@@ -105,8 +111,20 @@ def home_geo_unit_ids(person_ids, people):
     return people["geo_unit_id"][order[positions]]
 
 
-def read_run(run_dir):
-    """Read a run dir into a SimulatedRun; OutputError if anything is missing or malformed."""
+def checked(evaluator_input, source):
+    """The Evaluator input, after the checks every source must pass."""
+    if evaluator_input.population <= 0:
+        raise OutputError(f"{source}: population is {evaluator_input.population}")
+    times = evaluator_input.death_times
+    if not np.all(np.isfinite(times)) or np.any(times < 0):
+        raise OutputError(f"{source}: death times must be finite and not negative")
+    if len(evaluator_input.death_geo_unit_ids) != len(times):
+        raise OutputError(f"{source}: {len(times)} death times but {len(evaluator_input.death_geo_unit_ids)} Regions")
+    return evaluator_input
+
+
+def read_events(run_dir):
+    """Evaluator input from the run's events file and config snapshot; OutputError if missing or malformed."""
     start_date = read_start_date(run_dir / RUN_CONFIG_FILE)
     events_path = run_dir / EVENTS_FILE
     if not events_path.is_file():
@@ -122,18 +140,59 @@ def read_run(run_dir):
         population = read_fields(events, "lookups/population_summary", ["person_id"]).size
     if population == 0:
         raise OutputError(f"{EVENTS_FILE}: /lookups/population_summary is empty")
-    death_times = deaths["time"].astype(float)
-    if not np.all(np.isfinite(death_times)) or np.any(death_times < 0):
-        raise OutputError(f"{EVENTS_FILE}: death times must be finite and not negative")
     if np.unique(deaths["person_id"]).size != deaths.size:
         raise OutputError(f"{EVENTS_FILE}: a person dies more than once")
-    return SimulatedRun(
+    return checked(EvaluatorInput(
         start_date=start_date,
         population=int(population),
         ever_infected=int(np.unique(infected_ids).size),
-        death_times=death_times,
+        death_times=deaths["time"].astype(float),
         death_geo_unit_ids=home_geo_unit_ids(deaths["person_id"], people),
-    )
+    ), EVENTS_FILE)
+
+
+def save_evaluator_input(summary, evaluator_input):
+    """Write the Evaluator input into an open Trial summary (h5py File or Group), datasets gzipped."""
+    summary.attrs["start_date"] = evaluator_input.start_date.isoformat()
+    summary.attrs["population"] = np.int64(evaluator_input.population)
+    summary.attrs["ever_infected"] = np.int64(evaluator_input.ever_infected)
+    for name in ("death_times", "death_geo_unit_ids"):
+        # maxshape makes the dataset chunked, which gzip needs, even when there are no deaths.
+        summary.create_dataset(name, data=getattr(evaluator_input, name), maxshape=(None,),
+                               compression="gzip", compression_opts=6, shuffle=True)
+
+
+def load_evaluator_input(summary_path):
+    """Evaluator input from a Trial summary; OutputError if unreadable or of a format version not read here."""
+    try:
+        summary = h5py.File(summary_path, "r")
+    except OSError as error:
+        raise OutputError(f"{summary_path}: not a readable HDF5 file ({error})") from None
+    with summary:
+        version = summary.attrs.get("format_version")
+        if version != TRIAL_SUMMARY_FORMAT_VERSION:
+            raise OutputError(f"{summary_path}: Trial summary format version {version} is not "
+                              f"{TRIAL_SUMMARY_FORMAT_VERSION}, the one this Evaluator reads")
+        try:
+            evaluator_input = EvaluatorInput(
+                start_date=datetime.date.fromisoformat(str(summary.attrs["start_date"])),
+                population=int(summary.attrs["population"]),
+                ever_infected=int(summary.attrs["ever_infected"]),
+                death_times=summary["death_times"][:],
+                death_geo_unit_ids=summary["death_geo_unit_ids"][:],
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise OutputError(f"{summary_path}: malformed Trial summary ({error})") from None
+    return checked(evaluator_input, TRIAL_SUMMARY_FILE)
+
+
+def read_run(run_dir):
+    """Evaluator input from the events file if it is there, else the Trial summary, else OutputError."""
+    if (run_dir / EVENTS_FILE).is_file():
+        return read_events(run_dir)
+    if (run_dir / TRIAL_SUMMARY_FILE).is_file():
+        return load_evaluator_input(run_dir / TRIAL_SUMMARY_FILE)
+    raise OutputError(f"run output not found: neither {EVENTS_FILE} nor {TRIAL_SUMMARY_FILE} in {run_dir}")
 
 
 def death_times_by_region(run):
