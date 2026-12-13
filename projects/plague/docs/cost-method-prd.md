@@ -108,7 +108,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
   - **Shift search**: recovers a known synthetic shift; edge flag; tie rule;
   - **Target preparation**: in-world filter, lapse and negative-lag exclusions, provenance counts;
   - **CLI**: failure on missing output; result shape.
-- An end-to-end test uses the slim fixtures in `projects/plague/smoke/` (branch `smoke/plague-local`).
+- An end-to-end test uses `projects/plague/tests/fixtures/trial/`: a 1.2 MB cut of the full-window smoke run (seed 1348), the reader's datasets only, people of every Court-roll Region and the 300 Priest-death Regions with most Priest deaths (`tests/fixtures/make_fixture.py`).
 - Prior art: `examples/seir/evaluate.py` and its tests, and the core `june_fit.loss` tests.
 
 ## Out of Scope

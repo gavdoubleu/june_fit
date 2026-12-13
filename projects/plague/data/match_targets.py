@@ -20,7 +20,9 @@ records, or the Targets matched from them, are empty.
 
 Usage (needs h5py, pandas, scipy):
     python match_targets.py WORLD_H5
-Writes court-roll-targets.csv and priest-death-targets.csv beside this file.
+Writes court-roll-targets.csv, priest-death-targets.csv and target-regions.csv
+(each Target Region's name and geo unit id, which the Evaluator needs to place
+simulated deaths, whose output gives only the geo unit id) beside this file.
 """
 import re
 import sys
@@ -207,6 +209,15 @@ def priest_death_targets(regions, cleaned_priest_path, raw_priest_path):
     })
 
 
+def target_regions(regions, courts, priests):
+    """Name and geo unit id of every Region either Target file names, sorted by name."""
+    names = set(priests.region_name) | {name for joined in courts.region_names for name in joined.split(";")}
+    named = regions[regions.name.isin(names)]
+    assert len(named) == len(names)
+    return (named.rename(columns={"name": "region_name", "geo_id": "geo_unit_id"})
+            [["region_name", "geo_unit_id"]].sort_values("region_name").reset_index(drop=True))
+
+
 def main():
     world_path = sys.argv[1]
     regions = read_regions(world_path)
@@ -220,6 +231,7 @@ def main():
     priests.to_csv(DATA_DIRECTORY / "priest-death-targets.csv", index=False)
     print(f"Priest deaths: {len(priests)} at {priests.region_name.nunique()} Regions, "
           f"{priests.reference_type.value_counts().to_dict()}")
+    target_regions(regions, courts, priests).to_csv(DATA_DIRECTORY / "target-regions.csv", index=False)
 
 
 if __name__ == "__main__":

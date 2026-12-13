@@ -35,6 +35,8 @@ Priest deaths (cleaned file, 4,902 records): 24 dropped (a record may meet more 
 
 Targets dated outside [run start, Data cut-off] are kept; the Evaluator leaves them out at scoring.
 
+`target-regions.csv`: name and geo unit id of the 3,510 Regions either Target file names (3,455 Priest-death, 78 Court-roll). The run output gives deaths by geo unit id only; this file is how the Evaluator finds a Target's Region in it. Valid for this world only.
+
 ## Lag-kernel parameters
 
 Derived by `derive_lag_kernels.py` into [`lag-kernel-parameters.json`](../lag-kernel-parameters.json); these are the Evaluator's kernel defaults. Over days from death to the reference date: one-sided lognormals (location 0) for institution and presentation, a normal for recorded deaths.
