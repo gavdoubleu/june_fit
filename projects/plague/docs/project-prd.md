@@ -34,8 +34,8 @@ Local readiness means that `june-fit validate` passes and the Evaluator has been
 5. I require the provenance note to name the world file (path and sha256) the Targets were matched against, so that a world rebuild shows the Targets need checking.
 6. I require the preparation scripts to read only the in-project copy and the world file, so that rerunning them gives the committed Targets.
 7. I require rerunning the preparation on the current world to reproduce the committed Target files exactly, so that the Targets are reproducible.
-8. I require the presentation-date lag kernel worked out once in preparation, by fitting the direct death-to-presentation pairs (the deconvolution of the death-to-institution lag by the presentation-to-institution lag was tried and rejected as ill-posed: see `data/raw/README.md`), with its parameters and derivation recorded, so that the Evaluator's default for it has a stated basis (Evaluator PRD requirement 9).
-9. I require the open Evaluator defaults (Background floor ε, recorded-death kernel width) chosen in the Evaluator build ticket and recorded with a reason, so that they are not left implicit. Starting points: ε = 0.01, recorded-death kernel lognormal with a scale of about 3 d.
+8. I require the presentation-date lag kernel worked out once in preparation, by deconvolving the death-to-institution lag by the presentation-to-institution lag with the median fixed at 5 d (the free deconvolution is ill-posed and the 8 direct pairs too few: see `data/raw/README.md`), with its parameters and derivation recorded, so that the Evaluator's default for it has a stated basis (Evaluator PRD requirement 9).
+9. I require the open Evaluator default Background floor ε chosen in the Evaluator build ticket and recorded with a reason, so that it is not left implicit. Starting point: ε = 0.01. The recorded-death kernel is settled: normal, sd 1 d (`data/raw/README.md`).
 
 ### Evaluator
 

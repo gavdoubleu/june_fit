@@ -2,16 +2,14 @@
 
 Institution kernel: death to institution, Lichfield BG2; records with no death
 date are dropped (n = 228).
-Presentation kernel: death to presentation, fitted directly to the confirmed
-presentation-institution pairs that also carry a death date (CleanPriests). A
-pair listed twice (same benefice, death, presentation and institution dates,
-incoming name spelt two ways) counts once (n = 8).
-
-The PRD first asked for the presentation kernel by deconvolving death to
-institution (BG2) by presentation to institution (CleanPriests). That is printed
-and stored as a record only: the two lags are similar in size and come from
-different dioceses, so the fit is ill-posed (median about 2 d, heavy tail) and
-conflicts with the direct pairs (median 16 d). Decided 2026-12-13.
+Presentation kernel: death to presentation, median fixed at 5 d; sigma fitted
+by deconvolving death to institution (BG2) by presentation to institution
+(CleanPriests, positive lags). The free deconvolution is ill-posed (median
+about 2 d, heavy tail) and the direct death-to-presentation pairs are too few
+(n = 8, median 16 d), so the median is set by judgement and BG2 gives only the
+spread. Both alternatives are stored under "not_used". Decided 2026-12-13.
+Recorded death dates: the actual date is known, so a normal of sd 1 d, centred
+on 0 (two-sided, unlike the others).
 
 Reads only the in-project copies in raw/ (provenance: raw/README.md).
 
@@ -34,6 +32,8 @@ PARAMETERS_PATH = DATA_DIRECTORY / "lag-kernel-parameters.json"
 DATE_FORMAT = "%d/%m/%y"  # two-digit years are 13yy; only differences are used
 DECONVOLUTION_GRID_STEP_DAYS = 0.05
 DECONVOLUTION_GRID_END_DAYS = 800.0
+PRESENTATION_MEDIAN_DAYS = 5.0
+RECORDED_DEATH_SD_DAYS = 1.0
 
 
 def read_lag_samples(path):
@@ -77,8 +77,10 @@ def fit_lognormal(lags):
     return float(sigma), float(scale)
 
 
-def deconvolved_lognormal(total_lags, second_sigma, second_scale):
-    """Lognormal first lag whose sum with a known lognormal second lag best fits total_lags."""
+def deconvolved_lognormal(total_lags, second_sigma, second_scale, fixed_scale=None):
+    """Lognormal first lag whose sum with a known lognormal second lag best fits total_lags.
+
+    With fixed_scale, only sigma is fitted. Return (sigma, scale in days)."""
     grid = np.arange(DECONVOLUTION_GRID_STEP_DAYS / 2, DECONVOLUTION_GRID_END_DAYS, DECONVOLUTION_GRID_STEP_DAYS)
     second_density = stats.lognorm.pdf(grid, second_sigma, scale=second_scale)
     sum_grid = grid[0] * 2 + np.arange(len(grid)) * DECONVOLUTION_GRID_STEP_DAYS
@@ -91,13 +93,17 @@ def deconvolved_lognormal(total_lags, second_sigma, second_scale):
         total_density = np.convolve(first_density, second_density)[:len(grid)] * DECONVOLUTION_GRID_STEP_DAYS
         return -np.log(np.interp(total_lags, sum_grid, total_density)).sum()
 
+    if fixed_scale is not None:
+        result = optimize.minimize_scalar(lambda sigma: negative_log_likelihood([sigma, np.log(fixed_scale)]),
+                                          bounds=(0.1, 3.0), method="bounded")
+        return float(result.x), float(fixed_scale)
     result = optimize.minimize(negative_log_likelihood, [1.0, np.log(10.0)], method="Nelder-Mead")
     return float(result.x[0]), float(np.exp(result.x[1]))
 
 
 def kernel_record(lags, source):
     sigma, scale = fit_lognormal(lags)
-    return {"sigma": round(sigma, 3), "scale_days": round(scale, 2), "median_days": float(np.median(lags)),
+    return {"distribution": "lognormal", "sigma": round(sigma, 3), "scale_days": round(scale, 2), "median_days": float(np.median(lags)),
             "sample_size": int(len(lags)), "source": source}
 
 
@@ -107,14 +113,21 @@ def derive():
     second_lags = presentation_to_institution_lags(PRESENTATION_PAIRS_PATH)
     second_sigma, second_scale = fit_lognormal(second_lags)
     deconvolved_sigma, deconvolved_scale = deconvolved_lognormal(institution_lags, second_sigma, second_scale)
+    presentation_sigma, _ = deconvolved_lognormal(institution_lags, second_sigma, second_scale,
+                                                  fixed_scale=PRESENTATION_MEDIAN_DAYS)
     return {
         "institution": kernel_record(institution_lags, "raw/BG2.csv: death to institution, rows with a death date"),
-        "presentation": kernel_record(presentation_lags,
-                                      "raw/CleanPriests.csv: death to presentation, distinct pairs with a death date"),
+        "presentation": {"distribution": "lognormal", "sigma": round(presentation_sigma, 3),
+                         "scale_days": PRESENTATION_MEDIAN_DAYS,
+                         "source": "median set at 5 d; sigma from deconvolving raw/BG2.csv by "
+                                   "presentation_to_institution"},
+        "death": {"distribution": "normal", "mean_days": 0.0, "sd_days": RECORDED_DEATH_SD_DAYS},
+        "presentation_to_institution": kernel_record(second_lags, "raw/CleanPriests.csv: positive lags"),
         "not_used": {
-            "presentation_to_institution": kernel_record(second_lags, "raw/CleanPriests.csv: positive lags"),
-            "deconvolved_presentation": {"sigma": round(deconvolved_sigma, 3),
-                                         "scale_days": round(deconvolved_scale, 2)},
+            "free_deconvolution_presentation": {"distribution": "lognormal", "sigma": round(deconvolved_sigma, 3),
+                                                "scale_days": round(deconvolved_scale, 2)},
+            "direct_pairs_presentation": kernel_record(
+                presentation_lags, "raw/CleanPriests.csv: death to presentation, distinct pairs with a death date"),
         },
     }
 

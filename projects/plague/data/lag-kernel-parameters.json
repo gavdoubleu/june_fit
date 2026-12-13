@@ -1,5 +1,6 @@
 {
   "institution": {
+    "distribution": "lognormal",
     "sigma": 0.935,
     "scale_days": 23.05,
     "median_days": 21.0,
@@ -7,23 +8,37 @@
     "source": "raw/BG2.csv: death to institution, rows with a death date"
   },
   "presentation": {
-    "sigma": 1.028,
-    "scale_days": 10.75,
-    "median_days": 16.0,
-    "sample_size": 8,
-    "source": "raw/CleanPriests.csv: death to presentation, distinct pairs with a death date"
+    "distribution": "lognormal",
+    "sigma": 1.819,
+    "scale_days": 5.0,
+    "source": "median set at 5 d; sigma from deconvolving raw/BG2.csv by presentation_to_institution"
+  },
+  "death": {
+    "distribution": "normal",
+    "mean_days": 0.0,
+    "sd_days": 1.0
+  },
+  "presentation_to_institution": {
+    "distribution": "lognormal",
+    "sigma": 0.817,
+    "scale_days": 14.75,
+    "median_days": 14.0,
+    "sample_size": 186,
+    "source": "raw/CleanPriests.csv: positive lags"
   },
   "not_used": {
-    "presentation_to_institution": {
-      "sigma": 0.817,
-      "scale_days": 14.75,
-      "median_days": 14.0,
-      "sample_size": 186,
-      "source": "raw/CleanPriests.csv: positive lags"
-    },
-    "deconvolved_presentation": {
+    "free_deconvolution_presentation": {
+      "distribution": "lognormal",
       "sigma": 2.129,
       "scale_days": 2.35
+    },
+    "direct_pairs_presentation": {
+      "distribution": "lognormal",
+      "sigma": 1.028,
+      "scale_days": 10.75,
+      "median_days": 16.0,
+      "sample_size": 8,
+      "source": "raw/CleanPriests.csv: death to presentation, distinct pairs with a death date"
     }
   }
 }

@@ -37,16 +37,24 @@ Targets dated outside [run start, Data cut-off] are kept; the Evaluator leaves t
 
 ## Lag-kernel parameters
 
-Derived by `derive_lag_kernels.py` into [`lag-kernel-parameters.json`](../lag-kernel-parameters.json); these are the Evaluator's kernel defaults. One-sided lognormals (location 0) over days from death to the reference date, fitted by maximum likelihood:
+Derived by `derive_lag_kernels.py` into [`lag-kernel-parameters.json`](../lag-kernel-parameters.json); these are the Evaluator's kernel defaults. Over days from death to the reference date: one-sided lognormals (location 0) for institution and presentation, a normal for recorded deaths.
 
-| Reference type | σ | scale (d) | median of sample (d) | n | Sample |
-|---|---|---|---|---|---|
-| institution | 0.935 | 23.05 | 21 | 228 | `BG2.csv` (Lichfield), death to institution; the 19 rows with no death date dropped |
-| presentation | 1.028 | 10.75 | 16 | 8 | `CleanPriests.csv`, death to presentation; the 9 pairs with a death date, less one listed twice (Harbledown, incoming name spelt Bertone and Berton) |
+| Reference type | Kernel | Basis |
+|---|---|---|
+| institution | lognormal σ 0.935, scale 23.05 d | maximum-likelihood fit to `BG2.csv` (Lichfield), death to institution, n = 228 (sample median 21 d); the 19 rows with no death date dropped |
+| presentation | lognormal σ 1.819, scale (median) 5 d | median set at 5 d by judgement; σ fitted by deconvolving BG2 by presentation to institution (below) |
+| death (recorded date) | normal, mean 0, sd 1 d | the death date itself is recorded, so only ± 1 d of slack; two-sided |
 
-Recorded death dates use the narrow kernel set in the Evaluator build, not here.
+**Why the presentation median is fixed at 5 d** (decided 2026-12-13; the PRDs first asked for a free deconvolution). Presentation to institution (`CleanPriests.csv`, positive lags, n = 186) is lognormal σ 0.817, scale 14.75 d. Deconvolving death to institution (BG2, n = 228) by it, by maximum likelihood, is ill-posed: the two lags are close in size and come from different dioceses (Lichfield and the South-West). The free fit gives σ 2.13, scale 2.35 d (a median of 2 d, heavy tail). The direct death-to-presentation pairs are too few to fit alone: the 9 in `CleanPriests.csv` less one listed twice (Harbledown, incoming name spelt Bertone and Berton) give n = 8, median 16 d, lognormal σ 1.03, scale 10.75 d (bootstrap 90 % range: scale 5.9–19 d); no other pairs exist in `~/Documents/Black_Death/Deaths/`. With the median fixed, BG2 fits as follows (Δ(−2 log L) against the free fit):
 
-**Why the presentation kernel is direct, not deconvolved** (decided 2026-12-13; the PRDs' first plan). Deconvolving death to institution (BG2, n = 228) by presentation to institution (`CleanPriests.csv`, positive lags, n = 186: σ 0.817, scale 14.75 d) by maximum likelihood gives σ 2.13, scale 2.35 d: a median of 2 d with a heavy tail. That conflicts with the direct pairs (median 16 d). The two lags are close in size and come from different dioceses (Lichfield and the South-West), so the deconvolution is ill-posed. No other death-and-presentation pairs exist in `~/Documents/Black_Death/Deaths/` (the raw and cleaned priest files hold none). The direct fit is uncertain: the bootstrap 90 % range is σ 0.59–1.20, scale 5.9–19 d. It applies to the 809 presentation-dated Priest deaths only.
+| Median (d) | Best σ | Δ(−2 log L) on BG2 | 95th percentile (d) |
+|---|---|---|---|
+| 2.35 (free) | 2.13 | 0 | 78 |
+| **5 (chosen)** | 1.82 | 8.8 | 100 |
+| 7 | 1.72 | 21.3 | 119 |
+| 10.75 | 1.73 | 50.7 | 184 |
+
+5 d keeps most of the BG2 fit with a less extreme median. Both alternatives are stored under `not_used` in the JSON. The kernel applies to the 809 presentation-dated Priest deaths only.
 
 ## Rerun
 

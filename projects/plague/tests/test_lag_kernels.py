@@ -18,6 +18,11 @@ import derive_lag_kernels  # noqa: E402
 RAW_DIRECTORY = Path(__file__).parents[1] / "data" / "raw"
 
 
+@pytest.fixture(scope="module")
+def derived():
+    return derive_lag_kernels.derive()
+
+
 def test_in_project_copy_is_read():
     for path in [derive_lag_kernels.DEATH_TO_INSTITUTION_PATH, derive_lag_kernels.PRESENTATION_PAIRS_PATH]:
         assert path.parent == RAW_DIRECTORY and path.is_file()
@@ -51,9 +56,24 @@ def test_empty_source_stops_derivation(tmp_path):
         derive_lag_kernels.death_to_institution_lags(empty)
 
 
-def test_written_parameters_match_a_fresh_derivation():
+def test_deconvolution_with_fixed_median_recovers_known_spread():
+    random_state = np.random.default_rng(2)
+    first = stats.lognorm.rvs(1.5, scale=5.0, size=4000, random_state=random_state)
+    second = stats.lognorm.rvs(0.8, scale=15.0, size=4000, random_state=random_state)
+    sigma, scale = derive_lag_kernels.deconvolved_lognormal(first + second, 0.8, 15.0, fixed_scale=5.0)
+    assert scale == 5.0 and sigma == pytest.approx(1.5, abs=0.1)
+
+
+def test_presentation_kernel_has_five_day_median(derived):
+    presentation = derived["presentation"]
+    assert presentation["scale_days"] == 5.0 and 1.5 < presentation["sigma"] < 2.2
+
+
+def test_recorded_death_kernel_is_one_day_normal(derived):
+    assert derived["death"] == {"distribution": "normal", "mean_days": 0.0, "sd_days": 1.0}
+
+
+def test_written_parameters_match_a_fresh_derivation(derived):
     written = json.loads(derive_lag_kernels.PARAMETERS_PATH.read_text())
-    derived = derive_lag_kernels.derive()
-    for reference_type in ["institution", "presentation"]:
-        for key in ["sigma", "scale_days", "sample_size"]:
-            assert written[reference_type][key] == derived[reference_type][key]
+    for reference_type in ["institution", "presentation", "death"]:
+        assert written[reference_type] == derived[reference_type]
