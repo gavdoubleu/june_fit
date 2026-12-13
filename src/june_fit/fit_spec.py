@@ -32,6 +32,7 @@ OPTIONAL_KEYS = (
     "allow_template_dir_refs",
     "model_version_command",
     "seed_policy",
+    "cleanup",
 )
 SEED_POLICIES = ("fixed", "per_trial")
 SCALES = ("linear", "log")
@@ -106,11 +107,13 @@ class FitSpec:
     max_retries: int = 2
     circuit_breaker: int = 3
     seed_policy: str = "fixed"
+    cleanup: str | None = None
     raw: dict[str, Any] = field(repr=False, default_factory=dict)
 
     def command_placeholders(self) -> set[str]:
-        """Names used as placeholders in the run and evaluate commands."""
-        return command_placeholders(self.run) | command_placeholders(self.evaluate)
+        """Names used as placeholders in the run, evaluate and cleanup commands."""
+        used = command_placeholders(self.run) | command_placeholders(self.evaluate)
+        return used if self.cleanup is None else used | command_placeholders(self.cleanup)
 
     def rescore_with(self) -> Execution:
         """How rescore runs its jobs: rescore_execution if fit.yaml has one, else execution. Never a merge of both."""
@@ -142,7 +145,8 @@ class FitSpec:
         """Identifies the fitting problem, so resume is refused if it changes.
 
         Covers Fit parameter names, bounds, scale and type; template dir contents; render_glob;
-        run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator or model version.
+        run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator, cleanup or model
+        version: cleanup changes what a Trial keeps, not its loss (ADR-0003).
         """
         problem = {
             "params": {
@@ -208,7 +212,7 @@ def load(path: str | Path) -> FitSpec:
     if not isinstance(allow_template_dir_refs, bool):
         problems.append(f"allow_template_dir_refs must be true or false, got {allow_template_dir_refs!r}")
 
-    for key in ("run", "evaluate"):
+    for key in ("run", "evaluate", "cleanup"):
         if key in raw:
             problems += check_command(key, raw[key], BUILT_INS | set(run_vars))
     problems += check_result_path(raw.get("evaluate"))
@@ -269,6 +273,7 @@ def load(path: str | Path) -> FitSpec:
         max_retries=max_retries,
         circuit_breaker=circuit_breaker,
         model_version_command=model_version_command,
+        cleanup=raw.get("cleanup"),
         raw=raw,
     )
 

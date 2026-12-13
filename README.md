@@ -44,9 +44,23 @@ run_vars:                         # user constants, usable in commands and templ
 
 run: disease_sim --config {config_dir}/simulation.yaml --world {world} --seed {seed}
 evaluate: python evaluate.py --run-dir {trial_dir} --out {result_path}
+cleanup: python shrink.py --run-dir {trial_dir}   # optional; see Cleanup
 ```
 
 Built-ins `trial_dir`, `config_dir`, `seed`, `trial_id` and `result_path` are available in templates and commands and cannot be redeclared. The evaluate command must write its result to `{result_path}` (in a Trial, `{trial_dir}/result.json`), so `rescore` can send it elsewhere. Commands may use only built-ins and `run_vars` as `{name}` placeholders.
+
+## The job script
+
+Each Trial's `job.sh` changes to `workdir`, runs `run`, then runs `evaluate` only if `run` exited 0, then runs `cleanup` (if set) only if `evaluate` exited 0. It records the exit codes in `exit_codes.json` as `{"run": …, "evaluate": …}`, plus `"cleanup": …` when the spec has a `cleanup`; a step that did not run is `null`. A successful evaluate is recorded before the cleanup starts, so a job killed during its cleanup still has its score. The job's exit status is evaluate's. Rescore jobs only evaluate.
+
+## Cleanup
+
+`cleanup` is an optional command that shrinks a scored Trial's model output, for example by writing a summary and deleting the large files (ADR-0003). It is filled like `run` (built-ins and `run_vars`) and runs in `workdir`, last in the Trial's job, after `run` and `evaluate` have both exited 0. Its filled command is written to the Trial dir as `cleanup_command`. It is not in the spec hash, so you can change it and resume.
+
+- It may touch only the model output. The fitter's own files in the Trial dir (`config/`, `manifest.json`, `result.json`, `exit_codes.json`, `job.sh`, `job.out`, `job.err`, `evaluator_*`, `cleanup_command`, `rescore/`) are off limits. This is not enforced.
+- A failed cleanup never fails the Trial: its score stays valid and its output stays in place. `fit` warns, naming the Trial and its logs, and `status` lists the complete Trials whose cleanup failed. Nothing deletes that output automatically.
+- If the first Trial of a Study (or its Retry) fails its cleanup, the setup is broken and `fit` stops. Later failures are only warned about and counted.
+- `rescore` never runs it. A Rescore reads only what the cleanup left, so your evaluator must read the kept output as stored.
 
 ## Execution
 

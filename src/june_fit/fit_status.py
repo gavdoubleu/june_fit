@@ -20,8 +20,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from june_fit import trial_queries
+from june_fit import trial_frame, trial_queries
 from june_fit.fit_spec import FitSpec
+from june_fit.trial_dir import TrialDir
 from june_fit.trial_store import (
     DATABASE_FILE,
     FitLock,
@@ -160,6 +161,7 @@ def summarise(spec: FitSpec, view: FitView, evaluator_id: str, top: int = DEFAUL
         "unscored": unscored(view, evaluator_id),
         "other_evaluators": trial_queries.other_evaluators(view.scores, evaluator_id),
         "failure_streak": view.fitter.failures_in_a_row if view.fitter else None,
+        "cleanup_failed": cleanup_failed(spec, view),
         "budget": {
             "complete": trial_queries.study_complete_count(view.trials, view.study_name),
             "n_trials": spec.minimiser.n_trials,
@@ -167,6 +169,15 @@ def summarise(spec: FitSpec, view: FitView, evaluator_id: str, top: int = DEFAUL
             "max_hours": spec.minimiser.max_hours,
         },
     }
+
+
+def cleanup_failed(spec: FitSpec, view: FitView) -> list[int]:
+    """Complete Trials whose job recorded a failed Cleanup, read from their exit codes (ADR-0003)."""
+    return [
+        trial.trial_number
+        for trial in view.trials
+        if trial.state == "complete" and trial_frame.cleanup_exit(TrialDir.of(spec, trial.trial_number))
+    ]
 
 
 def best_summary(view: FitView, evaluator_id: str) -> dict[str, Any]:
@@ -202,6 +213,9 @@ def format_status(summary: dict[str, Any], fitter: FitterRun | None, is_current_
         f"budget{study}: {budget['complete']}/{n_trials} complete Trials, {hours} h ({max_hours})",
         f"failure streak: {streak}",
     ]
+    if summary["cleanup_failed"]:
+        failed = summary["cleanup_failed"]
+        lines.append(f"cleanup failed: {len(failed)} complete Trial(s): {format_numbers(failed)}")
     if summary["running"]:
         lines.append("running:")
         lines.append(f"  {'trial':>5}  {'state':<9}  {'job_id':<24}  submitted_at")

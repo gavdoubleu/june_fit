@@ -25,6 +25,7 @@ _STDOUT_FILE = "job.out"
 _STDERR_FILE = "job.err"
 _EVALUATOR_COMMAND_FILE = "evaluator_command"
 _EVALUATOR_SCRIPT_FILE = "evaluator_script"
+_CLEANUP_COMMAND_FILE = "cleanup_command"
 
 
 @dataclass(frozen=True)
@@ -92,6 +93,11 @@ class TrialDir(JobDir):
     @property
     def manifest(self) -> Path:
         return self.path / _MANIFEST_FILE
+
+    @property
+    def cleanup_command(self) -> Path:
+        """The filled cleanup command prepare wrote, if the Backend has one; a record only, never hashed (ADR-0003)."""
+        return self.path / _CLEANUP_COMMAND_FILE
 
     def rescore(self, evaluator_id: str) -> JobDir:
         """Where an evaluate-only job by evaluator_id runs, so the Trial's own result and logs are never overwritten."""

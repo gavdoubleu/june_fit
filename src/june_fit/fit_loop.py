@@ -59,6 +59,10 @@ class FirstTrialFailed(FitLoopError):
     """The first Trial, the smoke run of the initial values, was a Model failure."""
 
 
+class FirstTrialCleanupFailed(FitLoopError):
+    """The first Trial was scored, but its Cleanup failed: a systematic cleanup bug would fill the disk (ADR-0003)."""
+
+
 class TrialDirBlocked(FitLoopError):
     """The next Trial's dir was already there, though no Trial is recorded for it."""
 
@@ -236,6 +240,12 @@ class FitLoop:
             self.stop_submitting(EvaluatorChanged(*end.evaluator_change))
         if end.complete:
             self.failures_in_a_row = 0
+            if end.cleanup_exit is not None and end.is_first_trial and self.fatal is None:
+                logs = " and ".join(str(log_file) for log_file in end.log_files)
+                self.stop_submitting(FirstTrialCleanupFailed(
+                    f"first Trial's cleanup exited {end.cleanup_exit}, so the setup is broken; stopping. "
+                    f"Trial {end.trial_number} is complete and keeps its model output. See {logs}"
+                ))
             return
         self.failed += 1
         self.failures_in_a_row += 1
