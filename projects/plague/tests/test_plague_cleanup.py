@@ -1,7 +1,7 @@
 """Plague Cleanup: the Trial summary, its round trip through the Evaluator, and a killed Cleanup.
 
 Run (needs h5py, scipy, pyyaml):
-    uv run --no-project --with h5py,scipy,pyyaml,pytest --with-editable . pytest projects/plague/tests/test_cleanup.py
+    uv run --no-project --with h5py,scipy,pyyaml,pytest --with-editable . pytest projects/plague/tests/test_plague_cleanup.py
 """
 import json
 import shutil
