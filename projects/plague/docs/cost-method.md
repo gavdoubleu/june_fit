@@ -6,7 +6,7 @@ Outcome of the grilling for [Plague cost method: port the conformal p-value cost
 
 **Decision:** each **Data source** gets a likelihood on the deviance scale. Each is normalised by its observation count and weighted by its **Share** through core `combine`.
 
-**Why:** the old cost added a conformal p-value term (about 10³) to raw squared rate errors (about 10⁻³) with hand-tuned weights, so the relative weights had no meaning. The concern was that a source with many correlated points (e.g. many priests at one manor) would dominate a plain summed likelihood.
+**Why:** the old cost added a conformal p-value term (about 10³) to raw squared rate errors (about 10⁻³) with hand-tuned weights, so the relative weights had no meaning. The concern was that a source with many correlated points (e.g. many priests at one settlement) would dominate a plain summed likelihood.
 
 **Options weighed:**
 - Plain joint likelihood assuming independence: has that very dominance problem.
@@ -15,12 +15,12 @@ Outcome of the grilling for [Plague cost method: port the conformal p-value cost
 
 ## 2. Priest deaths: a log-density per death, with a lag kernel and a floor
 
-**Decision:** one term per Priest death: −2 log f(r). f is the manor's simulated death times convolved with a one-sided lag kernel for the date's reference type, mixed with a uniform **Background floor** (ε).
+**Decision:** one term per Priest death: −2 log f(r). f is the settlement's simulated death times convolved with a one-sided lag kernel for the date's reference type, mixed with a uniform **Background floor** (ε).
 
 **Why:**
 - The conformal p-value is not a likelihood, and it saturates at 1/(N+1).
-- A density is a likelihood. The floor keeps it robust: a stray date, or a manor with very few deaths, costs a finite amount.
-- Each death keeps its own term. Shares, not per-manor averaging, handle the correlation.
+- A density is a likelihood. The floor keeps it robust: a stray date, or a settlement with very few deaths, costs a finite amount.
+- Each death keeps its own term. Shares, not per-settlement averaging, handle the correlation.
 
 **Lag kernel:** the recorded date is usually the date a replacement was presented or instituted, which comes *after* the death. A symmetric bandwidth around a filled-in date (the old 1.5 d) is the wrong shape.
 
@@ -40,7 +40,7 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 
 **Decision:** their Priest deaths score at the Background floor. Priests outside the **Medieval world** are dropped when the Target is prepared.
 
-**Why:** the old cost skipped such manors, which rewarded Trials where plague never arrived. The floor penalises them heavily but finitely, with no special case.
+**Why:** the old cost skipped such settlements, which rewarded Trials where plague never arrived. The floor penalises them heavily but finitely, with no special case.
 
 ## 4. Court rolls: Poisson with a fixed Tenant fraction
 

@@ -61,9 +61,9 @@ Reading of the rules where the southwest had no case:
 
 ### Priest deaths
 
-4,902 records at 3,444 manors, all in the world. Dropped: 15 "collated by lapse", 9 with institution before presentation, **3 past the cut-off** (latest 1350-05-11). Leaves **4,875 at 3,429 Regions**: 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start.
+4,902 records at 3,444 settlements, all in the world. Dropped: 15 "collated by lapse", 9 with institution before presentation, **3 past the cut-off** (latest 1350-05-11). Leaves **4,875 at 3,429 Regions**: 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start.
 
-The `MBD_Temp_ID` column is not the nearest manor for 123 records: the matching notebook passes latitude and longitude to its distance function in swapped order. Target preparation must redo the match from latitude and longitude. Two records are then over 3 km away (worst 3.34 km). The notebook's 4 km cut is not affected.
+The `MBD_Temp_ID` column is not the nearest settlement for 123 records: the matching notebook passes latitude and longitude to its distance function in swapped order. Target preparation must redo the match from latitude and longitude. Two records are then over 3 km away (worst 3.34 km). The notebook's 4 km cut is not affected.
 
 ## Rules that do not hold beyond the southwest
 

@@ -8,7 +8,7 @@ Scope: the **Evaluator** for the plague **Project** (scoring one **Trial**) and 
 
 The plague fit needs a loss that scores a JUNE2 run of the **Medieval world** against four **Data sources**: **Priest deaths**, **Court rolls**, **Overall mortality rate** and **Overall morbidity rate**. The old `Analyse_events` cost has several problems:
 - it mixes a conformal p-value with raw squared rate errors, whose scales differ by about 10⁶, using hand-tuned weights;
-- it skips manors with no simulated deaths, which rewards a Trial where plague never arrives;
+- it skips settlements with no simulated deaths, which rewards a Trial where plague never arrives;
 - it scores priests by a filled-in date with arbitrary offsets (−21 d, −7 d);
 - it anchors the calendar at 1348-06-13.
 
@@ -17,7 +17,7 @@ Correlated observations within a source must not swamp the other sources simply 
 ## Solution
 
 A script inside the plague Project. It reads a Trial's JUNE2 slim events output and the prepared Targets, and gives each Data source a likelihood on the deviance scale:
-- **Priest deaths:** the log-density of each recorded reference date under the manor's simulated death times, convolved with a one-sided lag kernel for the date's reference type and mixed with a **Background floor**.
+- **Priest deaths:** the log-density of each recorded reference date under the settlement's simulated death times, convolved with a one-sided lag kernel for the date's reference type and mixed with a **Background floor**.
 - **Court rolls:** a Poisson deviance against **Tenant fraction** × simulated deaths in each window, with censored terms: one-sided for lower-bound entries, two-sided (lower bound plus a **Lost-court taper** cap) for interval entries.
 - **Rates:** Gaussian on the target rate and its stated sd.
 
@@ -29,7 +29,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 1. I require a one-off preparation step that turns the raw priest and court-roll spreadsheets into tidy Target files in `projects/plague/data/`, so that the Evaluator never parses raw archive data.
 2. I require a provenance note next to the prepared files, giving the source paths, the date prepared, every filter applied and the count of rows each filter dropped, so that the Targets can be audited.
-3. I require Priest deaths kept only where their manor is a **Region** of the Medieval world, so that out-of-world priests never count (neither as zero nor as a penalty).
+3. I require Priest deaths kept only where their settlement is a **Region** of the Medieval world, so that out-of-world priests never count (neither as zero nor as a penalty).
 4. I require each Priest death to carry its **raw reference date** and **reference type**: the presentation date if the record has one, else the institution date, else the recorded death date. The filled-in date is not used, so that the arbitrary −21 d and −7 d offsets go and records with both dates use the closer one.
 5. I require records "collated by lapse" excluded, so that a lag of about six months, of unknown length, does not pass as a few weeks.
 6. I require records whose institution date falls before their presentation date excluded and logged, so that year errors (e.g. Tolpuddle, −352 d) are not scored.
@@ -40,7 +40,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 ### Reading the Trial
 
 10. I require the Evaluator to read the Trial's slim JUNE2 events output (deaths, infections, population) as set out in [Plague JUNE2 output: what the Evaluator can read](https://github.com/gavdoubleu/june_fit/issues/39), so that it needs no JUNE2 source change.
-11. I require each simulated death assigned to the person's home Region (home `geo_unit_id`), not taken from `is_dead` or `death_time`, which are stale, so that deaths land on the right manor.
+11. I require each simulated death assigned to the person's home Region (home `geo_unit_id`), not taken from `is_dead` or `death_time`, which are stale, so that deaths land on the right settlement.
 12. I require simulated event times mapped to calendar date run `start_date` (1348-06-01) + time + Day-0 shift, since JUNE2 event `time` counts days from `start_date`, so that one rule places every simulated event on the calendar.
 13. I require missing or malformed output to produce a failed result (core `write_failure`) and exit code 1, so that the core records a **Model failure**.
 
@@ -48,7 +48,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 14. I require each Priest death scored as −2 log f(r), where f(r) = (1 − ε) · (1/N) · Σᵢ k_type(r − shift − tᵢ) + ε / L, the tᵢ are the N simulated death times in the priest's Region, L is the length in days of the scoring window [run start, **Data cut-off**], and k_type is the lag kernel for the reference type. This gives a real likelihood of the recorded date.
 15. I require the lag kernels to be one-sided (zero for negative lags): lognormal for institution-based dates (default σ = 0.94, scale = 23 d, from Lichfield BG2, n = 228), lognormal for presentation-based dates (from requirement 9), and narrow for recorded death dates. This mimics the real gap between a death and the record of it.
-16. I require a Region with no simulated deaths to score its Priest deaths at the Background floor alone, so that a Trial in which plague never reaches recorded manors is penalised heavily but finitely.
+16. I require a Region with no simulated deaths to score its Priest deaths at the Background floor alone, so that a Trial in which plague never reaches settlements with records is penalised heavily but finitely.
 17. I require each exact Court roll entry scored by Poisson deviance with expected count μ = Tenant fraction × simulated deaths in that Region and window, and μ floored at a small value (default 0.01), so that the many entries recording zero deaths are not always charged.
 18. I require each lower-bound Court roll entry scored as −2 log P(Y ≥ y | μ) from the Poisson survival function, so that it only costs when the simulation gives too few deaths.
 18a. I require each interval Court roll entry scored as the lower-bound term of requirement 18 plus −2 log P(Y ≤ y | μ_taper) from the Poisson CDF, where μ_taper = Tenant fraction × Σᵢ w(aᵢ) over the Region's simulated deaths in the window, aᵢ is the court date minus the death time, and w(a) = 1 / (1 + exp((a − m) / s)) is the **Lost-court taper** (default m = 21 d, s = 5 d), so that a court after a possibly lost court is charged for too many recent deaths but never for deaths early in its window.
@@ -125,7 +125,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 - The full world has 310 Court roll Targets at 83 Regions and 4,875 Priest deaths (`projects/plague/data/court-roll-windows.md`). With Share 0.5 each, a court entry weighs about 16 times as much as a Priest death.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
-- Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. The nearest manor must be recomputed from latitude and longitude, as the file's `MBD_Temp_ID` is wrong for 123 records.
+- Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. The nearest settlement must be recomputed from latitude and longitude, as the file's `MBD_Temp_ID` is wrong for 123 records.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.
 
 ## Unresolved questions

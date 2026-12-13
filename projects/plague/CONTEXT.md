@@ -5,15 +5,15 @@ JUNE2 fit of the 1348–49 Black Death in England to historical death records. U
 ## Language
 
 **Medieval world**:
-The JUNE2 world of 14th-century England, with manors as **Regions**.
+The JUNE2 world of 14th-century England, with settlements (its smallest geo unit) as **Regions**.
 _Avoid_: plague world, medieval sim
 
 **Region**:
-A manor of the **Medieval world**, identified by its manor id.
-_Avoid_: manor (outside world-specific talk), geo unit
+A settlement of the **Medieval world** (smallest geo unit, level `MBD_Temp_ID`), identified by its geo unit id.
+_Avoid_: settlement (outside world-specific talk), geo unit, manor (a manor is the historical landholding whose court kept rolls, not a world unit)
 
 **Priest deaths**:
-A **Data source**: individual clergy death dates, each matched to its nearest manor, scored by the likelihood of each recorded date given that manor's simulated death times; priests whose manor lies outside the **Medieval world** are not part of it.
+A **Data source**: individual clergy death dates, each matched to its nearest settlement, scored by the likelihood of each recorded date given that settlement's simulated death times; priests whose settlement lies outside the **Medieval world** are not part of it.
 _Avoid_: clergy data, bishops' registers (the archive, not the data)
 
 **Court rolls**:
@@ -29,7 +29,7 @@ The fixed share of a **Region**'s simulated deaths that a **Court roll** would r
 _Avoid_: pi, scaling factor
 
 **Overall mortality rate**:
-Simulated deaths divided by the population of the whole **Medieval world**, not only manors with records; a single-rate **Target**.
+Simulated deaths divided by the population of the whole **Medieval world**, not only settlements with records; a single-rate **Target**.
 _Avoid_: death rate, CFR
 
 **Overall morbidity rate**:
