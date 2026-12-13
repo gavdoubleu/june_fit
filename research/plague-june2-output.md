@@ -6,10 +6,10 @@ Resolves #39 (map #38). Sources: local `JUNE2` on branch `slim-events-output` (H
 
 - **The plague fitting configs do not run on this branch.** Both `config_plague_fitting*/simulation.yaml` have old `output:` keys (`track_by_age_group`, `track_by_venue_type`, `track_by_geography`, `age_groups`), and `disease_sim` stops at load with `unknown field 'track_by_age_group' in 'output'` (checked). `config_plague_fitting/schedules.yaml:22` points to `configs/config_plague/schedules.csv`, which was deleted in `410736f` (a copy is in the untracked `configs/config_plague.tar.xz`). The `config_plague_fitting*` directories are untracked in JUNE2.
 - **The slim output covers (a), (b) and (c). No full events h5 and no JUNE2 source change are needed.** Only the config `output:` block has to change (§4):
-  - (a) Per-manor death dates: `events/deaths.time` joined on `person_id` to `lookups/people.geo_unit_id`, which is the home manor.
+  - (a) Per-settlement death dates: `events/deaths.time` joined on `person_id` to `lookups/people.geo_unit_id`, which is the home settlement.
   - (b) Ever infected: `len(unique(events/infections.person_id))`.
   - (c) Population: read once from the world file (`population/geo_unit_ids`, 688,436 people). `lookups/population_summary` in each run is an optional alternative.
-- **Manor key:** `geo_unit_id` is shared between the events h5 and the world file. In the world file, `geography/ids == arange(4078)`, and level 2 (`MBD_Temp_ID`, 4072 units) holds every person's home. The name `TEMPnnnnnn` (`metadata/names/geography`) is the same as `MBD_Temp_ID` in the priest CSV. Court rolls have only `MDR_ID` and lat/lon, so they still need a nearest-manor match. That is data preparation, not an engine change.
+- **Settlement key:** `geo_unit_id` is shared between the events h5 and the world file. In the world file, `geography/ids == arange(4078)`, and level 2 (`MBD_Temp_ID`, 4072 units) holds every person's home. The name `TEMPnnnnnn` (`metadata/names/geography`) is the same as `MBD_Temp_ID` in the priest CSV. Court rolls have only `MDR_ID` and lat/lon, so they still need a nearest-manor match. That is data preparation, not an engine change.
 - **Cost:** the South-West world worst case is under ~60 MB per run and takes a few seconds to read. The old 1.3 GB whole-England sample is no guide: it has 24-row chunks, while the current writer and merger use 100k-row chunks.
 
 ## 1. What the plague configs write today
@@ -28,24 +28,24 @@ Resolves #39 (map #38). Sources: local `JUNE2` on branch `slim-events-output` (H
 
 Assumes `recorded_event_types: [infections, deaths]` and `save_full_person_details_for: event_people` (§4).
 
-**(a) Per-manor death dates.** `events/deaths` has `(person_id i32, venue_id i32, time f64)`, 16 B a row (`event_types.h:92-97`). The venue is where the person died, not their home. The old fitter groups by the person's **home** geo unit (`events_analysis._load_person_lookup` merges on `lookups/people.geo_unit_id`; `cost_function.py:34,231-234`). `event_people` writes one `lookups/people` row for each `person_id` of any recorded event (`USER_GUIDE.md:122`, `event_logger.cpp:244-259`), so every dead person has a row, and `geo_unit_id` = `person.geo_unit_id` = home (`event_writer_lookups.cpp:69-78`). This gives:
+**(a) Per-settlement death dates.** `events/deaths` has `(person_id i32, venue_id i32, time f64)`, 16 B a row (`event_types.h:92-97`). The venue is where the person died, not their home. The old fitter groups by the person's **home** geo unit (`events_analysis._load_person_lookup` merges on `lookups/people.geo_unit_id`; `cost_function.py:34,231-234`). `event_people` writes one `lookups/people` row for each `person_id` of any recorded event (`USER_GUIDE.md:122`, `event_logger.cpp:244-259`), so every dead person has a row, and `geo_unit_id` = `person.geo_unit_id` = home (`event_writer_lookups.cpp:69-78`). This gives:
 - Priest deaths: KDE of the death times for each `MBD_Temp_ID`. This is the old method.
-- Court rolls: count deaths with `time` inside each `[start, end]` window for the matched manor.
+- Court rolls: count deaths with `time` inside each `[start, end]` window for the matched settlement.
 
 **Gotcha:** do **not** use `lookups/people.is_dead` or `death_time`. A lookup row is written once, when the person first shows up in a flush (`simulator.cpp:880-892` `takeUnwrittenEventPeople`, `lookups_written_`). For someone infected before they die, the row is a snapshot taken while they were still alive. In the old sample only 271 of 3.85 M dead have `is_dead=1`. Use `events/deaths`.
 
 **(b) Ever infected.** `events/infections` (`person_id, infector_id, venue_id, time, encounter_type_id, …`, 32 B a row, `event_types.h:64-74`). Seed infections are logged too (`infection_seed.cpp:1043`). Use `np.unique(person_id).size`. Reinfection is possible in principle (old sample: 4,721,576 rows, 4,721,409 unique), so `unique` is needed. If the dead are always a subset of the infected, the row count of `lookups/people` gives the same number, but `unique` is safer.
 
-**(c) Whole-world population.** The world file is static, so read it once in the Evaluator's setup: `population/geo_unit_ids` (688,436 × i32, under 1 MB). `np.bincount` gives the per-manor population as well. This is what the old `prepare_fit` does (`cost_function.py:149-157`, `geo_units_dataframe.py:79-86`). Alternatively, `save_population_summary: true` writes `lookups/population_summary` with one 16 B row for **every** person (`event_writer_lookups.cpp:287-310`), which makes the run self-contained for about 2 MB extra. That is optional.
+**(c) Whole-world population.** The world file is static, so read it once in the Evaluator's setup: `population/geo_unit_ids` (688,436 × i32, under 1 MB). `np.bincount` gives the per-settlement population as well. This is what the old `prepare_fit` does (`cost_function.py:149-157`, `geo_units_dataframe.py:79-86`). Alternatively, `save_population_summary: true` writes `lookups/population_summary` with one 16 B row for **every** person (`event_writer_lookups.cpp:287-310`), which makes the run self-contained for about 2 MB extra. That is optional.
 
 **Full events h5 not needed.** Symptom changes, the venue lookup, activities and coordinated encounters are not used. In the old sample, `symptom_changes` alone was 444 MB of 1.3 GB.
 
-## 3. Manor identity: output vs world file
+## 3. Settlement identity: output vs world file
 
 - World file `geography`: 4078 units, levels `['Country', 'County', 'MBD_Temp_ID']` with counts `[1, 5, 4072]`. `geography/ids == arange(4078)`. All 688,436 people have a level-2 home unit (checked).
 - The events h5 has no names. `lookups/people.geo_unit_id` is an index into the world's `geography/ids`, so the name is `metadata/names/geography[geo_unit_id]` (e.g. `TEMP000107`), and the old fitter joined it to the priest CSV's `MBD_Temp_ID` (`cost_function.py:33`).
-- Priest CSV `Deaths_cleaned_with_nearest_manor_and_distance.csv`: 4,902 rows over 3,444 manors. **Only 1,083 rows (752 manors) fall inside the South-West world** (checked). The other rows must be filtered out, or they count as "no simulated deaths" and are skipped silently (`cost_function.py:241-247`).
-- Court rolls `df_total_clean.csv`: `Manor`, `MDR_ID` (e.g. `F237536`), lat/lon, `Date`, `Total Deaths`. There is no `MBD_Temp_ID`, so a nearest-manor step is needed, using `geography/latitudes,longitudes` at level 2 (as was done for the priests). That is data preparation for the Evaluator.
+- Priest CSV `Deaths_cleaned_with_nearest_manor_and_distance.csv`: 4,902 rows over 3,444 settlements. **Only 1,083 rows (752 settlements) fall inside the South-West world** (checked). The other rows must be filtered out, or they count as "no simulated deaths" and are skipped silently (`cost_function.py:241-247`).
+- Court rolls `df_total_clean.csv`: `Manor`, `MDR_ID` (e.g. `F237536`), lat/lon, `Date`, `Total Deaths`. There is no `MBD_Temp_ID`, so a nearest-settlement step is needed, using `geography/latitudes,longitudes` at level 2 (as was done for the priests). That is data preparation for the Evaluator.
 
 ## 4. Suggested `output:` block (config only, not a source edit)
 

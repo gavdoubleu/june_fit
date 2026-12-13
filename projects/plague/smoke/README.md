@@ -49,8 +49,8 @@ No JUNE2 source change.
 | Output `simulation_events.h5` | 24.4 MB | 24.4 MB |
 | Ever infected (incl. 100 seeds) | 1,935 | 1,982 |
 | Deaths | 1,295 | 1,313 |
-| Manors with a death | 22 | 21 |
-| Max deaths in one manor | 206 | 200 |
+| Settlements with a death | 22 | 21 |
+| Max deaths in one settlement | 206 | 200 |
 | First / last death (days from start) | 8.9 / 31.0 | 8.6 / 31.0 |
 
 Load time and time per day not split out. A full year is unmeasured: cost grows with active infections.

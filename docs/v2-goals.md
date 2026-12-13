@@ -10,7 +10,7 @@ Ideas deliberately left out of v1, kept here so they are not lost. Each says whe
 
 ## Loss and Shares
 
-- **Grounding Shares in effective information.** v1 sets each **Data source**'s **Share** by hand. Read as a weighted composite (power) likelihood, a Share says how much independent information the source carries: weight = effective number of independent observations / nominal count. Correlated points (e.g. many Priest deaths at one manor) push the effective count well below the nominal one. Possible ways to estimate it:
+- **Grounding Shares in effective information.** v1 sets each **Data source**'s **Share** by hand. Read as a weighted composite (power) likelihood, a Share says how much independent information the source carries: weight = effective number of independent observations / nominal count. Correlated points (e.g. many Priest deaths at one settlement) push the effective count well below the nominal one. Possible ways to estimate it:
   - **Overdispersed likelihoods inside a source**: negative binomial or Dirichlet-multinomial in place of Poisson or multinomial, which estimate an effective sample size in the model itself (Thorson et al. 2017).
   - **Francis-style iterative reweighting**: read each source's effective N from its residuals at the best fit, reset the Shares, and **rescore** the existing **Trials** with the new **Evaluator**, so no new simulations are needed (Francis 2011, *Can. J. Fish. Aquat. Sci.* 68:1124–1138).
   - **Curvature or magnitude adjustment** of the combined likelihood, if posteriors or uncertainty are wanted, not only the optimum (Ribatet et al. 2012; Pauli et al. 2011).
