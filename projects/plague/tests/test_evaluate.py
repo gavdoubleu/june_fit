@@ -144,6 +144,115 @@ def test_background_floor_must_be_a_share(background_floor):
         score(priest_deaths([1], ["death"], [5]), {}, background_floor=background_floor)
 
 
+# Court-roll scorer.
+
+
+def court_rolls(region_ids, start_days, end_days, recorded_deaths, kinds):
+    """Court-roll Targets; each entry of region_ids is a Manor base (list of geo unit ids), a start of None is open."""
+    return evaluate.CourtRolls(
+        manor_bases=tuple(np.array(base) for base in region_ids),
+        start_days=np.array([-np.inf if start is None else start for start in start_days], dtype=float),
+        end_days=np.array(end_days),
+        recorded_deaths=np.array(recorded_deaths),
+        kinds=np.array(kinds),
+    )
+
+
+def score_courts(targets, deaths_by_region, shifts=(0,), tenant_fraction=0.5, expected_count_floor=0.01):
+    return evaluate.score_court_rolls(
+        targets, deaths_by_region, tenant_fraction, expected_count_floor, taper_midpoint=21.0, taper_width=5.0,
+        shifts=shifts)
+
+
+def test_lost_court_taper_matches_its_quoted_values():
+    ages = np.array([7.0, 14.0, 21.0, 28.0, 35.0])
+    weights = evaluate.lost_court_taper(ages, midpoint=21.0, width=5.0)
+    assert weights == pytest.approx([0.94, 0.80, 0.5, 0.20, 0.06], abs=0.01)
+
+
+def test_exact_entry_matches_core_poisson():
+    from june_fit.loss import poisson_deviance
+    targets = court_rolls([[1], [1]], [10, 40], [40, 70], [3, 0], ["exact", "exact"])
+    deaths = {1: np.array([12.5, 20.0, 30.0, 39.9, 40.0, 41.0, 69.0])}
+    # Window (10, 40] holds death days 12, 20, 30, 39, 40; (40, 70] holds 41, 69.
+    expected = poisson_deviance([3, 0], [0.5 * 5, 0.5 * 2], floor=0.01)
+    assert score_courts(targets, deaths).deviance_by_shift[0] == pytest.approx(expected)
+
+
+def test_shift_moves_deaths_into_the_window():
+    targets = court_rolls([[1]], [10], [40], [2], ["exact"])
+    deaths = {1: np.array([0.5, 2.0, 3.0, 4.0])}
+    scores = score_courts(targets, deaths, shifts=[0, 20], tenant_fraction=0.5)
+    assert scores.deviance_by_shift[1] == pytest.approx(0.0)
+    assert scores.deviance_by_shift[0] > scores.deviance_by_shift[1]
+    assert list(scores.implied_deaths_by_shift) == pytest.approx([0.0, 2.0])
+
+
+def test_manor_base_pools_its_regions():
+    targets = court_rolls([[1, 2]], [None], [100], [2], ["exact"])
+    deaths = {1: np.array([10.0, 20.0]), 2: np.array([30.0, 40.0]), 3: np.array([50.0] * 10)}
+    assert score_courts(targets, deaths).deviance_by_shift[0] == pytest.approx(0.0)
+
+
+def test_zero_count_with_no_deaths_costs_about_nothing():
+    targets = court_rolls([[1], [1]], [0, 0], [50, 50], [0, 0], ["exact", "interval"])
+    assert score_courts(targets, {}).deviance_by_shift[0] == pytest.approx(0.0, abs=0.05)
+
+
+def test_lower_bound_costs_nothing_when_simulation_exceeds_count():
+    targets = court_rolls([[1]], [None], [100], [3], ["lower_bound"])
+    many = score_courts(targets, {1: np.arange(1.0, 61.0)}).deviance_by_shift[0]
+    few = score_courts(targets, {1: np.array([5.0])}).deviance_by_shift[0]
+    assert many == pytest.approx(0.0, abs=1e-6)
+    assert few == pytest.approx(-2 * math.log(1 - sum(math.exp(-0.5) * 0.5**k / math.factorial(k) for k in range(3))))
+
+
+def test_zero_count_lower_bound_is_free():
+    targets = court_rolls([[1]], [None], [100], [0], ["lower_bound"])
+    assert score_courts(targets, {}).deviance_by_shift[0] == 0
+
+
+def test_interval_early_deaths_are_free_and_recent_excess_costs():
+    targets = court_rolls([[1]], [None], [200], [2], ["interval"])
+    early = np.concatenate([[195.0, 190.0], np.linspace(20, 100, 40)])
+    recent = np.concatenate([[195.0, 190.0], np.linspace(180, 199, 40)])
+    early_cost = score_courts(targets, {1: early}).deviance_by_shift[0]
+    recent_cost = score_courts(targets, {1: recent}).deviance_by_shift[0]
+    assert early_cost < 1.0
+    assert recent_cost > 10.0
+
+
+def test_interval_is_lower_bound_plus_taper_cap():
+    deaths = {1: np.array([150.0, 170.0, 185.0, 199.0])}
+    interval = score_courts(court_rolls([[1]], [100], [200], [3], ["interval"]), deaths).deviance_by_shift[0]
+    lower = score_courts(court_rolls([[1]], [100], [200], [3], ["lower_bound"]), deaths).deviance_by_shift[0]
+    taper_mu = 0.5 * evaluate.lost_court_taper(200 - np.array([150, 170, 185, 199]), 21.0, 5.0).sum()
+    from scipy import stats
+    assert interval - lower == pytest.approx(-2 * stats.poisson.logcdf(3, taper_mu))
+
+
+def test_unknown_court_kind_is_rejected():
+    with pytest.raises(ValueError, match="kind"):
+        score_courts(court_rolls([[1]], [None], [10], [1], ["vague"]), {})
+
+
+def test_court_windows_outside_the_scoring_window_are_left_out_and_counted():
+    targets = court_rolls([[1]] * 4, [None, None, -10, 50], [-1, 0, 99, 100], [1, 1, 1, 1], ["lower_bound"] * 4)
+    kept, before, after = evaluate.court_rolls_in_window(targets, window_days=100)
+    assert (before, after) == (1, 1)
+    assert list(kept.end_days) == [0, 99]
+    assert len(kept.manor_bases) == 2
+
+
+def test_court_roll_targets_are_read_with_manor_bases():
+    import datetime
+    targets = evaluate.read_court_rolls(DATA_DIRECTORY, datetime.date(1348, 6, 1))
+    assert len(targets) == 327
+    assert sorted(set(targets.kinds)) == ["exact", "interval", "lower_bound"]
+    assert max(len(base) for base in targets.manor_bases) == 2
+    assert np.isneginf(targets.start_days).sum() == 79
+
+
 # Shift search.
 
 
@@ -254,6 +363,25 @@ def test_fixture_shift_search_and_priest_diagnostics(tmp_path):
     assert diagnostics["priest_death_regions"] / 2 < diagnostics["priest_death_regions_without_deaths"]
     assert diagnostics["priest_death_regions_without_deaths"] < diagnostics["priest_death_regions"]
     assert 0 < diagnostics["priest_deaths_at_floor"] < diagnostics["priest_deaths_scored"]
+
+
+def test_fixture_court_roll_diagnostics(tmp_path):
+    _, result = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json")
+    diagnostics, courts = result["diagnostics"], result["terms"]["sources"]["court_rolls"]
+    assert diagnostics["court_rolls_before_run_start"] == 15 and diagnostics["court_rolls_after_data_cut_off"] == 25
+    assert courts["observation_count"] == diagnostics["court_rolls_scored"] == 287
+    assert courts["deviance"] > 0
+    assert diagnostics["court_roll_recorded_deaths"] == 2419
+    assert diagnostics["court_roll_implied_deaths"] > 0
+    assert "stub_sources" not in diagnostics
+
+
+def test_tenant_fraction_reaches_the_score(tmp_path):
+    one_shift = ["--shift-min", "40", "--shift-max", "40"]
+    _, low = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "low.json", "--tenant-fraction", "0.13", *one_shift)
+    _, high = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "high.json", "--tenant-fraction", "0.25", *one_shift)
+    assert low["terms"]["sources"]["court_rolls"]["deviance"] != high["terms"]["sources"]["court_rolls"]["deviance"]
+    assert low["diagnostics"]["court_roll_implied_deaths"] < high["diagnostics"]["court_roll_implied_deaths"]
 
 
 def test_data_cut_off_reaches_the_score(tmp_path):

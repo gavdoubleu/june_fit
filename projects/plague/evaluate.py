@@ -13,9 +13,6 @@ Spec: docs/cost-method-prd.md (requirement n is "E n" below). All of the Evaluat
 one file: the core's Evaluator id hashes the evaluate command and this script's bytes only, so a
 change to scoring code anywhere else would not change the id. Every scoring setting is a flag
 (E 25); the defaults are the PRD's.
-
-Tracer state: Court rolls are a stub (deviance 0, one observation per Target row) until their
-scorer is built.
 """
 
 import argparse
@@ -38,12 +35,14 @@ COURT_ROLLS = "court_rolls"
 MORTALITY_RATE = "mortality_rate"
 MORBIDITY_RATE = "morbidity_rate"
 SOURCES = (PRIEST_DEATHS, COURT_ROLLS, MORTALITY_RATE, MORBIDITY_RATE)
-STUB_SOURCES = (COURT_ROLLS,)
 
 PRIEST_DEATH_TARGETS_FILE = "priest-death-targets.csv"
 COURT_ROLL_TARGETS_FILE = "court-roll-targets.csv"
 TARGET_REGIONS_FILE = "target-regions.csv"
 REFERENCE_TYPES = ("institution", "presentation", "death")
+EXACT, INTERVAL, LOWER_BOUND = "exact", "interval", "lower_bound"
+COURT_KINDS = (EXACT, INTERVAL, LOWER_BOUND)
+MANOR_BASE_SEPARATOR = ";"
 
 # Losses within this relative distance of the best count as tied (E 27).
 SHIFT_TIE_TOLERANCE = 1e-9
@@ -145,6 +144,10 @@ def death_times_by_region(run):
     return {int(region): times for region, times in zip(regions, groups)}
 
 
+def days_from_start(date_text, start_date):
+    return (datetime.date.fromisoformat(date_text) - start_date).days
+
+
 # Lag kernels (E 15).
 
 
@@ -212,9 +215,7 @@ def read_priest_deaths(data_dir, start_date):
     return PriestDeaths(
         regions=np.array([region_ids[row["region_name"]] for row in rows]),
         reference_types=np.array([row["reference_type"] for row in rows]),
-        reference_days=np.array(
-            [(datetime.date.fromisoformat(row["reference_date"]) - start_date).days for row in rows]
-        ),
+        reference_days=np.array([days_from_start(row["reference_date"], start_date) for row in rows]),
     )
 
 
@@ -276,6 +277,132 @@ def score_priest_deaths(priest_deaths, deaths_by_region, kernels, background_flo
     )
 
 
+# Court-roll scorer (E 17, 18, 18a, 21).
+
+
+@dataclass(frozen=True)
+class CourtRolls:
+    """Court-roll Targets, days from run start: window (start_days, end_days], start −inf where open.
+
+    manor_bases holds each Target's Manor base: the geo unit ids whose simulated deaths it counts.
+    """
+
+    manor_bases: tuple
+    start_days: np.ndarray
+    end_days: np.ndarray
+    recorded_deaths: np.ndarray
+    kinds: np.ndarray
+
+    def __len__(self):
+        return len(self.end_days)
+
+    def subset(self, mask):
+        return CourtRolls(
+            tuple(base for base, keep in zip(self.manor_bases, mask) if keep), self.start_days[mask],
+            self.end_days[mask], self.recorded_deaths[mask], self.kinds[mask])
+
+
+def read_court_rolls(data_dir, start_date):
+    """All Court-roll Targets, dated in days from start_date."""
+    region_ids = read_target_regions(data_dir)
+    path = data_dir / COURT_ROLL_TARGETS_FILE
+    with open(path, newline="") as target_file:
+        rows = list(csv.DictReader(target_file))
+    if not rows:
+        raise ValueError(f"{path}: no Targets")
+    unknown_kinds = {row["kind"] for row in rows} - set(COURT_KINDS)
+    if unknown_kinds:
+        raise ValueError(f"{path}: unknown court kinds {sorted(unknown_kinds)}")
+    bases = [row["region_names"].split(MANOR_BASE_SEPARATOR) for row in rows]
+    unknown_regions = {name for base in bases for name in base} - set(region_ids)
+    if unknown_regions:
+        raise ValueError(f"{path}: Regions missing from {TARGET_REGIONS_FILE}: {sorted(unknown_regions)[:5]}")
+    return CourtRolls(
+        manor_bases=tuple(np.array([region_ids[name] for name in base]) for base in bases),
+        start_days=np.array([
+            days_from_start(row["window_start_exclusive"], start_date) if row["window_start_exclusive"] else -np.inf
+            for row in rows], dtype=float),
+        end_days=np.array([days_from_start(row["window_end_inclusive"], start_date) for row in rows]),
+        recorded_deaths=np.array([int(row["recorded_deaths"]) for row in rows]),
+        kinds=np.array([row["kind"] for row in rows]),
+    )
+
+
+def court_rolls_in_window(court_rolls, window_days):
+    """(kept, count ending before run start, count ending past Data cut-off) (E 21)."""
+    before = court_rolls.end_days < 0
+    after = court_rolls.end_days >= window_days
+    return court_rolls.subset(~before & ~after), int(before.sum()), int(after.sum())
+
+
+def lost_court_taper(ages, midpoint, width):
+    """w(a) = 1 / (1 + exp((a − m) / s)): share of a death a days before the court surely in its count (E 18a)."""
+    return stats.logistic.sf(ages, loc=midpoint, scale=width)
+
+
+@dataclass(frozen=True)
+class CourtRollScores:
+    """Court-roll deviance at each shift tried, and Tenant fraction × simulated deaths in the windows (E 29)."""
+
+    deviance_by_shift: np.ndarray
+    implied_deaths_by_shift: np.ndarray
+
+
+def score_court_rolls(court_rolls, deaths_by_region, tenant_fraction, expected_count_floor, taper_midpoint,
+                      taper_width, shifts):
+    """Court-roll deviance at each shift (E 17, 18, 18a).
+
+    A simulated death at time t falls on day ⌊t⌋ + shift; a window (start, end] counts the Manor base's deaths
+    on days in it. μ = Tenant fraction × that count, floored. Exact: Poisson deviance (core formula).
+    Lower bound: −2 log P(Y ≥ y | μ). Interval: lower bound plus −2 log P(Y ≤ y | μ_taper), μ_taper the
+    Tenant fraction × Σ Lost-court taper weights of the window's deaths at age end − day.
+    """
+    if not 0 < tenant_fraction <= 1:
+        raise ValueError(f"Tenant fraction must be in (0, 1], got {tenant_fraction}")
+    if not expected_count_floor > 0:
+        raise ValueError(f"expected count floor must be positive, got {expected_count_floor}")
+    if not taper_width > 0:
+        raise ValueError(f"taper width must be positive, got {taper_width}")
+    unknown_kinds = set(court_rolls.kinds) - set(COURT_KINDS)
+    if unknown_kinds:
+        raise ValueError(f"unknown court kinds {sorted(unknown_kinds)}")
+    shifts = np.asarray(shifts)
+    empty = np.empty(0)
+    simulated_in_window = np.zeros((len(court_rolls), len(shifts)))
+    tapered_in_window = np.zeros((len(court_rolls), len(shifts)))
+    for row, base in enumerate(court_rolls.manor_bases):
+        death_days = np.sort(np.floor(np.concatenate(
+            [deaths_by_region.get(int(region), empty) for region in base])))
+        if death_days.size == 0:
+            continue
+        start, end = court_rolls.start_days[row], court_rolls.end_days[row]
+        simulated_in_window[row] = (np.searchsorted(death_days, end - shifts, side="right")
+                                    - np.searchsorted(death_days, start - shifts, side="right"))
+        if court_rolls.kinds[row] == INTERVAL:
+            days = death_days[:, None] + shifts[None, :]
+            in_window = (days > start) & (days <= end)
+            weights = lost_court_taper(end - days, taper_midpoint, taper_width)
+            tapered_in_window[row] = np.where(in_window, weights, 0.0).sum(axis=0)
+    expected = np.maximum(tenant_fraction * simulated_in_window, expected_count_floor)
+    expected_tapered = np.maximum(tenant_fraction * tapered_in_window, expected_count_floor)
+    recorded = court_rolls.recorded_deaths[:, None].astype(float)
+    exact = (court_rolls.kinds == EXACT)[:, None]
+    bounded_below = np.isin(court_rolls.kinds, [INTERVAL, LOWER_BOUND])[:, None]
+    capped_above = (court_rolls.kinds == INTERVAL)[:, None]
+
+    with np.errstate(divide="ignore"):
+        log_ratio = np.where(recorded > 0, recorded * np.log(np.maximum(recorded, 1) / expected), 0.0)
+    exact_deviance = 2 * (log_ratio - (recorded - expected))
+    lower_deviance = -2 * stats.poisson.logsf(recorded - 1, expected)
+    upper_deviance = -2 * stats.poisson.logcdf(recorded, expected_tapered)
+    deviance = (np.where(exact, exact_deviance, 0.0) + np.where(bounded_below, lower_deviance, 0.0)
+                + np.where(capped_above, upper_deviance, 0.0))
+    return CourtRollScores(
+        deviance_by_shift=deviance.sum(axis=0),
+        implied_deaths_by_shift=tenant_fraction * simulated_in_window.sum(axis=0),
+    )
+
+
 # Shift search (E 26–27, 30).
 
 
@@ -297,18 +424,6 @@ def rate_deviance(simulated, target, sd):
         raise ValueError(f"rate sd must be positive, got {sd}")
     with np.errstate(over="ignore"):
         return float(np.square((np.float64(simulated) - target) / sd))
-
-
-# Targets.
-
-
-def count_rows(path):
-    """Data rows of a Target CSV; preparation guarantees at least one."""
-    with open(path, newline="") as target_file:
-        rows = sum(1 for _ in csv.DictReader(target_file))
-    if rows == 0:
-        raise ValueError(f"{path}: no Targets")
-    return rows
 
 
 # Combining (E 22–24, 28).
@@ -339,9 +454,17 @@ def evaluate(trial_dir, data_dir, settings):
         read_priest_deaths(data_dir, run.start_date), window_days)
     if len(priest_deaths) == 0:
         raise ValueError(f"no Priest deaths dated in [{run.start_date}, {settings.data_cut_off}]")
+    deaths_by_region = death_times_by_region(run)
     priest_scores = score_priest_deaths(
-        priest_deaths, death_times_by_region(run), lag_kernels(settings), settings.background_floor, window_days,
+        priest_deaths, deaths_by_region, lag_kernels(settings), settings.background_floor, window_days,
         shifts)
+    court_rolls, courts_before_start, courts_after_cut_off = court_rolls_in_window(
+        read_court_rolls(data_dir, run.start_date), window_days)
+    if len(court_rolls) == 0:
+        raise ValueError(f"no Court roll windows ending in [{run.start_date}, {settings.data_cut_off}]")
+    court_scores = score_court_rolls(
+        court_rolls, deaths_by_region, settings.tenant_fraction, settings.expected_count_floor,
+        settings.taper_midpoint, settings.taper_width, shifts)
 
     mortality = run.deaths / run.population
     morbidity = run.ever_infected / run.population
@@ -351,7 +474,7 @@ def evaluate(trial_dir, data_dir, settings):
     }
     observation_counts = {
         PRIEST_DEATHS: len(priest_deaths),
-        COURT_ROLLS: count_rows(data_dir / COURT_ROLL_TARGETS_FILE),
+        COURT_ROLLS: len(court_rolls),
         MORTALITY_RATE: 1,
         MORBIDITY_RATE: 1,
     }
@@ -363,7 +486,8 @@ def evaluate(trial_dir, data_dir, settings):
     }
 
     def deviances_at(position):
-        return {PRIEST_DEATHS: priest_scores.deviance_by_shift[position], COURT_ROLLS: 0.0, **rate_deviances}
+        return {PRIEST_DEATHS: priest_scores.deviance_by_shift[position],
+                COURT_ROLLS: court_scores.deviance_by_shift[position], **rate_deviances}
 
     with np.errstate(over="ignore", invalid="ignore"):
         loss_by_shift = np.array([combine(deviances_at(position), observation_counts, shares)
@@ -393,7 +517,11 @@ def evaluate(trial_dir, data_dir, settings):
         "priest_death_regions": int(np.unique(priest_deaths.regions).size),
         "priest_death_regions_without_deaths": priest_scores.regions_without_deaths,
         "priest_deaths_at_floor": int(priest_scores.at_floor_by_shift[chosen]),
-        "stub_sources": list(STUB_SOURCES),
+        "court_rolls_scored": len(court_rolls),
+        "court_rolls_before_run_start": courts_before_start,
+        "court_rolls_after_data_cut_off": courts_after_cut_off,
+        "court_roll_recorded_deaths": int(court_rolls.recorded_deaths.sum()),
+        "court_roll_implied_deaths": float(court_scores.implied_deaths_by_shift[chosen]),
     }
     return float(loss_by_shift[chosen]), terms, diagnostics
 
