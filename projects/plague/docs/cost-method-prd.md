@@ -123,9 +123,9 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Further Notes
 
-- The full world has 310 Court roll Targets at 83 Regions and 4,875 Priest deaths (`projects/plague/data/court-roll-windows.md`). With Share 0.5 each, a court entry weighs about 16 times as much as a Priest death.
+- The lay-subsidies world has 310 Court roll Targets at 84 Regions and 4,875 Priest deaths at 3,455 Regions (`projects/plague/data/court-roll-windows.md`; files `court-roll-targets.csv`, `priest-death-targets.csv`). With Share 0.5 each, a court entry weighs about 16 times as much as a Priest death.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
-- Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. The nearest settlement must be recomputed from latitude and longitude, as the file's `MBD_Temp_ID` is wrong for 123 records.
+- Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. Each is matched to its nearest Region by latitude and longitude; the file's `MBD_Temp_ID` is not used.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.
 
 ## Unresolved questions

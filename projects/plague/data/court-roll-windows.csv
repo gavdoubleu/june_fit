@@ -1,0 +1,311 @@
+mdr_id,manor,window_start_exclusive,window_end_inclusive,recorded_deaths,kind
+F236153,Harrow on the Hill,,1350-01-13,1,lower_bound
+F236153,Harrow on the Hill,,1350-01-24,1,lower_bound
+F236168,Tottenham,,1348-05-04,7,interval
+F236168,Tottenham,1348-05-04,1348-06-15,0,exact
+F236168,Tottenham,1348-06-15,1349-03-12,2,interval
+F236168,Tottenham,1349-03-12,1349-06-01,4,exact
+F236914,Moundsmere,,1348-07-25,0,interval
+F236914,Moundsmere,1348-07-25,1349-08-15,9,interval
+F236914,Moundsmere,1349-08-15,1349-10-18,8,exact
+F236992,Becham,,1348-12-08,0,interval
+F236992,Becham,1348-12-08,1349-07-13,28,interval
+F236992,Becham,1349-07-13,1349-07-25,1,exact
+F236992,Becham,1349-07-25,1349-10-06,0,exact
+F236992,Becham,1349-10-06,1349-10-13,0,exact
+F237486,Beckham,,1345-09-08,1,interval
+F237486,Beckham,1345-09-08,1349-07-25,1,interval
+F237497,Brancaster,1348-01-25,1348-05-29,4,interval
+F237497,Brancaster,1348-06-29,1348-08-01,0,exact
+F237497,Brancaster,1348-08-01,1348-10-13,1,exact
+F237497,Brancaster,1348-10-13,1348-11-01,2,exact
+F237497,Brancaster,1348-11-01,1349-01-25,0,exact
+F237497,Brancaster,1349-01-25,1349-04-04,9,exact
+F237497,Brancaster,1349-04-04,1349-06-29,62,lower_bound
+F237497,Brancaster,1349-06-29,1349-10-06,1,exact
+F237536,Gressenhall,,1348-10-28,2,interval
+F237536,Gressenhall,1348-10-28,1348-12-08,2,exact
+F237536,Gressenhall,1348-12-08,1349-02-24,1,exact
+F237536,Gressenhall,1349-02-24,1349-07-03,79,lower_bound
+F237536,Gressenhall,1349-07-03,1349-08-01,20,lower_bound
+F237536,Gressenhall,1349-02-24,1349-07-31,11,lower_bound
+F237601,Runton Haynes,,1350-01-24,3,lower_bound
+F237961,Southwick,,1348-05-06,0,interval
+F237961,Southwick,1348-05-06,1348-11-25,0,interval
+F237961,Southwick,1348-11-25,1349-06-09,13,interval
+F237961,Southwick,1349-06-09,1349-11-23,66,lower_bound
+F238093,Hunstanton,,1348-01-25,3,interval
+F238093,Hunstanton,1348-01-25,1348-08-10,1,interval
+F238093,Hunstanton,1348-08-10,1348-09-14,0,exact
+F238093,Hunstanton,1348-09-14,1348-10-06,9,exact
+F238093,Hunstanton,1348-10-06,1348-12-08,1,exact
+F238093,Hunstanton,1348-12-08,1349-01-13,0,exact
+F238093,Hunstanton,1349-01-13,1349-02-22,1,exact
+F238093,Hunstanton,1349-02-22,1349-08-01,28,interval
+F238093,Hunstanton,1349-08-01,1349-08-29,26,exact
+F238093,Hunstanton,1349-08-29,1349-09-29,80,exact
+F238093,Hunstanton,1349-09-29,1349-11-11,16,exact
+F238093,Hunstanton,1349-11-11,1349-12-08,16,exact
+F238093,Hunstanton,1349-12-08,1350-01-13,7,exact
+F238419,Fernhill,,1349-11-20,24,interval
+F238523,Barnham,,1348-02-10,0,interval
+F238523,Barnham,1348-03-07,1348-05-13,2,exact
+F238523,Barnham,1348-05-13,1348-06-29,2,lower_bound
+F238523,Barnham,1348-06-29,1348-09-08,0,exact
+F238523,Barnham,1348-09-08,1348-10-06,0,exact
+F238523,Barnham,1348-10-06,1348-11-11,0,exact
+F238523,Barnham,1348-11-11,1348-12-08,0,exact
+F238523,Barnham,1348-12-08,1349-02-10,1,lower_bound
+F238523,Barnham,1349-02-10,1349-02-24,19,lower_bound
+F238523,Barnham,1349-02-24,1349-03-25,1,lower_bound
+F238523,Barnham,1349-03-25,1349-05-06,9,lower_bound
+F238523,Barnham,1349-05-06,1349-06-11,7,lower_bound
+F238523,Barnham,1349-06-11,1350-01-25,4,lower_bound
+F238523,Barnham,1348-12-08,1350-01-24,17,lower_bound
+F238566,Eaton,,1348-05-01,2,interval
+F238566,Eaton,1348-05-01,1348-09-21,0,interval
+F238566,Eaton,1348-09-21,1348-12-13,1,exact
+F238566,Eaton,1348-12-13,1349-02-24,0,exact
+F238566,Eaton,1349-02-24,1349-07-20,28,interval
+F238566,Eaton,1349-07-20,1349-10-28,2,exact
+F238601,Salkrikhall,1349-03-03,1349-03-25,4,lower_bound
+F238601,Salkrikhall,1349-03-25,1349-07-20,48,lower_bound
+F238601,Salkrikhall,1349-07-20,1349-10-06,16,exact
+F238601,Salkrikhall,1349-10-06,1349-11-23,5,exact
+F238601,Salkrikhall,1349-11-23,1350-01-06,1,exact
+F238601,Salkrikhall,1349-01-21,1349-03-31,9,lower_bound
+F238617,Merton,,1348-08-01,0,interval
+F238617,Merton,1348-08-01,1349-10-06,7,interval
+F238617,Merton,1349-10-06,1349-12-13,8,exact
+F238687,Schene/Richmond,,1348-10-18,0,interval
+F238687,Schene/Richmond,1348-10-18,1349-02-14,4,lower_bound
+F238687,Schene/Richmond,1349-02-14,1349-07-20,4,lower_bound
+F238687,Schene/Richmond,1349-07-20,1349-11-25,3,lower_bound
+F238687,Schene/Richmond,1348-10-18,1350-01-24,6,lower_bound
+F238687,Schene/Richmond,1348-10-18,1349-07-31,4,lower_bound
+F239081,Hillington,,1348-10-28,0,interval
+F239081,Hillington,1348-10-28,1349-01-06,0,exact
+F239081,Hillington,1349-01-06,1349-08-01,11,interval
+F239081,Hillington,1349-08-01,1349-09-29,0,exact
+F239081,Hillington,1349-09-29,1349-11-11,3,exact
+F239159,Wimbotsham,,1348-09-01,0,interval
+F239159,Wimbotsham,1348-09-01,1348-09-29,0,exact
+F239159,Wimbotsham,1348-09-29,1349-02-02,0,interval
+F239159,Wimbotsham,1349-02-02,1349-05-01,0,exact
+F239649,"Shartuton, Batchele, Gunthorp, connected to Finchingfield",,1349-05-04,0,interval
+F239668,Tuttington,,1348-11-06,0,interval
+F239668,Tuttington,1348-11-06,1349-02-02,0,exact
+F239668,Tuttington,1349-02-02,1350-01-15,13,interval
+F239952,Eling,,1348-10-28,1,lower_bound
+F239952,Eling,1348-10-28,1349-05-01,19,lower_bound
+F239952,Eling,1349-05-01,1349-08-24,14,lower_bound
+F239952,Eling,,1349-01-24,12,lower_bound
+F239952,Eling,1348-10-28,1350-01-24,29,lower_bound
+F240055,Brumhamhall,,1349-08-10,10,interval
+F240055,Brumhamhall,1349-08-10,1349-12-21,1,interval
+F240092,Wymondham Grisagh,,1349-02-02,1,interval
+F240105,Heacham,1348-02-22,1348-04-25,1,lower_bound
+F240105,Heacham,1348-04-25,1348-07-20,2,lower_bound
+F240105,Heacham,1348-07-20,1348-07-25,2,lower_bound
+F240105,Heacham,1348-07-25,1348-09-14,2,lower_bound
+F240105,Heacham,1348-09-14,1348-10-28,1,lower_bound
+F240105,Heacham,1349-02-02,1349-07-25,29,lower_bound
+F240105,Heacham,1349-07-25,1349-09-14,7,lower_bound
+F240105,Heacham,1349-09-14,1349-10-18,20,lower_bound
+F240105,Heacham,1349-10-18,1349-11-11,5,lower_bound
+F240105,Heacham,1349-11-11,1349-12-13,5,lower_bound
+F240112,Holverston,,1346-05-19,0,interval
+F240112,Holverston,1346-05-19,1349-08-01,26,interval
+F240112,Holverston,1349-08-01,1349-10-28,0,exact
+F240123,Kemeston,,1349-04-25,1,interval
+F240123,Kemeston,1349-04-25,1349-07-25,9,exact
+F240156,Saxlingham,,1348-05-06,0,interval
+F240156,Saxlingham,1348-05-06,1348-08-01,1,exact
+F240156,Saxlingham,1348-08-01,1349-10-18,12,interval
+F240156,Saxlingham,1349-10-18,1350-01-25,0,exact
+F240177,Thornam,,1349-10-18,12,interval
+F240186,Newton,,1349-11-01,8,interval
+F240260,Bray,,1349-11-01,3,interval
+F240260,Bray,1349-11-01,1349-11-25,1,exact
+F240260,Bray,1349-11-25,1350-01-13,7,exact
+F240394,Stevenage,,1349-02-14,3,interval
+F240394,Stevenage,1349-02-14,1349-03-16,1,exact
+F240394,Stevenage,1349-03-16,1349-06-05,24,exact
+F240871,Walkern,,1350-01-24,1,lower_bound
+F241123,Bishops Tachbrook,,1349-10-15,1,lower_bound
+F241246,Wymondham,,1348-01-25,3,lower_bound
+F241246,Wymondham,1348-01-25,1348-03-25,2,lower_bound
+F241246,Wymondham,1348-05-31,1348-10-18,1,lower_bound
+F241246,Wymondham,1349-03-25,1349-06-29,14,lower_bound
+F241246,Wymondham,1349-06-29,1349-10-18,34,lower_bound
+F241246,Wymondham,1349-10-18,1349-12-13,28,lower_bound
+F241246,Wymondham,1349-12-13,1350-01-25,15,lower_bound
+F241336,Thornborough,,1349-07-18,25,interval
+F241645,Tanworth,,1349-06-24,1,lower_bound
+F241907,Windridge,,1348-12-13,1,interval
+F241907,Windridge,1348-12-13,1349-07-15,24,interval
+F241907,Windridge,1349-07-15,1349-07-25,4,exact
+F241907,Windridge,1349-07-25,1349-09-21,0,exact
+F242035,Gussage All Saints,,1349-07-25,3,interval
+F242035,Gussage All Saints,1349-07-25,1349-08-01,0,exact
+F242035,Gussage All Saints,1349-08-01,1349-11-01,0,exact
+F242174,Monkspath,,1349-06-29,2,lower_bound
+F243655,Welford,,1349-10-09,11,lower_bound
+F243655,Welford,,1350-01-24,15,lower_bound
+F243716,Standon,,1348-10-09,1,interval
+F243716,Standon,1348-10-09,1348-11-01,0,exact
+F243716,Standon,1348-11-01,1348-11-25,0,exact
+F243716,Standon,1348-11-25,1348-12-13,0,exact
+F243716,Standon,1348-12-13,1349-01-25,3,exact
+F243716,Standon,1349-01-25,1349-02-14,1,exact
+F243716,Standon,1349-02-14,1349-03-10,6,exact
+F243716,Standon,1349-03-10,1349-03-29,13,exact
+F243716,Standon,1349-03-29,1349-04-21,20,exact
+F243716,Standon,1349-04-21,1349-05-06,11,exact
+F243716,Standon,1349-05-06,1349-06-24,15,exact
+F243716,Standon,1349-06-24,1349-08-01,2,exact
+F243718,Tittenhanger,,1348-05-01,3,interval
+F243718,Tittenhanger,1348-05-01,1348-10-18,0,interval
+F243718,Tittenhanger,1348-10-18,1349-05-01,30,interval
+F243718,Tittenhanger,1349-05-01,1349-10-18,4,interval
+F244179,Wendsworth,,1349-11-11,1,interval
+F246296,Hampton,,1349-12-08,0,interval
+F246296,Hampton,1349-12-08,1349-12-29,0,exact
+F246528,Shitlyngton,,1349-10-18,1,lower_bound
+F247831,Aldham Hall,,1349-12-08,6,interval
+F247878,Birdbrook,,1349-01-25,0,interval
+F247878,Birdbrook,1349-01-25,1349-07-20,43,lower_bound
+F247955,Crepping Hall,,1349-02-02,7,lower_bound
+F247955,Crepping Hall,1349-02-02,1349-04-11,15,lower_bound
+F247955,Crepping Hall,1349-04-11,1349-06-03,16,lower_bound
+F247955,Crepping Hall,1349-06-03,1349-09-29,2,lower_bound
+F247973,Dunton Wayletts,,1349-06-29,7,interval
+F248006,Fingrith Hall,,1348-08-10,1,lower_bound
+F248006,Fingrith Hall,1348-08-10,1349-03-25,14,lower_bound
+F248006,Fingrith Hall,1349-03-25,1349-06-01,48,exact
+F248006,Fingrith Hall,1349-06-01,1349-06-29,16,exact
+F248006,Fingrith Hall,1349-06-29,1349-08-10,2,exact
+F248006,Fingrith Hall,1349-08-10,1349-09-29,5,exact
+F248006,Fingrith Hall,,1349-01-24,1,lower_bound
+F248015,Fristling Hall,,1349-08-11,14,interval
+F248015,Fristling Hall,1349-08-11,1350-01-25,1,interval
+F248058,Waltham and Estr’ apud Plushey,,1348-10-09,0,interval
+F248058,Waltham and Estr’ apud Plushey,1348-10-09,1348-11-30,3,exact
+F248058,Waltham and Estr’ apud Plushey,1348-11-30,1349-01-25,129,exact
+F248058,Waltham and Estr’ apud Plushey,1349-01-25,1349-02-03,23,exact
+F248058,Waltham and Estr’ apud Plushey,1349-02-03,1349-04-04,26,exact
+F248058,Waltham and Estr’ apud Plushey,1349-04-04,1349-06-04,75,exact
+F248122,Layer de la Haye,,1348-10-14,1,lower_bound
+F248122,Layer de la Haye,1349-02-14,1349-04-13,5,exact
+F248122,Layer de la Haye,,1349-01-24,1,lower_bound
+F248157,Margaret Roding,,1348-07-22,0,interval
+F248157,Margaret Roding,1348-07-22,1349-03-07,3,interval
+F248157,Margaret Roding,1349-03-07,1349-04-04,6,exact
+F248157,Margaret Roding,1349-04-04,1349-04-30,5,exact
+F248157,Margaret Roding,1349-04-30,1349-05-19,18,exact
+F248157,Margaret Roding,1349-05-19,1349-06-11,2,exact
+F248157,Margaret Roding,1349-06-11,1349-07-22,5,exact
+F248172,Messing,,1348-06-10,1,interval
+F248172,Messing,1348-06-10,1349-03-12,7,interval
+F248172,Messing,1349-03-12,1349-06-02,0,exact
+F248172,Messing,1349-06-02,1349-06-04,0,exact
+F248240,Pleshey,,1348-10-09,1,interval
+F248240,Pleshey,1348-10-09,1348-11-30,1,exact
+F248240,Pleshey,1348-11-30,1349-01-25,34,exact
+F248240,Pleshey,1349-01-25,1349-02-03,0,exact
+F248240,Pleshey,1349-02-03,1349-04-04,3,exact
+F248263,Rickling,,1349-08-03,16,interval
+F248263,Rickling,1349-08-03,1349-10-18,0,exact
+F248279,"Shaldeford, connected to Finchingfield",,1349-06-01,0,interval
+F248293,South Hanning,,1348-02-24,0,interval
+F248371,Wickham,,1348-09-21,0,interval
+F248371,Wickham,1349-02-14,1349-05-03,5,lower_bound
+F248371,Wickham,1349-05-03,1349-09-21,4,lower_bound
+F248466,Wykes in Wicken Bonhunt,,1349-08-15,7,interval
+F249824,"Aldham, Suffolk",,1348-06-24,0,interval
+F249824,"Aldham, Suffolk",1348-06-24,1348-09-14,4,exact
+F249824,"Aldham, Suffolk",1348-09-14,1349-03-06,9,interval
+F249824,"Aldham, Suffolk",1349-03-06,1349-04-25,9,exact
+F249824,"Aldham, Suffolk",1349-04-25,1349-08-01,0,exact
+F249824,"Aldham, Suffolk",1349-08-01,1349-11-25,9,interval
+F249872,Benhall,,1349-04-18,10,interval
+F250005,"Denardeston, connected to Finchingfield",,1349-06-04,0,interval
+F250018,Esten Bevent,1348-12-08,1349-03-25,3,lower_bound
+F250018,Esten Bevent,,1349-01-24,3,lower_bound
+F250026,Chilton,1348-09-29,1348-10-18,2,lower_bound
+F250026,Chilton,1349-01-13,1349-01-25,4,lower_bound
+F250026,Chilton,1349-02-24,1349-03-12,7,lower_bound
+F250026,Chilton,1349-03-12,1349-04-23,10,lower_bound
+F250026,Chilton,1349-04-23,1349-04-25,13,lower_bound
+F250026,Chilton,1349-04-25,1349-05-19,8,lower_bound
+F250026,Chilton,1349-05-19,1349-08-10,3,lower_bound
+F250026,Chilton,1348-12-21,1349-12-31,3,lower_bound
+F250529,Clare Honour,1349-03-03,1349-10-09,1,interval
+F250529,Clare Honour,1349-10-09,1349-11-01,1,exact
+F250529,Clare Honour,1349-11-01,1349-11-25,3,exact
+F250529,Clare Honour,1349-11-25,1349-12-13,0,exact
+F250529,Clare Honour,1349-12-13,1350-01-25,4,exact
+F253488,"Edrichehay, Hulland",,1349-08-05,5,interval
+F253488,"Edrichehay, Hulland",1349-08-05,1349-08-24,2,exact
+F253488,"Edrichehay, Hulland",1349-08-24,1349-09-26,2,exact
+F253489,"Buggyng, Hulland",,1349-06-24,0,interval
+F253489,"Buggyng, Hulland",1349-06-24,1349-08-05,9,exact
+F253489,"Buggyng, Hulland",1349-08-05,1349-08-24,0,exact
+F253489,"Buggyng, Hulland",1349-08-24,1349-09-14,4,exact
+F253489,"Buggyng, Hulland",1349-09-14,1349-09-26,3,exact
+F254792,Alciston,,1348-10-28,3,interval
+F254792,Alciston,1348-10-28,1349-01-22,4,exact
+F254792,Alciston,1349-01-22,1349-04-23,24,lower_bound
+F254792,Alciston,1349-04-23,1349-06-07,45,exact
+F254792,Alciston,1349-06-07,1349-08-01,24,exact
+F254792,Alciston,1349-08-01,1349-09-08,3,exact
+F254792,Alciston,1349-09-08,1349-09-29,3,lower_bound
+F254792,Alciston,1349-09-29,1350-01-13,3,interval
+F254877,Crowham,,1348-06-29,17,lower_bound
+F254877,Crowham,1348-06-29,1348-11-20,1,lower_bound
+F254877,Crowham,1348-11-20,1349-04-25,2,lower_bound
+F254877,Crowham,1349-04-25,1349-05-26,0,exact
+F254877,Crowham,1349-05-26,1349-11-16,3,interval
+F254877,Crowham,,1349-01-24,1,lower_bound
+F255120,Vdymere – Udimore,,1349-07-25,19,interval
+F255120,Vdymere – Udimore,1349-07-25,1349-11-24,10,interval
+F255128,Wartling,,1348-12-08,1,interval
+F255128,Wartling,1348-12-08,1349-01-06,0,exact
+F255128,Wartling,1349-01-06,1349-02-10,0,exact
+F255128,Wartling,1349-02-10,1349-04-23,12,lower_bound
+F255128,Wartling,1349-04-23,1349-10-09,0,interval
+F271859,Warboys,,1349-11-11,0,interval
+F271863,Wistow,,1349-11-11,0,interval
+F273213,Sevenhampton,,1349-07-03,0,interval
+F274848,"Arnyngton, Barlton, connected to Finchingfield",,1349-05-25,0,interval
+F274857,Over,,1349-10-18,0,interval
+F274873,erton,,1349-10-18,0,interval
+F274874,Borwell,,1349-10-18,0,interval
+F275526,Pershore,,1349-06-29,18,lower_bound
+F275526,Pershore,1349-07-03,1349-08-01,3,lower_bound
+F275526,Pershore,1349-08-24,1349-09-29,1,lower_bound
+F285826,Launton,,1349-06-13,7,lower_bound
+F285826,Launton,,1350-01-24,2,lower_bound
+F287626,Boxley,,1348-06-29,1,interval
+F287626,Boxley,1348-06-29,1348-07-20,1,exact
+F287626,Boxley,1349-02-02,1349-02-24,1,lower_bound
+F287626,Boxley,1349-02-24,1349-04-08,22,lower_bound
+F287626,Boxley,1349-04-08,1349-06-03,14,lower_bound
+F287626,Boxley,1349-06-03,1349-06-29,32,lower_bound
+F287626,Boxley,1349-06-29,1349-10-09,5,lower_bound
+F287626,Boxley,1349-10-09,1349-11-01,5,lower_bound
+F287626,Boxley,1349-11-01,1350-01-13,4,lower_bound
+F287626,Boxley,1348-07-20,1350-01-24,5,lower_bound
+F287626,Boxley,1348-07-20,1350-01-24,7,lower_bound
+F291676,Sutton,,1349-01-25,0,interval
+F291676,Sutton,1349-01-25,1349-02-22,0,exact
+F291676,Sutton,1349-02-22,1349-03-12,2,exact
+F291676,Sutton,1349-03-12,1349-03-25,0,exact
+F291676,Sutton,1349-03-25,1349-05-06,1,exact
+F291676,Sutton,1349-05-06,1349-06-05,1,lower_bound
+F291676,Sutton,1349-06-05,1349-06-29,0,exact
+F291676,Sutton,1349-06-29,1349-09-14,15,exact
+F291676,Sutton,1349-09-14,1349-10-18,41,lower_bound
+F291676,Sutton,1349-10-18,1349-11-17,4,exact
+F291676,Sutton,1349-11-17,1349-12-06,9,exact
+F291676,Sutton,1349-12-06,1349-12-21,4,exact

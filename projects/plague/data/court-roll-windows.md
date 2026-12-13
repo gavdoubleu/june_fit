@@ -1,6 +1,6 @@
 # Court roll windows: rules and reasoning
 
-Source: `~/Documents/Black_Death/Analyse_events/data/df_total_clean.csv` (437 entries, 92 manors). Decided in [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42); applied to the full world in [Redo the plague Targets for the full world](https://github.com/gavdoubleu/june_fit/issues/57).
+Source: `~/Documents/Black_Death/Analyse_events/data/df_total_clean.csv` (437 entries, 92 manors). Decided in [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42); applied to the full world in [Redo the plague Targets for the full world](https://github.com/gavdoubleu/june_fit/issues/57), then to the lay-subsidies world in [Redo the plague Targets for the lay-subsidies world](https://github.com/gavdoubleu/june_fit/issues/64).
 
 ## Rules
 
@@ -30,18 +30,24 @@ Gaps between consecutive exactly dated courts of the same manor, all manors (276
 
 A lost court could sit anywhere in a long gap, so only deaths shortly before the court are surely in its count. Gaps ≤ 14 d are 7 % of all gaps, ≤ 21 d 16 %, ≤ 28 d 27 %: a lost court within about three weeks is plausible, beyond about five weeks rare. The taper is smooth so the score is smooth in the Day-0 shift. The empirical gap survival function was rejected as w: surviving gaps are inflated by lost courts (w(90) ≈ 0.3 would charge deaths three months back).
 
-## Full-world result (cut-off 1350-01-30)
+## Lay-subsidies world result (cut-off 1350-01-30)
 
-World: `world_state_medieval_with_fairs_full.h5` (19,710 Regions). Regions are matched by name, never by geo unit id. Table: [court-roll-targets-full-world.csv](court-roll-targets-full-world.csv). The same code run on the southwest world gives the earlier 17 Targets.
+World: `~/Documents/MAY2/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (20,733 Regions, 3.57 M people). Built by [match_targets.py](match_targets.py) (needs h5py), which reads the world-free windows in [court-roll-windows.csv](court-roll-windows.csv) and writes [court-roll-targets.csv](court-roll-targets.csv) and [priest-death-targets.csv](priest-death-targets.csv).
 
-| | Southwest | Full world |
-|---|---|---|
-| Manors with Targets | 6 | 84 (83 Regions) |
-| Targets | 17 | **310** |
-| Exact / interval / lower bound only | 3 / 8 / 6 | 118 / 94 / 98 |
-| Recorded deaths | 198 | 2,447 |
+**Regions are matched by latitude and longitude, not by name.** Names are `S`/`R` + number now, not `TEMPnnnnnn`, and the world builder's `temp_to_s_lookup.csv` covers only 2,552 of the old ids (it misses 74 of the 91 manors' old Regions). Run on the 9 July world, the script gives exactly the earlier figures (310 Targets, 118 / 94 / 98, 83 Regions; 4,875 Priest deaths at 3,429 Regions).
 
-All 91 located manors match within 3 km (worst 1.53 km). Of 437 entries, 127 are not Targets:
+Windows and kinds do not depend on the world, so the counts are unchanged:
+
+| | Southwest | 9 July world | Lay-subsidies world |
+|---|---|---|---|
+| Manors with Targets | 6 | 84 (83 Regions) | 84 (**84 Regions**) |
+| Targets | 17 | 310 | **310** |
+| Exact / interval / lower bound only | 3 / 8 / 6 | 118 / 94 / 98 | 118 / 94 / 98 |
+| Recorded deaths | 198 | 2,447 | 2,447 |
+
+All 91 located manors match within 3 km; no manor gains or loses a match. Worst distance 0.05 km (1.53 km before): the new world has a settlement at each manor's site. Messing (0.90 km before), Lytham St Annes (1.53 km), Chilton and Clare Honour (0.17 km) now match a settlement on site, not a neighbour.
+
+Of 437 entries, 127 are not Targets:
 
 | Reason | Entries |
 |---|---|
@@ -61,34 +67,43 @@ Reading of the rules where the southwest had no case:
 
 ### Priest deaths
 
-4,902 records at 3,444 settlements, all in the world. Dropped: 15 "collated by lapse", 9 with institution before presentation, **3 past the cut-off** (latest 1350-05-11). Leaves **4,875 at 3,429 Regions**: 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start.
+4,902 records, all in the world. Dropped: 15 "collated by lapse" (marked only in the raw file `Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv`; matched by place name and institution date), 9 with institution before presentation, **3 past the cut-off** (latest 1350-05-11). Leaves **4,875 at 3,455 Regions** (3,429 on the 9 July world): 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start. Each carries its reference date and type (presentation, else institution, else death).
 
-The `MBD_Temp_ID` column is not the nearest settlement for 123 records: the matching notebook passes latitude and longitude to its distance function in swapped order. Target preparation must redo the match from latitude and longitude. Two records are then over 3 km away (worst 3.34 km). The notebook's 4 km cut is not affected.
+Each record is matched to its nearest Region: median 0.09 km, 2 over 3 km (worst 3.34 km), none over 4 km. The file's `MBD_Temp_ID` (wrong for 122 kept records on the 9 July world, latitude and longitude swapped in the matching notebook) is not used, so that fix is done.
+
+**The `priest` property does not change the match.** The world has 9,420 priests, exactly one in each of 9,420 Regions. Priest deaths stay scored against all simulated deaths in the Region:
+- 3,026 of the 3,455 Priest-death Regions have a world priest; 429 (632 records) have none. Those Regions are small (median 94 people, against 160 for Regions with a priest), and the nearest Region with a priest is a median 1.2 km away (max 4.8 km).
+- 832 Regions hold 2 to 11 records but one world priest, who can die once. In all, 1,261 Regions (2,681 records, 55 %) have more records than world priests, so scoring against simulated priest deaths would leave most records with nothing to match.
+- `region_priests` is kept in the Target file in case a later Study wants it.
 
 ## Rules that do not hold beyond the southwest
 
-Open: decided in a follow-up ticket. The Targets above apply the rules unchanged.
+Open: decided in [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60). The Targets above apply the rules unchanged. Re-checked on the lay-subsidies world.
 
-1. **Tenant fraction against Region population.** World populations are near-uniform within a county (all 894 Regions of 458 people, for example), so a large manor gets an average population. At Tenant fraction 0.18, 12 of 91 manors have more recorded deaths than 0.18 × the whole Region's population, i.e. need over 100 % mortality (7 at 0.25):
+1. **Tenant fraction against Region population. Worse on the new world.** Populations now vary between Regions (1,046 distinct values, against 78 when each county's Regions had near-uniform populations), but many manors match a small settlement. Recorded deaths in exactly dated courts up to the cut-off (same-day courts merged to the largest), against 0.18 × Region population: **16 of 91 manors need over 100 % mortality** (13 on the 9 July world; 12 at 0.25, 7 before). **16 single Targets** exceed 0.18 × population (8 before). Summed over all manors, recorded deaths are 46 % of 0.18 × population (48 % before), so the fraction is still not obviously wrong overall.
 
-   | Manor | Population | Recorded deaths, dated courts | Implied mortality at 0.18 |
-   |---|---|---|---|
-   | Waltham and Estr' apud Plushey | 238 | 256 | 598 % |
-   | Alciston | 187 | 109 | 324 % |
-   | Boxley | 207 | 85 | 228 % |
-   | Hunstanton | 458 | 185 | 224 % |
-   | Fingrith Hall | 238 | 86 | 201 % |
-   | Standon | 201 | 72 | 199 % |
-   | Eling | 121 | 34 | 156 % |
-   | Gressenhall | 458 | 104 | 126 % |
-   | Wymondham | 458 | 92 | 112 % |
-   | Fernhill | 121 | 24 | 110 % |
-   | Sutton | 401 | 77 | 107 % |
-   | Birdbrook | 238 | 43 | 100 % |
+   | Manor | Region | Population (9 July) | Recorded deaths | Implied mortality at 0.18 (9 July) |
+   |---|---|---|---|---|
+   | Alciston | S020771 | 101 (187) | 109 | 600 % (324 %) |
+   | Pleshey | S007228 | 39 (238) | 39 | 556 % (91 %) |
+   | Standon | S009625 | 89 (201) | 72 | 449 % (199 %) |
+   | Boxley | S010624 | 113 (207) | 85 | 418 % (228 %) |
+   | Sutton | S000592 | 108 (401) | 77 | 396 % (107 %) |
+   | Salkrikhall | S013723 | 108 (458) | 74 | 381 % (90 %) |
+   | Waltham and Estr' apud Plushey | S007176 | 432 (238) | 256 | 329 % (598 %) |
+   | Margaret Roding | S007272 | 72 (238) | 37 | 285 % (86 %) |
+   | Tittenhanger | S009814 | 99 (201) | 37 | 208 % (102 %) |
+   | Chilton | S019543 | 131 (290) | 47 | 199 % (90 %) |
+   | Fingrith Hall | S007366 | 305 (238) | 86 | 157 % (201 %) |
+   | Buggyng, Hulland | S004726 | 61 (254) | 16 | 146 % (35 %) |
+   | Becham | S013388 | 118 (458) | 29 | 137 % (35 %) |
+   | Welford | S002006 | 48 (196) | 11 | 127 % (31 %) |
+   | Heacham | S013400 | 332 (458) | 74 | 124 % (90 %) |
+   | Hunstanton | S013339 | 994 (458) | 188 | 105 % (228 %) |
 
-   Eling and Fernhill were already so in the southwest; Southwick's vague lower bound (66 of 121 people) adds to it. Eight single Targets exceed 0.18 × population. No parameter set can meet these, so they push the fit towards maximum mortality. Summed over all 91 manors, recorded deaths are 44 % of 0.18 × population, so the fraction is not obviously wrong overall.
-2. **Document types.** 38 entries are leets, frankpledges or portmoots, only 5 of them with deaths; the transcriber notes "Deaths likely not covered in the jurisdiction" on Pershore's portmoots. As exact zeros, or merged with a same-day court, they distort. Dropping them gives 300 Targets (122 / 88 / 90).
-3. **Dates against regnal years.** Several transcribed dates contradict the regnal year in the date text. Worst: Crowham "E3 23 Peter and Paul" is dated 29/06/1348 (17 deaths; E3 23 is 1349). Also Hillington (rows 138, 141), Crowham 377, Clare Honour 101, Brancaster 73, Aldham 308, Sevenhampton 275. Reading all eight by regnal year gives 309 Targets.
-4. **Two rolls, one Region.** Chilton and Clare Honour both match TEMP008018, so both are charged against the same simulated deaths. An honour court also covers more than one manor.
+   Gressenhall, Fernhill, Eling, Wymondham and Birdbrook are no longer over. No parameter set can meet these, so they push the fit towards maximum mortality. A manor's tenants likely lived across several settlements, so one settlement's population is too small a base.
+2. **Document types.** Unchanged (world-free). 38 entries are leets, frankpledges or portmoots, only 5 of them with deaths; the transcriber notes "Deaths likely not covered in the jurisdiction" on Pershore's portmoots. As exact zeros, or merged with a same-day court, they distort. Dropping them gives 300 Targets (122 / 88 / 90).
+3. **Dates against regnal years.** Unchanged (world-free). Several transcribed dates contradict the regnal year in the date text. Worst: Crowham "E3 23 Peter and Paul" is dated 29/06/1348 (17 deaths; E3 23 is 1349). Also Hillington (rows 138, 141), Crowham 377, Clare Honour 101, Brancaster 73, Aldham 308, Sevenhampton 275. Reading all eight by regnal year gives 309 Targets.
+4. **Two rolls, one Region. Gone as a matching problem.** Chilton (S019543) and Clare Honour (S019542) now match separate Regions; no Region has two manors. An honour court still covers more than one manor, so Clare Honour's single settlement under-states its base (as in rule 1).
 
 The 3 km matching rule, the 100-day threshold (set on all manors) and the cut-off all hold.
