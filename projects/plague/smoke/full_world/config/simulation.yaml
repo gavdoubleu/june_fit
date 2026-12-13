@@ -6,7 +6,7 @@ config_paths:
   activity_preferences_file: configs/config_plague_full_smoke/activity_preferences.yaml
   compartmental_model_sidecar: configs/config_plague_full_smoke/rats_plugin_sidecar.yaml
   calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
-  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_events.csv
+  calendar_events_file: configs/config_plague_full_smoke/calendar_events_no_unhosted_lodging.csv
   contact_matrices_file: configs/config_plague_full_smoke/contact_matrices.yaml
   coordinated_encounters_file: configs/config_plague_full_smoke/coordinated_encounters.yaml
   disease_file: configs/config_plague_full_smoke/disease_plague.yaml

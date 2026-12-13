@@ -6,7 +6,7 @@ For [Smoke-run the rat-coupled config on the full world](https://github.com/gavd
 
 - JUNE2 pin `sticky-venues-port` `a5fe82d` (`../JUNE2-sticky/build-sim/disease_sim`), serial.
 - World: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (3.57 M people) and its calendar CSVs.
-- Config: `config/` here, a copy of `JUNE2-sticky/configs/config_plague_full_smoke/` (untracked in JUNE2). Base: [visit schedules config](../visits/). Diff: `config.diff`. Window 1348-06-01 → 1350-03-01.
+- Config: `config/` here, as used by the full runs; copy to `JUNE2-sticky/configs/config_plague_full_smoke/` and set `end_date` and the rats `output.directory` per run. Base: [visit schedules config](../visits/). Diff: `config.diff`. Window 1348-06-01 → 1350-03-01.
 - Rats plugin: Rats `a6aa897` plus uncommitted `stepper.cpp` edit (zero states below 1e-30), rebuilt in `Rats/Simulation/cpp/build-claudepp/` against the **claudepp** HDF5 1.14 and yaml-cpp, because `disease_sim` links those. The `build/` plugin links june2 HDF5 (`.so.320`): a mismatch.
 
 ## Changes from the visits config
@@ -18,6 +18,7 @@ For [Smoke-run the rat-coupled config on the full world](https://github.com/gavd
 | `rats_plugin.yaml` | from `data/rat-network/` (round-down 0.5), plus `stochastic_flea_infection: true` (as `fitted_3`); absolute input paths; `output.directory` per run (`<run_id>` is a placeholder) |
 | `init_config.yaml` | from `data/rat-network/` (seed node 360638) |
 | `policies.yaml` | `freeze_traveller_when_sick` restored, selector `properties.num_travel_days` |
+| `calendar_events_no_unhosted_lodging.csv` | lay-subsidies `calendar_events.csv` minus the 11 in-window `Fair_lodging` events without a guest_house; `calendar_events_file` points here (as the full runs). Month-1 run used the original |
 | `bulk_seeds_plague.csv` | `TEMP005602` → `S006617` (Weymouth) |
 
 ## Start-up venue check

@@ -1,6 +1,6 @@
-diff -ru ../visits/config/bulk_seeds_plague.csv config/bulk_seeds_plague.csv
---- ../visits/config/bulk_seeds_plague.csv	2026-12-13 00:39:35.663816730 +0000
-+++ config/bulk_seeds_plague.csv	2026-12-13 00:39:45.108844509 +0000
+diff -ru visits/config/bulk_seeds_plague.csv full_world/config/bulk_seeds_plague.csv
+--- visits/config/bulk_seeds_plague.csv	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/bulk_seeds_plague.csv	2026-12-13 00:39:45.108844509 +0000
 @@ -1,7 +1,7 @@
  name,date,type,geo_level,geo_unit,trajectory_key,start_symptom,cases,filter.id
  # bubonic_seed,1348-09-03 08:00,exact,County,DURHAM,,exposed,1000,
@@ -10,9 +10,10 @@ diff -ru ../visits/config/bulk_seeds_plague.csv config/bulk_seeds_plague.csv
  # pneumonic_seed,1348-01-02 08:00,exact,MBD_Temp_ID,TEMP003582,pneumonic_perished,pneumonia,3,,,18-60
  # bubonic_seed_chills,1348-01-03 08:00,exact,MBD_Temp_ID,TEMP003582,bubonic_perished,exposed,4,,,18-60
  # cases_per_capita,filter.properties.ethnicity,filter.sex,filter.age_groups,
-diff -ru ../visits/config/coordinated_encounters.yaml config/coordinated_encounters.yaml
---- ../visits/config/coordinated_encounters.yaml	2026-12-13 00:39:35.663816730 +0000
-+++ config/coordinated_encounters.yaml	2026-12-13 00:39:45.108907890 +0000
+Only in full_world/config: calendar_events_no_unhosted_lodging.csv
+diff -ru visits/config/coordinated_encounters.yaml full_world/config/coordinated_encounters.yaml
+--- visits/config/coordinated_encounters.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/coordinated_encounters.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -5,11 +5,11 @@
      # Per-schedule daily proposal rates for social_contacts_local/_near: see
      # social_contacts_local_rates.csv for the blended-rate derivation.
@@ -27,9 +28,9 @@ diff -ru ../visits/config/coordinated_encounters.yaml config/coordinated_encount
        rate_column: "social_contacts_near_rate"
        rate_unit: "per_day"
      # Budget-only: at most one medium visit (day or overnight) proposed per
-diff -ru ../visits/config/infection_seeds.yaml config/infection_seeds.yaml
---- ../visits/config/infection_seeds.yaml	2026-12-13 00:39:35.664701625 +0000
-+++ config/infection_seeds.yaml	2026-12-13 00:39:45.108907890 +0000
+diff -ru visits/config/infection_seeds.yaml full_world/config/infection_seeds.yaml
+--- visits/config/infection_seeds.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/infection_seeds.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -26,5 +26,5 @@
  #        "TEMP003582": [10]
  #       "TEMP005602": [10]
@@ -38,9 +39,9 @@ diff -ru ../visits/config/infection_seeds.yaml config/infection_seeds.yaml
 +bulk_csv: "configs/config_plague_full_smoke/bulk_seeds_plague.csv"
  # config/bulk_seeds.csv"
 \ No newline at end of file
-diff -ru ../visits/config/init_config.yaml config/init_config.yaml
---- ../visits/config/init_config.yaml	2026-12-13 00:39:35.664701625 +0000
-+++ config/init_config.yaml	2026-12-13 00:39:45.108907890 +0000
+diff -ru visits/config/init_config.yaml full_world/config/init_config.yaml
+--- visits/config/init_config.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/init_config.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -9,6 +9,6 @@
  # Hosted flea compartments (HXY) are class totals. Unless overridden here,
  # HSS/HSI/HSR = fleas_per_rat x RS/RI/RR, using the overridden rat counts.
@@ -51,9 +52,9 @@ diff -ru ../visits/config/init_config.yaml config/init_config.yaml
 +  RI: 10.0
 +  HII: 1.0   # infectious fleas on infected rats, total (0.1 per rat x 10 rats)
 +  FI: 10.0
-diff -ru ../visits/config/policies.yaml config/policies.yaml
---- ../visits/config/policies.yaml	2026-12-13 00:39:35.664701625 +0000
-+++ config/policies.yaml	2026-12-13 00:39:45.108907890 +0000
+diff -ru visits/config/policies.yaml full_world/config/policies.yaml
+--- visits/config/policies.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/policies.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -19,9 +19,18 @@
  
    symptom_policies:
@@ -76,9 +77,9 @@ diff -ru ../visits/config/policies.yaml config/policies.yaml
  
      - name: "isolate_when_severe"
  
-diff -ru ../visits/config/rats_plugin_sidecar.yaml config/rats_plugin_sidecar.yaml
---- ../visits/config/rats_plugin_sidecar.yaml	2026-12-13 00:39:35.664701625 +0000
-+++ config/rats_plugin_sidecar.yaml	2026-12-13 00:39:45.108907890 +0000
+diff -ru visits/config/rats_plugin_sidecar.yaml full_world/config/rats_plugin_sidecar.yaml
+--- visits/config/rats_plugin_sidecar.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/rats_plugin_sidecar.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -12,10 +12,10 @@
      values:
      - 0.000637251810132205
@@ -93,9 +94,9 @@ diff -ru ../visits/config/rats_plugin_sidecar.yaml config/rats_plugin_sidecar.ya
 -plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build/libplague_rats_june_plugin.so
 +model_config_path: configs/config_plague_full_smoke/rats_plugin.yaml
 +plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build-claudepp/libplague_rats_june_plugin.so
-diff -ru ../visits/config/rats_plugin.yaml config/rats_plugin.yaml
---- ../visits/config/rats_plugin.yaml	2026-12-13 00:39:35.664701625 +0000
-+++ config/rats_plugin.yaml	2026-12-13 00:39:45.112712704 +0000
+diff -ru visits/config/rats_plugin.yaml full_world/config/rats_plugin.yaml
+--- visits/config/rats_plugin.yaml	2026-12-13 00:54:09.435893234 +0000
++++ full_world/config/rats_plugin.yaml	2026-12-13 00:39:45.112712704 +0000
 @@ -1,17 +1,17 @@
 -# Rats ODE config for the rat-coupled plague smoke run.
 +# Rats ODE config for the full-world rat-coupled smoke run (lay-subsidies world).
@@ -128,9 +129,9 @@ diff -ru ../visits/config/rats_plugin.yaml config/rats_plugin.yaml
  
  ode_params:
    # Transmission
-diff -ru ../visits/config/schedules.yaml config/schedules.yaml
---- ../visits/config/schedules.yaml	2026-12-13 00:39:35.666701597 +0000
-+++ config/schedules.yaml	2026-12-13 00:39:45.108907890 +0000
+diff -ru visits/config/schedules.yaml full_world/config/schedules.yaml
+--- visits/config/schedules.yaml	2026-12-13 00:54:09.437497118 +0000
++++ full_world/config/schedules.yaml	2026-12-13 00:39:45.108907890 +0000
 @@ -30,7 +30,7 @@
  default_schedule_type: "standard_worker"
  
@@ -140,9 +141,9 @@ diff -ru ../visits/config/schedules.yaml config/schedules.yaml
  
  # ============================================================================
  # TEMPORARY SCHEDULES
-diff -ru ../visits/config/simulation.yaml config/simulation.yaml
---- ../visits/config/simulation.yaml	2026-12-13 00:39:35.667701582 +0000
-+++ config/simulation.yaml	2026-12-13 00:39:45.110566460 +0000
+diff -ru visits/config/simulation.yaml full_world/config/simulation.yaml
+--- visits/config/simulation.yaml	2026-12-13 00:54:09.437497118 +0000
++++ full_world/config/simulation.yaml	2026-12-13 12:38:05.498114461 +0000
 @@ -1,21 +1,22 @@
  time:
    start_date: "1348-06-01"
@@ -154,7 +155,7 @@ diff -ru ../visits/config/simulation.yaml config/simulation.yaml
 +  activity_preferences_file: configs/config_plague_full_smoke/activity_preferences.yaml
 +  compartmental_model_sidecar: configs/config_plague_full_smoke/rats_plugin_sidecar.yaml
    calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
-   calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_events.csv
+-  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_events.csv
 -  contact_matrices_file: configs/config_plague_visits/contact_matrices.yaml
 -  coordinated_encounters_file: configs/config_plague_visits/coordinated_encounters.yaml
 -  disease_file: configs/config_plague_visits/disease_plague.yaml
@@ -165,6 +166,7 @@ diff -ru ../visits/config/simulation.yaml config/simulation.yaml
 -  policies_file: configs/config_plague_visits/policies.yaml
 -  schedules_file: configs/config_plague_visits/schedules.yaml
 -  vaccines_file: configs/config_plague_visits/vaccines.yaml
++  calendar_events_file: configs/config_plague_full_smoke/calendar_events_no_unhosted_lodging.csv
 +  contact_matrices_file: configs/config_plague_full_smoke/contact_matrices.yaml
 +  coordinated_encounters_file: configs/config_plague_full_smoke/coordinated_encounters.yaml
 +  disease_file: configs/config_plague_full_smoke/disease_plague.yaml
