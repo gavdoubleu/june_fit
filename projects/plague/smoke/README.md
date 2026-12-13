@@ -1,5 +1,7 @@
 # Plague local smoke run
 
+> **Stale: southwest world.** Historical record only. Configs, seeds (`TEMP005602`) and outputs here belong to `Medieval/world_state_medieval_with_fairs_southwest.h5`; do not score or run against the lay-subsidies world. Current runs: [`full_world/`](full_world/README.md).
+
 Answers [Smoke-run the plague config locally on the southwest world](https://github.com/gavdoubleu/june_fit/issues/40). Run 2026-12-10.
 
 ## What ran
@@ -60,7 +62,7 @@ Seed noise, first look: totals differ by 1–2 % between the two seeds. One pair
 ## Outputs
 
 - Full runs (gitignored, local): `data/plague_smoke/seed1348/`, `seed1349/`, each with `simulation_events.h5`, `manifest.yaml`, the config snapshot, the run log and `/usr/bin/time -v` output.
-- Fixture (in git): `fixture/seed<N>_slim.h5`, ~3 MB each. Same file minus `/lookups/population_networks`.
+- Fixture: `fixture/seed<N>_slim.h5`, ~3 MB each, same file minus `/lookups/population_networks`. Removed (stale world); in git history before the plague branch merge.
 
 `/lookups/population_networks` is 21 MB of the 24 MB, written for every run with no config switch. A JUNE2 suggestion: an `output.save_population_networks` flag.
 
