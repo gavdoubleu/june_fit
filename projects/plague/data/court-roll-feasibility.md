@@ -1,6 +1,6 @@
 # Court roll counts against Region population
 
-**Applied** in [Apply the decided Court roll rules to the lay-subsidies Targets](https://github.com/gavdoubleu/june_fit/issues/67): 302 Targets (121 / 88 / 93) at 77 manors; see [court-roll-windows.md](court-roll-windows.md). Figures below are from the 310 Targets before the rules.
+**Applied** in [Apply the decided Court roll rules to the lay-subsidies Targets](https://github.com/gavdoubleu/june_fit/issues/67): 302 Targets (121 / 88 / 93) at 77 manors (now 287 scored at 76: the Evaluator leaves out windows outside [run start, Data cut-off], rules 7 and 12); see [court-roll-windows.md](court-roll-windows.md). Figures below are from the 310 Targets before the rules.
 
 Part of [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60), rule 1. World: lay-subsidies (`world_state_medieval_with_fairs_full.h5`). Targets: [court-roll-targets.csv](court-roll-targets.csv), cut-off 1350-01-30. Recorded deaths per manor are summed over its Targets. Overlapping lower-bound windows make this a slight overcount.
 

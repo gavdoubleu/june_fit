@@ -16,12 +16,12 @@ Source: `~/Documents/Black_Death/Analyse_events/data/df_total_clean.csv` (437 en
 4. **Vague dates** (regnal year only, or one of several feasts): lower bound over the widest possible window. End = latest possible date; start = last exactly dated court before the earliest possible date. Regnal year E3 *n* runs 25 Jan (1326 + *n*) to 24 Jan (1327 + *n*). Vague courts never start another entry's window.
 5. **Same-day courts** of one manor: merged into one entry, count = the largest, lower bound only (overlap of the lists unknown; the largest is always a valid bound).
 6. **Missing count:** no entry, but an exactly dated court still starts the next window.
-7. **Data cut-off:** an entry whose window ends after it is dropped. Cutting the window short is invalid: simulated deaths in a shorter window may fall below the recorded count.
+7. **Data cut-off:** an entry whose window ends after it stays in the Target files, and the Evaluator leaves it out at scoring, using the Data cut-off on the evaluate command (cost method requirement 21). Cutting the window short is invalid: simulated deaths in a shorter window may fall below the recorded count.
 8. **Zero-count lower-bound-only entries** are left out of the Targets: they always score 0 and would only pad the observation count. They still start windows. Zero-count interval entries are kept: their upper side is informative.
 9. **Counts** are "Total Deaths" as transcribed (repeats already excluded). Damage level is ignored: a count left in by the transcriber is taken as usable. Transcribed dates are taken as read, even where they contradict the regnal year in the date text (queries passed to the transcriber).
 10. **Document types.** Pure leets, frankpledges, portmoots and views with frankpledge with no deaths (0 or missing) are ignored entirely: no Target, and they neither start nor end a window. A zero there reflects the court's scope. With deaths > 0 they are normal entries. Mixed types (court with view, court and leet, frankpledge with court) are courts.
 11. **No date at all** (not even a year): not a Target, but it could fall in any window of its manor, so every other entry of that manor is lower bound only.
-12. **Run start:** entries whose window ends before the run start stay in the Target files. The Evaluator leaves them out at scoring, using the run's `start_date` (cost method requirement 21), so they need no rebuild if the run start changes. No simulated death can reach them for shifts ≥ 0, so they would only add a fixed floor penalty and pull the shift towards −30. Their counts also come before the plague arrived. On the run start 1348-06-01 this leaves out 15 Targets (28 recorded deaths: 11 interval, 1 exact, 3 lower bound), from Beckham's 1345-09-08 to Brancaster's 1348-05-29; the largest is Tottenham's 7 deaths to 1348-05-04. South Hanning then has no scored Target. Windows that start before the run start but end after it are scored.
+12. **Run start:** an entry whose window ends before the run start also stays in the Target files, and the Evaluator leaves it out at scoring, using the run's `start_date` (cost method requirement 21). Both ends of the window are then handled in one place, and changing the run start or the cut-off needs no rebuild. No simulated death can reach them for shifts ≥ 0, so they would only add a fixed floor penalty and pull the shift towards −30. Their counts also come before the plague arrived. On the run start 1348-06-01 this leaves out 15 Targets (28 recorded deaths: 11 interval, 1 exact, 3 lower bound), from Beckham's 1345-09-08 to Brancaster's 1348-05-29; the largest is Tottenham's 7 deaths to 1348-05-04. South Hanning then has no scored Target. Windows that start before the run start but end after it are scored.
 
 ## Why 100 days
 
@@ -33,18 +33,18 @@ Gaps between consecutive exactly dated courts of the same manor, all manors (276
 
 A lost court could sit anywhere in a long gap, so only deaths shortly before the court are surely in its count. Gaps ≤ 14 d are 7 % of all gaps, ≤ 21 d 16 %, ≤ 28 d 27 %: a lost court within about three weeks is plausible, beyond about five weeks rare. The taper is smooth so the score is smooth in the Day-0 shift. The empirical gap survival function was rejected as w: surviving gaps are inflated by lost courts (w(90) ≈ 0.3 would charge deaths three months back).
 
-## Lay-subsidies world result (cut-off 1350-01-30)
+## Lay-subsidies world result (scored: run start 1348-06-01, cut-off 1350-01-30)
 
-World: `~/Documents/MAY2/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (20,733 Regions, 3.57 M people). [build_court_roll_windows.py](build_court_roll_windows.py) (needs pandas) builds the world-free windows [court-roll-windows.csv](court-roll-windows.csv) from `df_total_clean.csv`; `source_rows` gives each entry's source rows. [match_targets.py](match_targets.py) (needs h5py, scipy) matches them to the world and writes [court-roll-targets.csv](court-roll-targets.csv) (one row per Target, with `region_names` (";"-joined, matched Region first), `base_population`, `base_radius_km`) and [priest-death-targets.csv](priest-death-targets.csv). With `--old-rules` (rule 10 off) the builder reproduces the previous 310 windows exactly.
+World: `~/Documents/MAY2/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (20,733 Regions, 3.57 M people). [build_court_roll_windows.py](build_court_roll_windows.py) (needs pandas) builds the world-free windows [court-roll-windows.csv](court-roll-windows.csv) from `df_total_clean.csv`; `source_rows` gives each entry's source rows. [match_targets.py](match_targets.py) (needs h5py, scipy) matches them to the world and writes [court-roll-targets.csv](court-roll-targets.csv) (one row per Target, with `region_names` (";"-joined, matched Region first), `base_population`, `base_radius_km`) and [priest-death-targets.csv](priest-death-targets.csv). With `--old-rules` (rule 10 off) the builder reproduced the previous 310 windows exactly; now that the files keep dates outside the scored window, it gives 336.
 
 **Regions are matched by latitude and longitude, not by name.** Names are `S`/`R` + number now, not `TEMPnnnnnn`, and the world builder's `temp_to_s_lookup.csv` covers only 2,552 of the old ids (it misses 74 of the 91 manors' old Regions).
 
-| | Southwest | 9 July world | Lay-subsidies, old rules | Lay-subsidies, rules 1–11 |
-|---|---|---|---|---|
-| Manors with Targets | 6 | 84 (83 Regions) | 84 (84 Regions) | **77 (78 Regions)** |
-| Targets | 17 | 310 | 310 | **302** |
-| Exact / interval / lower bound only | 3 / 8 / 6 | 118 / 94 / 98 | 118 / 94 / 98 | **121 / 88 / 93** |
-| Recorded deaths | 198 | 2,447 | 2,447 | 2,447 |
+| | Southwest | 9 July world | Lay-subsidies, old rules | Lay-subsidies, rules 1–11 | Lay-subsidies, rules 1–12: in file | scored |
+|---|---|---|---|---|---|---|
+| Manors with Targets | 6 | 84 (83 Regions) | 84 (84 Regions) | 77 (78 Regions) | 77 | **76 (77 Regions)** |
+| Targets | 17 | 310 | 310 | 302 | 327 | **287** |
+| Exact / interval / lower bound only | 3 / 8 / 6 | 118 / 94 / 98 | 118 / 94 / 98 | 121 / 88 / 93 | 126 / 100 / 101 | **120 / 77 / 90** |
+| Recorded deaths | 198 | 2,447 | 2,447 | 2,447 | 2,494 | **2,419** |
 
 All 91 located manors match within 3 km (worst 0.05 km): the new world has a settlement at each manor's site.
 
@@ -52,17 +52,17 @@ What rules 1 and 10 changed:
 - **Manor base:** only Alciston grows: S020771 (101) + S020754 at 1.39 km (355) = 456 people against 109 recorded deaths. Every other base is its matched Region. No single Target exceeds its base's population; the highest manor is Pleshey (39 deaths, 39 people).
 - **Document types:** 40 entries are pure types; 7 have deaths (Eling 19 and 1, Heacham 7, Gutesden 5 (no location), Becham 1, Sutton 1, Alciston 1). Of the 33 without, 28 belong to located manors and are now ignored. 9 manors lose all their Targets (Warboys, Wistow, Over, erton, Borwell and four Finchingfield leet townships: each had only a zero-count leet as an interval Target). Thursfield and Houghton gain one (a 0-death court no longer merged with a same-day leet, so now an interval Target). Brancaster's 1348-06-29 and 1349-06-29 courts, Shitlyngton's, Alciston's and Wartling's 1349-04-23 courts and Birdbrook's 1349-07-20 court are no longer merged with a leet or frankpledge, so they become exact or interval. Aldham's and Pershore's windows lengthen, since their frankpledge and portmoots no longer start windows. Aldham and Wartling each lose a zero-count frankpledge Target.
 
-Of 437 entries, 310 make up the 302 Targets (7 Targets merge 15 same-day entries). The other 127:
+Of 437 entries, 335 make up the 327 Targets in the file (7 Targets merge 15 same-day entries). The other 102:
 
 | Reason | Entries |
 |---|---|
-| Zero-count lower bound only (rule 8) | 46 |
+| Zero-count lower bound only (rule 8) | 52 |
 | Pure type with no deaths (rule 10) | 28 |
-| Past the cut-off, exactly dated | 24 |
 | No location (`MDR_ID` "X") | 8 |
 | No date at all (rule 11) | 7 |
 | Missing count | 7 |
-| Vague window ends past the cut-off | 7 |
+
+The Evaluator leaves out 40 of the 327 at scoring: 25 ending past the cut-off (rule 7; 5 exact, 12 interval, 8 lower bound) and 15 ending before the run start (rule 12).
 
 Undated courts: Chilton (45, 46), Wymondham (54), Bishops Tachbrook (82), Monkspath (85), Heacham (130), Runton Haynes (214). Ignoring them instead would give more exact and interval Targets.
 
@@ -74,7 +74,7 @@ Reading of the rules where the southwest had no case:
 
 ### Priest deaths
 
-4,902 records, all in the world. Dropped: 15 "collated by lapse" (marked only in the raw file `Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv`; matched by place name and institution date), 9 with institution before presentation, **3 past the cut-off** (latest 1350-05-11). Leaves **4,875 at 3,455 Regions** (3,429 on the 9 July world): 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start. Each carries its reference date and type (presentation, else institution, else death).
+4,902 records, all in the world. Dropped: 15 "collated by lapse" (marked only in the raw file `Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv`; matched by place name and institution date), 9 with institution before presentation. Leaves 4,878 in the file; the Evaluator leaves out **3 past the cut-off** (latest 1350-05-11) at scoring, so **4,875 at 3,455 Regions** are scored (3,429 on the 9 July world): 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start. Each carries its reference date and type (presentation, else institution, else death).
 
 Each record is matched to its nearest Region: median 0.09 km, 2 over 3 km (worst 3.34 km), none over 4 km. The file's `MBD_Temp_ID` (wrong for 122 kept records on the 9 July world, latitude and longitude swapped in the matching notebook) is not used, so that fix is done.
 
