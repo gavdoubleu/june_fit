@@ -1,0 +1,225 @@
+# Rat-coupled smoke copy of config_plague_fitted_3.
+# rat_flea_bite and compartmental_deposition rows copy each type's animal_bite matrix:
+# every mode of a venue type must declare the same bins. Uptake FOI comes from the
+# rats sidecar and does not read these contacts.
+# default_contacts (unknown key) -> allow_default_matrix: true.
+default_contacts_matrix:
+  beta: 1.0
+  bins:
+  - all
+  contacts:
+  - - 1.0
+allow_default_matrix: true
+contact_matrices:
+  household:
+    modes:
+      animal_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.0
+      respiratory:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.0
+      rat_flea_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.0
+      compartmental_deposition:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.0
+  church:
+    modes:
+      animal_bite:
+        beta: 0.1
+        bins:
+        - male
+        - female
+        contacts:
+        - - 1.0
+          - 0.2
+        - - 0.2
+          - 1.0
+      respiratory:
+        beta: 0.1
+        bins:
+        - male
+        - female
+        contacts:
+        - - 1.0
+          - 0.5
+        - - 0.5
+          - 1.0
+      rat_flea_bite:
+        beta: 0.1
+        bins:
+        - male
+        - female
+        contacts:
+        - - 1.0
+          - 0.2
+        - - 0.2
+          - 1.0
+      compartmental_deposition:
+        beta: 0.1
+        bins:
+        - male
+        - female
+        contacts:
+        - - 1.0
+          - 0.2
+        - - 0.2
+          - 1.0
+  fair:
+    modes:
+      animal_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+      respiratory:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 2.0
+      rat_flea_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+      compartmental_deposition:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+  market:
+    modes:
+      animal_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+      respiratory:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 2.0
+      rat_flea_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+      compartmental_deposition:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.5
+  guest_house:
+    modes:
+      animal_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.2
+      respiratory:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 0.8
+      rat_flea_bite:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.2
+      compartmental_deposition:
+        beta: 1.0
+        bins:
+        - all
+        contacts:
+        - - 1.2
+  land:
+    modes:
+      animal_bite:
+        beta: 1.0
+        bins:
+        - 0-12
+        - male
+        - female
+        contacts:
+        - - 0.33
+          - 0.13
+          - 0.13
+        - - 0.13
+          - 0.23
+          - 0.13
+        - - 0.13
+          - 0.13
+          - 0.23
+      respiratory:
+        beta: 1.0
+        bins:
+        - 0-12
+        - male
+        - female
+        contacts:
+        - - 0.23
+          - 0.05
+          - 0.05
+        - - 0.05
+          - 0.05
+          - 0.05
+        - - 0.05
+          - 0.05
+          - 0.13
+      rat_flea_bite:
+        beta: 1.0
+        bins:
+        - 0-12
+        - male
+        - female
+        contacts:
+        - - 0.33
+          - 0.13
+          - 0.13
+        - - 0.13
+          - 0.23
+          - 0.13
+        - - 0.13
+          - 0.13
+          - 0.23
+      compartmental_deposition:
+        beta: 1.0
+        bins:
+        - 0-12
+        - male
+        - female
+        contacts:
+        - - 0.33
+          - 0.13
+          - 0.13
+        - - 0.13
+          - 0.23
+          - 0.13
+        - - 0.13
+          - 0.13
+          - 0.23

@@ -1,0 +1,1140 @@
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/activity_preferences.yaml config_plague_rats_smoke/activity_preferences.yaml
+--- config_plague_fitted_3/activity_preferences.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/activity_preferences.yaml	2026-12-10 12:08:55.141989719 +0000
+@@ -1,71 +1,2 @@
+-# Activity Preference Profiles
+-# ----------------------------
+-# These weights control WHICH venue category a person chooses when
+-# they have multiple options for a specific activity.
+-
+-profiles:
+-  # ---------------------------------------------------------
+-  # LEISURE PREFERENCES
+-  # ---------------------------------------------------------
+-  
+-  # 1. Young Adult Males: High preference for Gym and Pub
+-  - name: "Young Males (Leisure)"
+-    activity: "leisure"
+-    priority: 10
+-    selection:
+-      - property: "age"
+-        operator: "<"
+-        value: 30
+-      - property: "sex"
+-        operator: "=="
+-        value: "M"
+-    weights:
+-      gym: 5.0
+-      pub: 3.0
+-      cinema: 2.0
+-      grocery: 0.5
+-
+-  # 2. Young Adult Females: High preference for Gym and Cinema
+-  - name: "Young Females (Leisure)"
+-    activity: "leisure"
+-    priority: 10
+-    selection:
+-      - property: "age"
+-        operator: "<"
+-        value: 30
+-      - property: "sex"
+-        operator: "=="
+-        value: "F"
+-    weights:
+-      gym: 4.0
+-      cinema: 4.0
+-      pub: 2.0
+-      grocery: 1.0
+-
+-  # 3. Seniors: High preference for Groceries and Cinema, low Gym
+-  - name: "Seniors (Leisure)"
+-    activity: "leisure"
+-    priority: 5
+-    selection:
+-      - property: "age"
+-        operator: ">"
+-        value: 65
+-    weights:
+-      grocery: 5.0
+-      cinema: 3.0
+-      pub: 1.0
+-      gym: 0.1
+-
+-  # ---------------------------------------------------------
+-  # DEFAULT / FALLBACK
+-  # ---------------------------------------------------------
+-  - name: "Default"
+-    activity: "" # Empty means applies to ALL activities if no higher priority match
+-    priority: 0
+-    selection: [] 
+-    weights:
+-      pub: 1.0
+-      cinema: 1.0
+-      gym: 1.0
+-      grocery: 1.0
+-      residence: 1.0
++# Smoke copy: modern template profiles (leisure, gym, pub) removed; the medieval world has none of them.
++profiles: []
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/contact_matrices.yaml config_plague_rats_smoke/contact_matrices.yaml
+--- config_plague_fitted_3/contact_matrices.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/contact_matrices.yaml	2026-12-10 12:10:34.764499647 +0000
+@@ -1,112 +1,225 @@
+-# Contact matrices for plague simulation
+-#
+-# Two venue types: household, land
+-# Two transmission modes: animal_bite (flea/rat vector), respiratory (droplet)
+-#
+-# Each ContactMatrix entry contains:
+-#   bins     - subset names (single bin "all" used here)
+-#   contacts - mean contacts per delta_t; enters force-of-infection as:
+-#              Omega = delta_t * C / N_bin
+-#
+-
+-# ── Fallback matrix ───────────────────────────────────────────────────────────
+-# Used whenever a (venue, mode) pair has no explicit entry.
+-# Required — the simulation exits if this is absent and a fallback is needed.
++# Rat-coupled smoke copy of config_plague_fitted_3.
++# rat_flea_bite and compartmental_deposition rows copy each type's animal_bite matrix:
++# every mode of a venue type must declare the same bins. Uptake FOI comes from the
++# rats sidecar and does not read these contacts.
++# default_contacts (unknown key) -> allow_default_matrix: true.
+ default_contacts_matrix:
+   beta: 1.0
+-  bins: ["all"]
+-  contacts: [[1.0]]
+-
+-default_contacts: 1.0
+-
+-# ── Per-venue, per-mode matrices ──────────────────────────────────────────────
++  bins:
++  - all
++  contacts:
++  - - 1.0
++allow_default_matrix: true
+ contact_matrices:
+-
+   household:
+     modes:
+       animal_bite:
+-        # Rats nest in thatch roofs and walls; fleas are endemic in medieval homes.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[1.0]]
+-
++        bins:
++        - all
++        contacts:
++        - - 1.0
+       respiratory:
+-        # Household members share a small, poorly ventilated space.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[1.0]]
+-
++        bins:
++        - all
++        contacts:
++        - - 1.0
++      rat_flea_bite:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 1.0
++      compartmental_deposition:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 1.0
+   church:
+     modes:
+       animal_bite:
+         beta: 0.1
+-        bins: ["male", "female"]
++        bins:
++        - male
++        - female
+         contacts:
+-          - [1.0, 0.2]
+-          - [0.2, 1.0]
++        - - 1.0
++          - 0.2
++        - - 0.2
++          - 1.0
+       respiratory:
+         beta: 0.1
+-        bins: ["male", "female"]
++        bins:
++        - male
++        - female
++        contacts:
++        - - 1.0
++          - 0.5
++        - - 0.5
++          - 1.0
++      rat_flea_bite:
++        beta: 0.1
++        bins:
++        - male
++        - female
+         contacts:
+-          - [1.0, 0.5]
+-          - [0.5, 1.0]
+-
++        - - 1.0
++          - 0.2
++        - - 0.2
++          - 1.0
++      compartmental_deposition:
++        beta: 0.1
++        bins:
++        - male
++        - female
++        contacts:
++        - - 1.0
++          - 0.2
++        - - 0.2
++          - 1.0
+   fair:
+     modes:
+       animal_bite:
+-        # Livestock and vermin present at market; lower exposure than household.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[0.5]]
++        bins:
++        - all
++        contacts:
++        - - 0.5
+       respiratory:
+-        # Dense crowds; higher contact rate than church or household.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[2.0]]
+-
++        bins:
++        - all
++        contacts:
++        - - 2.0
++      rat_flea_bite:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 0.5
++      compartmental_deposition:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 0.5
+   market:
+     modes:
+       animal_bite:
+-        # Same crowd/livestock exposure as fair; smaller, more frequent event.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[0.5]]
++        bins:
++        - all
++        contacts:
++        - - 0.5
+       respiratory:
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[2.0]]
+-
++        bins:
++        - all
++        contacts:
++        - - 2.0
++      rat_flea_bite:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 0.5
++      compartmental_deposition:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 0.5
+   guest_house:
+     modes:
+       animal_bite:
+-        # Rat-infested taverns and inns; higher exposure than household.
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[1.2]]
++        bins:
++        - all
++        contacts:
++        - - 1.2
+       respiratory:
+-        # Shared rooms; slightly lower than household (not family).
+         beta: 1.0
+-        bins: ["all"]
+-        contacts: [[0.8]]
+-
++        bins:
++        - all
++        contacts:
++        - - 0.8
++      rat_flea_bite:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 1.2
++      compartmental_deposition:
++        beta: 1.0
++        bins:
++        - all
++        contacts:
++        - - 1.2
+   land:
+     modes:
+       animal_bite:
+-        # Rats present in grain stores and open fields; exposure during working hours.
+         beta: 1.0
+-        bins: ["0-12", "male", "female"]
++        bins:
++        - 0-12
++        - male
++        - female
+         contacts:
+-          - [0.33, 0.13, 0.13]
+-          - [0.13, 0.23, 0.13]
+-          - [0.13, 0.13, 0.23]
+-
++        - - 0.33
++          - 0.13
++          - 0.13
++        - - 0.13
++          - 0.23
++          - 0.13
++        - - 0.13
++          - 0.13
++          - 0.23
+       respiratory:
+-        # Outdoor work gives more space; respiratory spread is lower than indoors.
+         beta: 1.0
+-        bins: ["0-12", "male", "female"]
++        bins:
++        - 0-12
++        - male
++        - female
++        contacts:
++        - - 0.23
++          - 0.05
++          - 0.05
++        - - 0.05
++          - 0.05
++          - 0.05
++        - - 0.05
++          - 0.05
++          - 0.13
++      rat_flea_bite:
++        beta: 1.0
++        bins:
++        - 0-12
++        - male
++        - female
++        contacts:
++        - - 0.33
++          - 0.13
++          - 0.13
++        - - 0.13
++          - 0.23
++          - 0.13
++        - - 0.13
++          - 0.13
++          - 0.23
++      compartmental_deposition:
++        beta: 1.0
++        bins:
++        - 0-12
++        - male
++        - female
+         contacts:
+-          - [0.23, 0.05, 0.05]
+-          - [0.05, 0.05, 0.05]
+-          - [0.05, 0.05, 0.13]
+-
+-
++        - - 0.33
++          - 0.13
++          - 0.13
++        - - 0.13
++          - 0.23
++          - 0.13
++        - - 0.13
++          - 0.13
++          - 0.23
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/coordinated_encounters.yaml config_plague_rats_smoke/coordinated_encounters.yaml
+--- config_plague_fitted_3/coordinated_encounters.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/coordinated_encounters.yaml	2026-12-10 12:09:38.668262542 +0000
+@@ -1,22 +1,21 @@
+ coordinated_encounters:
+   enabled: true
+-  log_commitments: false
+ 
+   # Per-occupation daily proposal rates for social_contacts_med/_far — see
+   # social_contacts_travel_rates.csv for the blended-rate derivation.
+   frequency_groups:
+     social_contacts_med_rate:
+-      csv: "configs/config_plague/social_contacts_travel_rates.csv"
++      csv: "configs/config_plague_rats_smoke/social_contacts_travel_rates.csv"
+       rate_column: "social_contacts_med_rate"
+       rate_unit: "per_day"
+     # Per-occupation daily proposal rates for social_contacts_local/_near —
+     # see social_contacts_local_rates.csv for the blended-rate derivation.
+     social_contacts_local_rate:
+-      csv: "configs/config_plague/social_contacts_local_rates.csv"
++      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
+       rate_column: "social_contacts_local_rate"
+       rate_unit: "per_day"
+     social_contacts_near_rate:
+-      csv: "configs/config_plague/social_contacts_local_rates.csv"
++      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
+       rate_column: "social_contacts_near_rate"
+       rate_unit: "per_day"
+ 
+@@ -77,7 +76,6 @@
+       network: "social_contacts_med"
+       trigger_slots: ["social_contacts_med"]
+       allowed_venues: ["household","guest_house"]
+-      hop_schedule: "day_trip"
+       daily_max_distribution:
+         type: fixed
+         count: 1
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/disease_plague.yaml config_plague_rats_smoke/disease_plague.yaml
+--- config_plague_fitted_3/disease_plague.yaml	2026-07-23 11:09:35.926232074 +0100
++++ config_plague_rats_smoke/disease_plague.yaml	2026-12-10 12:08:50.575058028 +0000
+@@ -5,18 +5,12 @@
+   name: plague
+   outcome_rates_csv: ../../data/infection_outcome_rates_plague.csv
+   settings:
+-    default_lowest_stage: exposed
+     fatality_stage:
+     - name: perished
+     hospitalised_stage: []
+     intensive_care_stage: []
+-    max_mild_symptom_tag: null
+     recovered_stage:
+     - name: recovered
+-    severe_symptoms_stay_at_home_stage:
+-    - name: primary_pneumonic
+-    stay_at_home_stage:
+-    - name: bacteraemia
+   symptom_tags:
+   - name: recovered
+     value: -2
+@@ -180,34 +174,31 @@
+     mode: Stage-Driven
+     modes:
+     - name: animal_bite
+-      mode_transmissibility_multiplier: 0.001
++      mode_transmissibility_multiplier: 0.015
+     - name: respiratory
+-      mode_transmissibility_multiplier: 1.5
++      mode_transmissibility_multiplier: 0.05
+     - name: rat_flea_bite
+-      mode_transmissibility_multiplier: 2.223850239566419
++      mode_transmissibility_multiplier: 1.5
+       type: compartmental_uptake
+     - deposition_stages:
+         bacteraemia:
+           type: constant
+           value: 0.05
+-	  # 0.005044697564485084
+         secondary_pneumonic:
+           type: constant
+           value: 0.05
+-	  # 0.005044697564485084
+         buboes_and_fever:
+           type: constant
+           value: 0.05
+-	  #0.005044697564485084	  
+       name: compartmental_deposition
+       type: compartmental_deposition
+     stage_curves:
+       animal_bite:
+         bacteraemia:
+           type: constant
+-          value: 1.5426956773081408
++          value: 1.0
+         buboes_and_fever:
+-          end_value: 1.5426956773081408
++          end_value: 1.0
+           ramp_duration: 4.0
+           start_value: 0.0
+           type: linear_ramp
+@@ -218,12 +209,12 @@
+           type: constant
+           value: 0.0
+         primary_pneumonic:
+-          end_value: 0.6170782709232563
++          end_value: 0.4
+           ramp_duration: 1.0
+-          start_value: 0.30853913546162814
++          start_value: 0.2
+           type: linear_ramp
+         primary_pneumonic_onset:
+-          end_value: 0.30853913546162814
++          end_value: 0.2
+           ramp_duration: 2.0
+           start_value: 0.0
+           type: linear_ramp
+@@ -232,7 +223,7 @@
+           value: 0.0
+         secondary_pneumonic:
+           type: constant
+-          value: 1.5426956773081408
++          value: 1.0
+       respiratory:
+         bacteraemia:
+           type: constant
+@@ -248,9 +239,9 @@
+           value: 0.0
+         primary_pneumonic:
+           type: constant
+-          value: 0.02180308343608079
++          value: 1.0
+         primary_pneumonic_onset:
+-          end_value: 0.02180308343608079
++          end_value: 1.0
+           ramp_duration: 1.5
+           start_value: 0.0
+           type: linear_ramp
+@@ -259,4 +250,4 @@
+           value: 0.0
+         secondary_pneumonic:
+           type: constant
+-          value: 0.02180308343608079
++          value: 1.0
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/infection_seeds.yaml config_plague_rats_smoke/infection_seeds.yaml
+--- config_plague_fitted_3/infection_seeds.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/infection_seeds.yaml	2026-12-10 12:08:50.517058895 +0000
+@@ -2,7 +2,6 @@
+ # Controls how and when infections are introduced into the simulation
+ 
+ global_parameters:
+-  default_seed_past_infections: false
+   default_seed_strength: 1.0
+   base_cases_per_capita: 0.0002
+ 
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/init_config.yaml config_plague_rats_smoke/init_config.yaml
+--- config_plague_fitted_3/init_config.yaml	1970-01-01 01:00:00.000000000 +0100
++++ config_plague_rats_smoke/init_config.yaml	2026-12-10 12:12:04.471157889 +0000
+@@ -0,0 +1,14 @@
++rats_per_node: 25.0
++fleas_per_rat: 4.0
++seed_infected_frac: 0.0  # use seed_compartments below instead
++
++# Compartment values set at the seed node after DFE defaults.
++# Any compartment name valid in run.yaml can be used.
++# If RI or RR are specified without RS, RS is adjusted automatically
++# to conserve the total adult rat count.
++# Hosted flea compartments (HXY) are class totals. Unless overridden here,
++# HSS/HSI/HSR = fleas_per_rat x RS/RI/RR, using the overridden rat counts.
++seed_compartments:
++  RI: 5.0
++  HII: 0.5   # infectious fleas on infected rats, total (0.1 per rat x 5 rats)
++  FI: 5.0
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/output.yaml config_plague_rats_smoke/output.yaml
+--- config_plague_fitted_3/output.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/output.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,25 +0,0 @@
+-# Output configuration for HDF5 event files
+-
+-output:
+-  # HDF5 compression level (0-9)
+-  # 0 = no compression
+-  # 6 = balanced (recommended)
+-  # 9 = maximum compression (slower)
+-  compression_level: 6
+-
+-  # Person lookup table saving mode
+-  # "all"           = Save all people (original behavior, large files)
+-  # "infected_only" = Save only infected people (recommended, 95% smaller)
+-  # "none"          = Don't save person lookup table
+-  save_full_person_details: "infected_only"
+-
+-  # Population summary: minimal demographic data for all people
+-  # This provides denominators for attack rates while using minimal space
+-  # (~16 bytes per person vs ~228 bytes for full details)
+-  save_population_summary: true
+-
+-  # Person activities table saving mode
+-  # "all"           = Save all people's activities (very large)
+-  # "infected_only" = Save only infected people's activities (recommended)
+-  # "none"          = Don't save activities (smallest, recommended unless needed)
+-  save_person_activities: "none"
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/parallel.yaml config_plague_rats_smoke/parallel.yaml
+--- config_plague_fitted_3/parallel.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/parallel.yaml	2026-12-10 12:08:55.141989719 +0000
+@@ -1,53 +1,13 @@
+-# Parallel execution configuration for MPI domain decomposition
+-
++# MPI domain decomposition (smoke copy of config_plague_fitting_short).
++# communication and output blocks removed: unknown keys on slim-events-output.
+ parallel:
+-  # Enable parallel mode (requires MPI build)
+   enabled: true
+-
+-  # Geographic partitioning settings
+   partitioning:
+-    # Which geographic level to partition on (e.g., "SGU", "MGU", "LGU", "XLGU")
+-    # This should match the level used in your centroid/adjacency files
+     level: "County"
+-
+-    # Path to centroid file (CSV with columns: geo_unit,X,Y)
+     centroids_file: "data/domain_decomposition/plague/coord_county.csv"
+-
+-    # Path to adjacency graph file (JSON with geo_unit -> [neighbor_ids])
+     adjacency_file: "data/domain_decomposition/plague/county_adjacency_graph.json"
+-
+-    # METIS graph partitioning options
+     metis:
+-      # Allow up to X% population imbalance between domains
+-      imbalance_tolerance: 0.05  # 5% imbalance allowed
+-
+-  # Chunked loading settings (for memory efficiency)
++      imbalance_tolerance: 0.05
+   chunked_loading:
+-    # Load person metadata in chunks of N people (Stage 1)
+-    # Reduces peak memory during partitioning
+     person_metadata_chunk_size: 100000
+-
+-    # Load domain data in chunks of N geo_units (Stage 2, parallel mode)
+-    # Optimal for large-scale: 500 geo_units = ~100MB per chunk
+-    # For 180K geo_units: adjust based on memory (500-1000 recommended)
+     geo_unit_chunk_size: 1000
+-
+-  # MPI communication options
+-  communication:
+-    # Buffer size for MPI_Alltoallv (in MB)
+-    buffer_size_mb: 256
+-
+-  # Output and reporting
+-  output:
+-    # Save domain partition to file for visualization
+-    save_partition: true
+-    partition_file: "output/partition.json"
+-
+-    # Report load balance statistics at initialization
+-    report_load_balance: true
+-
+-    # Report communication statistics during simulation
+-    report_communication: false
+-
+-    # How often to report stats (in simulation days)
+-    report_interval_days: 1
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/performance.yaml config_plague_rats_smoke/performance.yaml
+--- config_plague_fitted_3/performance.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/performance.yaml	2026-12-10 12:08:55.141989719 +0000
+@@ -1,18 +1,6 @@
+-# Performance Optimization Configuration
+-# This file controls performance optimizations for the June epidemic simulation
+-
++# Performance configuration (smoke copy of config_plague_fitting_short).
++# precompute_schedules and track_active_infections_only removed: unknown keys on slim-events-output.
+ performance:
+-  # Enable schedule pre-computation (Phase 1 optimization)
+-  precompute_schedules: true
+-
+-  # Option 1: List deterministic activities (Balanced Mode)
+-  # These activities will be pre-computed once and cached.
+-  # All other activities (leisure, social, etc.) will be computed stochastically at runtime,
+-  # saving significant memory compared to pre-computing everything.
+   deterministic_activities:
+     - "residence"
+     - "primary_activity"
+-
+-  # Active infection tracking
+-  # When enabled, only infected people are tracked for state updates
+-  track_active_infections_only: true
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/policies.yaml config_plague_rats_smoke/policies.yaml
+--- config_plague_fitted_3/policies.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/policies.yaml	2026-12-10 12:39:11.062303587 +0000
+@@ -19,27 +19,9 @@
+ 
+   symptom_policies:
+ 
+-    - name: "freeze_traveller_when_sick"
+-
+-      # Symptoms that trigger this policy
+-      symptoms: ["bacteraemia", "secondary_pneumonic", "primary_pneumonic", "buboes_and_fever"]
+-
+-      # Override all activities — hopped persons are pinned at their last
+-      # overnight venue via the freeze_in_place schedule hop.
+-      override_activities: "*"
+-
+-      # Hop to freeze_in_place instead of replacing with residence.
+-      replacement_schedule: "freeze_in_place"
+-
+-      compliance_rate: 1.0
+-
+-      # Only apply to persons assigned the traveller schedule.
+-      # Day-trippers (standard_worker / merchant on day_trip) are handled by
+-      # isolate_when_severe below and teleport home instead.
+-      applies_to:
+-        - property: "num_travel_days"
+-          operator: ">"
+-          value: 0
++    # freeze_traveller_when_sick removed for the smoke: its replacement_schedule
++    # freeze_in_place has no flat_slots, so remain_at_previous_venue divides by
++    # zero in ActivityManager::findLastNonNullVenueOnHop on slim-events-output (SIGFPE).
+ 
+     - name: "isolate_when_severe"
+ 
+@@ -91,31 +73,13 @@
+   # # These policies are active during specific date ranges
+   # # Use dates in "YYYY-MM-DD" format (relative to simulation start date)
+ 
+-  temporal_policies:
++  temporal_policies: []
+ 
+     # -------------------------------------------------------------------------
+     # Example: National Lockdown (March-May 2020)
+     # -------------------------------------------------------------------------
+-    - name: "reduce_leaving_town_once_bad"
+-
+-      # Start and end dates (YYYY-MM-DD format)
+-      start_date: "1349-04-01"
+-      end_date: "2020-05-15"
+-
+-      # Override these activitie because less likely to leave town
+-      override_activities: ["fair_attendance", "social_contacts_med", "social_contacts_near"]
+-
+-      # Stay at residence instead
+-      replacement: "residence"
+-
+-      # 85% of people comply with lockdown
+-      compliance_rate: 0.5
+-
+-      # Optional: Exempt essential workers
+-      # applies_to:
+-      #   - property: "properties.is_essential_worker"
+-      #     operator: "!="
+-      #     value: 1
++    # reduce_leaving_town_once_bad removed for the smoke: fair_attendance sits past the
++    # 64-activity policy mask on slim-events-output (cap raised on fork/raise-policy-cap-128).
+ 
+ 
+ # =============================================================================
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/rats_plugin_sidecar.yaml config_plague_rats_smoke/rats_plugin_sidecar.yaml
+--- config_plague_fitted_3/rats_plugin_sidecar.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/rats_plugin_sidecar.yaml	2026-12-10 12:08:44.727145496 +0000
+@@ -17,5 +17,5 @@
+   church: 0.01
+   household: 0.1
+   land: 0.1
+-model_config_path: configs/config_plague_fitted/rats_plugin.yaml
++model_config_path: configs/config_plague_rats_smoke/rats_plugin.yaml
+ plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build/libplague_rats_june_plugin.so
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/rats_plugin.yaml config_plague_rats_smoke/rats_plugin.yaml
+--- config_plague_fitted_3/rats_plugin.yaml	2026-07-09 12:59:24.065439981 +0100
++++ config_plague_rats_smoke/rats_plugin.yaml	2026-12-10 12:12:04.468927653 +0000
+@@ -1,27 +1,119 @@
+-# ODE config for the rat-flea plague compartmental model plugin.
+-# Passed to PlagueRatsJunePlugin::initialise() as config_path.
+-# Uses the same YAML schema as the standalone plague_rats simulation.
++# Rats ODE config for the rat-coupled plague smoke run.
++# Copied from Black_Death/Rats/Simulation/cpp/configs/sparse_run/run.yaml (Rats 376752e):
++# ode_params, round-down and seasonality as there. Paths relative to the JUNE2 root.
++input:
++  graph_h5: data/data_plague/rat_network_sparse.h5
++  initial_state_h5: data/data_plague/initial_state_sparse_seeded_23.h5
+ 
+ simulation:
+-  t_end: 730.0      # days — generous upper bound; june controls actual end
+-  dt: 0.25           # internal sub-step size in days (Euler integrator)
+-  integrator: euler
+-
+-input:
+-  graph_h5: "data/data_plague/rat_network_sparse.h5"          # set to absolute path of combined_graph.h5
+-  initial_state_h5: "data/data_plague/initial_state_sparse_seeded.h5"  # set to absolute path of initial_state.h5
++  dt: 0.2
++  t_end: 730.0   # upper bound; JUNE2 controls the actual end
+ 
+ output:
+-  directory: "results/rats_fitted_3/"
+-  output_file: "state.bin"
+-  snapshot_interval_days: 1.0
+-  flush_interval_days: 14.0
+-  compartments: ["FS", "FI", "RS", "RI"]
+-
+-#ode_params:
+-  # All params fall back to defaults in OdeParams if omitted.
+-  # Override below as needed:
+-  # flea_bite_transmission_rate: 0.70
+-  # flea_exposure_rate: 0.30
+-  # rat_recovery_rate: 0.015
+-  # ... (see ode_params.h for full list)
++  directory: results/rats_smoke/
++  output_file: state.bin
++  snapshot_interval_days: 7.0
++  flush_interval_days: 31.0
++  compartments: [RS, RI, FS, FI]
++
++# Round-down extinction: after each ODE step, zero a compartment when its
++# *effective population* is both below rounding_down_threshold AND has
++# decreased since the previous step.  Remove or empty this list to disable.
++#
++# How the effective population is computed (hardcoded in round_down_config.h):
++#
++#   Every compartment holds a total count — effective = compartment value
++#     RS, RI, RR          : total adult rats in each class
++#     HSS..HIR            : total fleas hosted by each rat class (e.g. HIS = 9
++#                           is 9 infectious fleas on susceptible rats in total,
++#                           however many rats share them)
++#     FS, FE, FI          : total free fleas (susceptible / exposed / infectious)
++#     J, L                : Erlang chains, effective = sum over all stages
++#   No host-count multiply: the threshold applies to the stored value.
++#
++#   CASCADES: when a rat class is zeroed, its listed hosted flea totals are
++#   zeroed and added unchanged to the matching free pool (HXS/HXI/HXR → FX).
++#
++#   ERLANG CHAINS (J, L):
++#     The number of sub-stages (N_JUV, N_LARV in compartments.h) is chosen
++#     to control the variance of the maturation-time distribution, not to
++#     subdivide a biological count.  So a chain is rounded down as a whole:
++#     all stages are zeroed when the chain total falls below the threshold.
++#     Per-stage names (J0, L2, ...) are rejected here.
++round_down_compartments:
++  # --- Rat compartments: cascade-zero hosted fleas and release to free pool ---
++  - name: RS
++    cascades_to: [HSS, HES, HIS]
++  - name: RI
++    cascades_to: [HSI, HEI, HII]
++  - name: RR
++    cascades_to: [HSR, HER, HIR]
++  # --- Free-flea compartments ---
++  - FS
++  - FE
++  - FI
++  # --- Juvenile rats (whole chain, by total; juveniles carry no fleas) ---
++  - J
++  # --- Flea larval chain (whole chain, by total) ---
++#   - L
++  # --- Individual h-compartment entries are NOT needed: cascade handles them ---
++#   - HSS
++#   - HES
++#   - HIS
++  # - HSI
++  # - HEI
++  # - HII
++  # - HSR
++  # - HER
++  # - HIR
++rounding_down_threshold: 0.5
++
++ode_params:
++  # Transmission
++  flea_bite_transmission_rate: 0.5
++  flea_exposure_rate: 0.3
++
++  # Rat epidemic dynamics
++  rat_recovery_rate: 0.015
++  rat_waning_immunity_rate: 0.00737
++  rat_death_rate: 0.15
++  rat_birth_rate: 0.088
++  rat_natural_death_rate: 0.007
++  rat_carrying_capacity: 35.0
++  rat_maturation_rate: 0.05
++
++  # Flea on-host dynamics
++  flea_detachment_rate: 2.0
++  flea_attachment_rate: 0.5
++  infectious_flea_attachment_rate: 1.075 # 1.875
++  flea_attachment_half_saturation: 8.75
++  flea_progression_rate: 0.25
++  infectious_flea_death_rate: 0.1
++  flea_immune_response_rate: 0.02
++
++  # Free flea and larval dynamics
++  flea_birth_rate: 0.5
++  larval_maturation_rate: 0.07
++  larval_death_rate: 0.1
++  larval_competition_rate: 0.5
++  fleas_per_rat: 10.0
++  free_flea_death_rate: 0.014
++
++  # Cross-node dispersal
++  modifier_cross_node: 0.2
++
++  # Seasonality (all off — set amplitude > 0 to enable)
++  rat_birth_seasonality_amplitude: 0.35
++  rat_birth_seasonality_phase: -90.0
++  rat_natural_death_seasonality_amplitude: 0.3
++  rat_natural_death_seasonality_phase: 90.0
++  flea_birth_seasonality_amplitude: 0.35
++  flea_birth_seasonality_phase: -80.0
++  free_flea_death_seasonality_amplitude: 0.3
++  free_flea_death_seasonality_phase: 100.0
++  larval_death_seasonality_amplitude: 0.35
++  larval_death_seasonality_phase: 100.0
++  larval_competition_seasonality_amplitude: 0.3
++  larval_competition_seasonality_phase: 100.0
++  infectious_flea_death_seasonality_amplitude: 0.3
++  infectious_flea_death_seasonality_phase: 100.0
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/schedules.yaml config_plague_rats_smoke/schedules.yaml
+--- config_plague_fitted_3/schedules.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/schedules.yaml	2026-12-10 12:49:59.117405184 +0000
+@@ -30,7 +30,7 @@
+ default_schedule_type: "standard_worker"
+ 
+ # Probabilistic schedule assignment from CSV (evaluated before YAML criteria).
+-schedule_csv: "configs/config_plague/schedules.csv"
++schedule_csv: "configs/config_plague_rats_smoke/schedules.csv"
+ 
+ # ============================================================================
+ # TEMPORARY SCHEDULES
+@@ -319,7 +319,6 @@
+         # visit the host) mid-shift, but cannot themselves propose/host one
+         # — see coordinated_invitee_only_activities in docs/CONTEXT.md.
+         coordinated_only_activities: ["social_contacts_near"]
+-        coordinated_invitee_only_activities: ["social_contacts_med"]
+ 
+       - name: "evening"
+         start: "17:00"
+@@ -391,9 +390,7 @@
+   merchant:
+     priority: 5
+     selection:
+-      - property: "occupation"
+-        operator: "=="
+-        value: "merchant"
++      - {property: age, operator: "<", value: 0}   # CSV-only: world has no occupation property
+ 
+     workday:
+       - name: "morning"
+@@ -477,7 +474,7 @@
+   sailor:
+     priority: 7
+     selection:
+-      - property: "num_sailing_days"
++      - property: "properties.num_sailing_days"
+         operator: ">"
+         value: 0
+ 
+@@ -2979,7 +2976,7 @@
+   traveller:
+     priority: 6
+     selection:
+-      - property: "num_travel_days"
++      - property: "properties.num_travel_days"
+         operator: ">"
+         value: 0
+ 
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/simulation.yaml config_plague_rats_smoke/simulation.yaml
+--- config_plague_fitted_3/simulation.yaml	2026-07-09 13:34:44.881295407 +0100
++++ config_plague_rats_smoke/simulation.yaml	2026-12-10 12:08:44.699458713 +0000
+@@ -1,43 +1,28 @@
+ time:
+   start_date: "1348-06-01"
+-  end_date: "1351-01-01"
+-  
+-# Disease configuration path
+-disease_file: "config/disease_plague.yaml"
+-
++  end_date: "1348-07-01"
+ 
+ config_paths:
+-  activity_preferences_file: configs/config_plague_fitted/activity_preferences.yaml
++  activity_preferences_file: configs/config_plague_rats_smoke/activity_preferences.yaml
+   calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_event_catchment_rules_with_markets.csv
+   calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_events_with_markets.csv
+-  compartmental_model_sidecar: configs/config_plague_fitted/rats_plugin_sidecar.yaml
+-  contact_matrices_file: configs/config_plague_fitted/contact_matrices.yaml
+-  coordinated_encounters_file: configs/config_plague_fitted/coordinated_encounters.yaml
+-  disease_file: configs/config_plague_fitted/disease_plague.yaml
+-  infection_seeds_file: configs/config_plague_fitted/infection_seeds.yaml
+-  on_the_fly_venues_file: configs/config_plague_fitted/on_the_fly_venues.yaml
+-  parallel_file: configs/config_plague_fitted/parallel.yaml
+-  performance_file: configs/config_plague_fitted/performance.yaml
+-  policies_file: configs/config_plague_fitted/policies.yaml
+-  schedules_file: configs/config_plague_fitted/schedules.yaml
+-  vaccines_file: configs/config_plague_fitted/vaccines.yaml
++  compartmental_model_sidecar: configs/config_plague_rats_smoke/rats_plugin_sidecar.yaml
++  contact_matrices_file: configs/config_plague_rats_smoke/contact_matrices.yaml
++  coordinated_encounters_file: configs/config_plague_rats_smoke/coordinated_encounters.yaml
++  disease_file: configs/config_plague_rats_smoke/disease_plague.yaml
++  infection_seeds_file: configs/config_plague_rats_smoke/infection_seeds.yaml
++  on_the_fly_venues_file: configs/config_plague_rats_smoke/on_the_fly_venues.yaml
++  parallel_file: configs/config_plague_rats_smoke/parallel.yaml
++  performance_file: configs/config_plague_rats_smoke/performance.yaml
++  policies_file: configs/config_plague_rats_smoke/policies.yaml
++  schedules_file: configs/config_plague_rats_smoke/schedules.yaml
++  vaccines_file: configs/config_plague_rats_smoke/vaccines.yaml
+ output:
+-  age_groups:
+-  - max: 4
+-    min: 0
+-    name: 0-4
+-  - max: 17
+-    min: 5
+-    name: 5-17
+-  - max: 64
+-    min: 18
+-    name: 18-64
+-  - max: 99
+-    min: 65
+-    name: 65+
+   flush_interval_days: 30
+   max_event_buffer_size: 1000000
+   stats_interval_days: 1
+-  track_by_age_group: true
+-  track_by_geography: true
+-  track_by_venue_type: true
++  recorded_event_types: [infections, deaths]
++  save_full_person_details_for: event_people
++  save_person_activities_for: none
++  save_venue_lookup: false
++  save_population_summary: true
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/social_contacts_local_rates.csv config_plague_rats_smoke/social_contacts_local_rates.csv
+--- config_plague_fitted_3/social_contacts_local_rates.csv	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/social_contacts_local_rates.csv	2026-12-10 12:10:12.952875911 +0000
+@@ -9,8 +9,7 @@
+ # day_type_cycle (6 workdays : 1 rest_day per week) — frequency_group rows
+ # have no day-type axis, only per-person static criteria. E.g. standard_worker
+ # social_contacts_near: (6*0.15 + 1*0.20) / 7 = 0.157143.
+-filter.num_sailing_days,filter.occupation,filter.num_travel_days,social_contacts_local_rate,social_contacts_near_rate
+->0,,,0.100000,0.100000
+-,,>0,0.100000,0.100000
+-,merchant,,0.192857,0.192857
+-,,,0.200000,0.157143
++filter.properties.num_sailing_days,filter.properties.num_travel_days,social_contacts_local_rate,social_contacts_near_rate
++>0,,0.100000,0.100000
++,>0,0.100000,0.100000
++,,0.200000,0.157143
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/social_contacts_travel_rates.csv config_plague_rats_smoke/social_contacts_travel_rates.csv
+--- config_plague_fitted_3/social_contacts_travel_rates.csv	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/social_contacts_travel_rates.csv	2026-12-10 12:10:12.953116253 +0000
+@@ -9,8 +9,7 @@
+ # day_type_cycle (6 workdays : 1 rest_day per week) — frequency_group rows
+ # have no day-type axis, only per-person static criteria. E.g. standard_worker
+ # social_contacts_med: (6*0.01 + 1*0.05) / 7 = 0.015714.
+-filter.num_sailing_days,filter.occupation,filter.num_travel_days,social_contacts_med_rate,social_contacts_far_rate
+->0,,,0.004286,0.001429
+-,,>0,0.004286,0.001429
+-,merchant,,0.107143,0.007143
+-,,,0.015714,0.001429
++filter.properties.num_sailing_days,filter.properties.num_travel_days,social_contacts_med_rate,social_contacts_far_rate
++>0,,0.004286,0.001429
++,>0,0.004286,0.001429
++,,0.015714,0.001429
+diff -ruN -x '*~' -x '*_full_*' config_plague_fitted_3/vaccines.yaml config_plague_rats_smoke/vaccines.yaml
+--- config_plague_fitted_3/vaccines.yaml	2026-07-06 22:22:53.963893376 +0100
++++ config_plague_rats_smoke/vaccines.yaml	2026-12-10 12:08:55.141989719 +0000
+@@ -1,105 +1,2 @@
++# Vaccination off for plague. Campaigns removed: old keys (daily_coverage) fail on slim-events-output.
+ enabled: false
+-vaccines:
+-  Pfizer:
+-    doses:
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.52
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.52
+-      - days_to_effective: 7
+-        days_to_waning: 8
+-        days_to_finished: 9
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.95
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.95
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.98
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.98
+-
+-  AstraZeneca:
+-    doses:
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.32
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.32
+-      - days_to_effective: 7
+-        days_to_waning: 8
+-        days_to_finished: 9
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.75
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.75
+-      - days_to_effective: 5
+-        days_to_waning: 6
+-        days_to_finished: 7
+-        waning_factor: 1.0
+-        infection_efficacy:
+-          covid19: 
+-            "0-100": 0.88
+-        symptom_efficacy:
+-          covid19: 
+-            "0-100": 0.88
+-
+-campaigns:
+-  "Care Home Pfizer":
+-    start_date: "2024-01-01"
+-    end_date: "2024-01-20"
+-    days_to_next_dose: [0, 14]
+-    daily_coverage: 0.3
+-    vaccine_type: "Pfizer"
+-    dose_sequence: [0, 1]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"
+-
+-  "Care Home AstraZeneca":
+-    start_date: "2024-01-01"
+-    end_date: "2024-01-20"
+-    days_to_next_dose: [0, 14]
+-    daily_coverage: 0.3
+-    vaccine_type: "AstraZeneca"
+-    dose_sequence: [0, 1]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"
+-
+-  "Care Home Pfizer Booster":
+-    start_date: "2024-02-15"
+-    end_date: "2024-02-27"
+-    days_to_next_dose: [0]
+-    daily_coverage: 1.0
+-    vaccine_type: "Pfizer"
+-    dose_sequence: [2]
+-    last_dose_type_filter: ["Pfizer", "AstraZeneca"]
+-    selection:
+-      - property: "activities.residence.venue_type"
+-        operator: "=="
+-        value: "care_home"

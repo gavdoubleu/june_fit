@@ -1,0 +1,88 @@
+coordinated_encounters:
+  enabled: true
+
+  # Per-occupation daily proposal rates for social_contacts_med/_far — see
+  # social_contacts_travel_rates.csv for the blended-rate derivation.
+  frequency_groups:
+    social_contacts_med_rate:
+      csv: "configs/config_plague_rats_smoke/social_contacts_travel_rates.csv"
+      rate_column: "social_contacts_med_rate"
+      rate_unit: "per_day"
+    # Per-occupation daily proposal rates for social_contacts_local/_near —
+    # see social_contacts_local_rates.csv for the blended-rate derivation.
+    social_contacts_local_rate:
+      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
+      rate_column: "social_contacts_local_rate"
+      rate_unit: "per_day"
+    social_contacts_near_rate:
+      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
+      rate_column: "social_contacts_near_rate"
+      rate_unit: "per_day"
+
+  encounters:
+    # Replaces the ordinary allowed_activities-resolved social_contacts_local:
+    # negotiated live so a dead contact's household stops attracting visits
+    # (same liveness problem med/_far had — see below). No hop_schedule: this
+    # is an in-place visit, not a multi-slot trip, so the encounter resolves
+    # within the triggering slot exactly like social_encounters above.
+    - name: "social_contacts_local"
+      priority: 15
+      enabled: true
+      network: "social_contacts_local"
+      trigger_slots: ["social_contacts_local"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      frequency_group: "social_contacts_local_rate"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
+    # Same rationale as social_contacts_local above.
+    - name: "social_contacts_near"
+      priority: 16
+      enabled: true
+      network: "social_contacts_near"
+      trigger_slots: ["social_contacts_near"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      frequency_group: "social_contacts_near_rate"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
+    # Replaces the ordinary hop_on_activity-triggered day_trip: negotiated
+    # live so a dead contact's household stops attracting visits (see
+    # schedules.yaml's day_trip / travel-mechanic comment). Only the
+    # accepting invitee hops into day_trip — selectVenue resolves to the
+    # host's own venue, so the host stays home.
+    #
+    # network "social_contacts_med" is not a hand-authored network — it is
+    # a person property (a JSON PersonId-list string per person) in the
+    # world HDF5's /population/properties, auto-loaded as a network keyed
+    # by its own property name (src/loaders/domain_loader_internals.cpp).
+    # This is the same list previously consulted only implicitly; nothing
+    # new needs to be added to the world builder for this activity.
+    - name: "social_contacts_med"
+      priority: 20
+      enabled: true
+      network: "social_contacts_med"
+      trigger_slots: ["social_contacts_med"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      frequency_group: "social_contacts_med_rate"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
