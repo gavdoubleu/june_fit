@@ -1,0 +1,13 @@
+# MPI domain decomposition (smoke copy of config_plague_fitting_short).
+# communication and output blocks removed: unknown keys on slim-events-output.
+parallel:
+  enabled: true
+  partitioning:
+    level: "County"
+    centroids_file: "data/domain_decomposition/plague/coord_county.csv"
+    adjacency_file: "data/domain_decomposition/plague/county_adjacency_graph.json"
+    metis:
+      imbalance_tolerance: 0.05
+  chunked_loading:
+    person_metadata_chunk_size: 100000
+    geo_unit_chunk_size: 1000
