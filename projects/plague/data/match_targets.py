@@ -6,7 +6,8 @@ Region (nearest within 3 km, by latitude and longitude) and its Manor base do.
 The base is the matched Region, grown to the nearest Regions until its
 population is at least the manor's recorded deaths (summed over its Targets). Priest deaths are rebuilt from the cleaned
 priest file: "collated by lapse" records (marked only in the raw file),
-and institution before presentation are dropped; each is matched to its nearest
+institution before presentation, and records with no presentation, institution
+or death date (no reference date) are dropped; each is matched to its nearest
 Region. Lapse records are found by (name, presentation date, institution date),
 with raw dates parsed as dd/mm/yy (13yy), dd/mm/yyyy or ISO; the script stops if
 a lapse record is not in the cleaned file or shares its key with a non-lapse one.
@@ -169,12 +170,16 @@ def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
     presentation = priests["Presentation datetime"]
     institution = priests["Institution datetime"]
     institution_before_presentation = (presentation.notna() & institution.notna() & (institution < presentation)).values
+    no_reference_date = (presentation.isna() & institution.isna() & priests["Death datetime"].isna()).values
     priests["reference_type"] = np.where(presentation.notna(), "presentation",
                                          np.where(institution.notna(), "institution", "death"))
     priests["reference_date"] = presentation.fillna(institution).fillna(priests["Death datetime"])
-    print(f"Priest deaths dropped: lapse {is_lapse.sum()}, institution before presentation "
-          f"{institution_before_presentation.sum()}")
-    kept = priests[~(is_lapse | institution_before_presentation)].reset_index(drop=True)
+    dropped = is_lapse | institution_before_presentation | no_reference_date
+    print(f"Priest deaths dropped: {dropped.sum()} of {len(priests)} (lapse {is_lapse.sum()}, "
+          f"institution before presentation {institution_before_presentation.sum()}, "
+          f"no reference date {no_reference_date.sum()}; a record may meet more than one)")
+    kept = priests[~dropped].reset_index(drop=True)
+    assert kept.reference_date.notna().all()
     matched = match_nearest(regions, kept.latitude, kept.longitude)
     return pd.DataFrame({
         "name": kept.name, "latitude": kept.latitude, "longitude": kept.longitude,
