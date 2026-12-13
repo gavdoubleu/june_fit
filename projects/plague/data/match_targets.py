@@ -1,8 +1,10 @@
 """Match the plague Targets to the Regions of a Medieval world.
 
-Court roll windows and kinds (`court-roll-windows.csv`) do not depend on the
-world; only each manor's Region (nearest within 3 km, by latitude and
-longitude) and its population do. Priest deaths are rebuilt from the cleaned
+Court roll windows and kinds (`court-roll-windows.csv`, from
+build_court_roll_windows.py) do not depend on the world; only each manor's
+Region (nearest within 3 km, by latitude and longitude) and its Manor base do.
+The base is the matched Region, grown to the nearest Regions until its
+population is at least the manor's recorded deaths (summed over its Targets). Priest deaths are rebuilt from the cleaned
 priest file: "collated by lapse" records (marked only in the raw file),
 institution before presentation, and reference dates outside
 [run start, Data cut-off] are dropped; each is matched to its nearest Region.
@@ -62,6 +64,34 @@ def match_nearest(regions, latitudes, longitudes):
     return matched
 
 
+def manor_bases(regions, matched_regions, recorded_deaths):
+    """Grow each manor's base from its matched Region to the nearest Regions, in
+    order of distance from the matched Region, until its population is at least
+    the manor's recorded deaths. Return region_names (";"-joined, matched Region
+    first), base_population and base_radius_km per manor."""
+    tree = cKDTree(unit_vectors(regions.latitude.values, regions.longitude.values))
+    bases = {}
+    for mdr_id, region in matched_regions.iterrows():
+        names, population, radius_km = [region["name"]], region.population, 0.0
+        neighbours = 1
+        while population < recorded_deaths[mdr_id]:
+            neighbours *= 2
+            chord, index = tree.query(unit_vectors([region.latitude], [region.longitude]), k=neighbours + 1)
+            names, population, radius_km = [region["name"]], region.population, 0.0
+            for chord_length, row in zip(chord[0], index[0]):
+                candidate = regions.iloc[row]
+                if candidate["name"] == region["name"]:
+                    continue
+                if population >= recorded_deaths[mdr_id]:
+                    break
+                names.append(candidate["name"])
+                population += candidate.population
+                radius_km = 2 * EARTH_RADIUS_KM * np.arcsin(min(chord_length / 2, 1.0))
+        bases[mdr_id] = (";".join(names), int(population), round(radius_km, 4))
+    return pd.DataFrame.from_dict(bases, orient="index",
+                                  columns=["region_names", "base_population", "base_radius_km"])
+
+
 def court_roll_targets(regions, analyse_data_directory):
     rolls = pd.read_csv(Path(analyse_data_directory) / "df_total_clean.csv", index_col=0)
     manors = (rolls[rolls.MDR_ID != "X"].dropna(subset=["Latitude", "Longitude"])
@@ -69,9 +99,12 @@ def court_roll_targets(regions, analyse_data_directory):
     matched = match_nearest(regions, manors.Latitude, manors.Longitude).set_index(manors.index)
     windows = pd.read_csv(DATA_DIRECTORY / "court-roll-windows.csv")
     windows = windows[windows.mdr_id.map(matched.distance_km) <= MANOR_MATCH_RADIUS_KM].copy()
-    windows.insert(2, "region_name", windows.mdr_id.map(matched.name))
-    windows.insert(3, "region_population", windows.mdr_id.map(matched.population))
-    windows.insert(4, "match_distance_km", windows.mdr_id.map(matched.distance_km).round(4))
+    recorded_deaths = windows.groupby("mdr_id").recorded_deaths.sum()
+    bases = manor_bases(regions, matched.loc[recorded_deaths.index], recorded_deaths)
+    windows.insert(2, "region_names", windows.mdr_id.map(bases.region_names))
+    windows.insert(3, "base_population", windows.mdr_id.map(bases.base_population))
+    windows.insert(4, "base_radius_km", windows.mdr_id.map(bases.base_radius_km))
+    windows.insert(5, "match_distance_km", windows.mdr_id.map(matched.distance_km).round(4))
     return windows
 
 
@@ -112,8 +145,10 @@ def main():
     regions = read_regions(world_path)
     courts = court_roll_targets(regions, analyse_data_directory)
     courts.to_csv(DATA_DIRECTORY / "court-roll-targets.csv", index=False)
-    print(f"Court roll Targets: {len(courts)} at {courts.region_name.nunique()} Regions "
-          f"({courts.mdr_id.nunique()} manors), {courts.kind.value_counts().to_dict()}")
+    grown = courts[courts.base_radius_km > 0].drop_duplicates("mdr_id")
+    print(f"Court roll Targets: {len(courts)} at {courts.mdr_id.nunique()} manors, "
+          f"{courts.kind.value_counts().to_dict()}; bases grown: "
+          f"{grown[['manor', 'region_names', 'base_population', 'base_radius_km']].to_dict('records')}")
     priests = priest_death_targets(regions, analyse_data_directory, raw_priest_path)
     priests.to_csv(DATA_DIRECTORY / "priest-death-targets.csv", index=False)
     print(f"Priest deaths: {len(priests)} at {priests.region_name.nunique()} Regions, "

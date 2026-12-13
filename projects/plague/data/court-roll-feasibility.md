@@ -1,5 +1,7 @@
 # Court roll counts against Region population
 
+**Applied** in [Apply the decided Court roll rules to the lay-subsidies Targets](https://github.com/gavdoubleu/june_fit/issues/67): 302 Targets (121 / 88 / 93) at 77 manors; see [court-roll-windows.md](court-roll-windows.md). Figures below are from the 310 Targets before the rules.
+
 Part of [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60), rule 1. World: lay-subsidies (`world_state_medieval_with_fairs_full.h5`). Targets: [court-roll-targets.csv](court-roll-targets.csv), cut-off 1350-01-30. Recorded deaths per manor are summed over its Targets. Overlapping lower-bound windows make this a slight overcount.
 
 ## Decided so far
@@ -60,13 +62,13 @@ For comparison, Pleshey reaches 407 people only at 2.75 km. At 3.29 km its ring 
 - **B.** A general rule: grow each manor's base to the nearest Regions until population ≥ recorded deaths. Today this touches only Alciston (1.39 km, 456 people).
 - **C.** Drop Alciston.
 
-Rules 2 (document types) and 3 (dates against regnal years), and the no-date rule, are still to be grilled.
+
 
 ## Document types (rule 2, decided)
 
 - **Mixed types** (Court with View, Court and leet, Frankpledge with court; 18 entries) are courts, unchanged.
 - **Pure types** (Leet, Frankpledge, Portmoot, View with Frankpledge; 40 entries) **with 0 deaths** are ignored entirely: not Targets, and they neither start nor end any window. A zero there reflects the court's scope, not the absence of deaths.
-- **Pure types with deaths > 0** (6 entries: Eling 19, Heacham 7, Gutesden 5, Becham 1, Sutton 1, Alciston 1) are kept as normal entries.
+- **Pure types with deaths > 0** (7 entries: Eling 19 and 1, Heacham 7, Gutesden 5, Becham 1, Sutton 1, Alciston 1) are kept as normal entries. A missing count counts as no deaths (Hunningford 192).
 
 ## Dates against regnal years (rule 3, decided)
 
