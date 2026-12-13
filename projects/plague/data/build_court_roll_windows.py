@@ -2,7 +2,9 @@
 
 Rules: court-roll-windows.md ("Rules") and court-roll-feasibility.md (rules 2 to 4).
 Each entry gets a window (start exclusive, end inclusive), a recorded count
-and a kind: exact, interval or lower_bound.
+and a kind: exact, interval or lower_bound. Windows past the Data cut-off are
+dropped here; those ending before the run start are kept, and the Evaluator
+leaves them out at scoring (rule 12).
 
 Usage (needs pandas):
     python build_court_roll_windows.py ANALYSE_EVENTS_DATA_DIR [--old-rules]

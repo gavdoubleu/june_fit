@@ -54,7 +54,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 18a. I require each interval Court roll entry scored as the lower-bound term of requirement 18 plus −2 log P(Y ≤ y | μ_taper) from the Poisson CDF, where μ_taper = Tenant fraction × Σᵢ w(aᵢ) over the Region's simulated deaths in the window, aᵢ is the court date minus the death time, and w(a) = 1 / (1 + exp((a − m) / s)) is the **Lost-court taper** (default m = 21 d, s = 5 d), so that a court after a possibly lost court is charged for too many recent deaths but never for deaths early in its window.
 19. I require each rate scored as ((simulated − target) / sd)², with target and sd set in `fit.yaml`, so that a ball-park figure is a stated Gaussian likelihood and not a raw squared error.
 20. I require the Overall mortality rate to be simulated deaths / population of the whole Medieval world, and the Overall morbidity rate to be persons ever infected / that population, so that they match the glossary.
-21. I require Priest deaths and Court roll windows beyond the Data cut-off left out of every score, so that no shift in range scores data the run cannot cover.
+21. I require Priest deaths and Court roll windows beyond the Data cut-off left out of every score, so that no shift in range scores data the run cannot cover. I also require the Evaluator itself to leave out every Court roll window that ends before the run `start_date`, read from the run config at scoring time, with the count left out reported in diagnostics. The Target files keep those windows. For shifts ≥ 0 no simulated death can fall in such a window, so its μ would sit at the floor: a fixed penalty for every Trial that only shifts near −30 ease, pulling the shift search to the lower edge whatever the parameters. Filtering at scoring keeps the rule right if the run start changes, with no Target rebuild ([PR #68](https://github.com/gavdoubleu/june_fit/pull/68) review, issue 2).
 
 ### Combining
 
@@ -103,7 +103,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 - Tested modules:
   - **lag kernel**: normalisation, zero below 0, parameters;
   - **Priest-death scorer**: floor-only Region equals −2 log(ε/L); denser deaths near the date give a lower deviance; a later shift moves the optimum as expected;
-  - **Court-roll scorer**: exact matches the core Poisson; lower bound costs about 0 when the simulation exceeds y; interval: deaths early in the window cost nothing, recent deaths above y cost; zero counts with μ ≈ 0 cost about 0;
+  - **Court-roll scorer**: exact matches the core Poisson; lower bound costs about 0 when the simulation exceeds y; interval: deaths early in the window cost nothing, recent deaths above y cost; zero counts with μ ≈ 0 cost about 0; a window ending before the run start is left out and counted in diagnostics;
   - **Rate scorer**;
   - **Shift search**: recovers a known synthetic shift; edge flag; tie rule;
   - **Target preparation**: in-world filter, lapse and negative-lag exclusions, provenance counts;
@@ -123,7 +123,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Further Notes
 
-- The lay-subsidies world has 302 Court roll Targets at 77 manors (78 Regions) and 4,875 Priest deaths at 3,455 Regions (`projects/plague/data/court-roll-windows.md`; files `court-roll-targets.csv`, `priest-death-targets.csv`). With Share 0.5 each, a court entry weighs about 16 times as much as a Priest death.
+- The lay-subsidies world has 302 Court roll Targets at 77 manors (78 Regions) and 4,875 Priest deaths at 3,455 Regions (`projects/plague/data/court-roll-windows.md`; files `court-roll-targets.csv`, `priest-death-targets.csv`). Of the 302 court Targets, 15 (28 recorded deaths) end before the run start and are left out at scoring (requirement 21), so 287 are scored. With Share 0.5 each, a scored court entry weighs about 17 times as much as a Priest death.
 - With the rates at Share 0, the Tenant fraction alone sets the death level that the Court rolls pull towards. The Tenant-fraction diagnostic (requirement 29) is the check.
 - Of the Priest deaths, 3,835 are institution-based, 809 presentation-based and 231 recorded deaths. Each is matched to its nearest Region by latitude and longitude; the file's `MBD_Temp_ID` is not used.
 - The output format depends on the JUNE2 branch chosen in [JUNE2 branch for the plague fit: sticky_venues features vs slim output](https://github.com/gavdoubleu/june_fit/issues/49). The output reader isolates that.

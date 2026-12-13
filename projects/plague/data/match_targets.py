@@ -1,7 +1,8 @@
 """Match the plague Targets to the Regions of a Medieval world.
 
 Court roll windows and kinds (`court-roll-windows.csv`, from
-build_court_roll_windows.py) do not depend on the world; only each manor's
+build_court_roll_windows.py) do not depend on the world. Windows ending before
+the run start are kept: the Evaluator leaves them out at scoring (rule 12); only each manor's
 Region (nearest within 3 km, by latitude and longitude) and its Manor base do.
 The base is the matched Region, grown to the nearest Regions until its
 population is at least the manor's recorded deaths (summed over its Targets). Priest deaths are rebuilt from the cleaned
