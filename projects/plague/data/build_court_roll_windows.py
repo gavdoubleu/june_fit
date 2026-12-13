@@ -2,7 +2,9 @@
 
 Rules: court-roll-windows.md ("Rules") and court-roll-feasibility.md (rules 2 to 4).
 Each entry gets a window (start exclusive, end inclusive), a recorded count
-and a kind: exact, interval or lower_bound.
+and a kind: exact, interval or lower_bound. Windows ending before the run
+start or after the Data cut-off are kept: the Evaluator leaves them out at
+scoring (rules 7 and 12).
 
 Usage (needs pandas):
     python build_court_roll_windows.py ANALYSE_EVENTS_DATA_DIR [--old-rules]
@@ -18,7 +20,6 @@ from pathlib import Path
 
 import pandas as pd
 
-DATA_CUT_OFF = "1350-01-30"
 EXACT_GAP_DAYS = 100
 DATA_DIRECTORY = Path(__file__).parent
 
@@ -130,9 +131,8 @@ def build_windows(courts):
                 "vague": vague, "source_rows": ";".join(str(row) for row in source_rows),
             })
     windows = pd.DataFrame(rows)
-    past_cut_off = windows.window_end_inclusive > DATA_CUT_OFF
     zero_lower_bound = (windows.kind == "lower_bound") & (windows.recorded_deaths == 0)
-    return (windows[~past_cut_off & ~zero_lower_bound]
+    return (windows[~zero_lower_bound]
             .sort_values(["mdr_id", "vague", "window_end_inclusive"], kind="stable")
             .drop(columns="vague").reset_index(drop=True))
 

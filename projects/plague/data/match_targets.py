@@ -6,8 +6,9 @@ Region (nearest within 3 km, by latitude and longitude) and its Manor base do.
 The base is the matched Region, grown to the nearest Regions until its
 population is at least the manor's recorded deaths (summed over its Targets). Priest deaths are rebuilt from the cleaned
 priest file: "collated by lapse" records (marked only in the raw file),
-institution before presentation, and reference dates outside
-[run start, Data cut-off] are dropped; each is matched to its nearest Region.
+and institution before presentation are dropped; each is matched to its nearest
+Region. Targets dated outside [run start, Data cut-off] are kept: the Evaluator
+leaves them out at scoring, from the run config (cost method requirement 21).
 Regions are never matched by name or geo unit id: both change between worlds.
 
 Usage (needs h5py, pandas, scipy):
@@ -24,8 +25,6 @@ from scipy.spatial import cKDTree
 
 EARTH_RADIUS_KM = 6371.0
 MANOR_MATCH_RADIUS_KM = 3.0
-RUN_START = "1348-06-01"
-DATA_CUT_OFF = "1350-01-30"
 DATA_DIRECTORY = Path(__file__).parent
 
 
@@ -126,11 +125,9 @@ def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
     priests["reference_type"] = np.where(presentation.notna(), "presentation",
                                          np.where(institution.notna(), "institution", "death"))
     priests["reference_date"] = presentation.fillna(institution).fillna(priests["Death datetime"])
-    outside_window = ((priests.reference_date < RUN_START) | (priests.reference_date > DATA_CUT_OFF)).values
     print(f"Priest deaths dropped: lapse {is_lapse.sum()}, institution before presentation "
-          f"{institution_before_presentation.sum()}, outside window "
-          f"{(outside_window & ~is_lapse & ~institution_before_presentation).sum()}")
-    kept = priests[~(is_lapse | institution_before_presentation | outside_window)].reset_index(drop=True)
+          f"{institution_before_presentation.sum()}")
+    kept = priests[~(is_lapse | institution_before_presentation)].reset_index(drop=True)
     matched = match_nearest(regions, kept.latitude, kept.longitude)
     return pd.DataFrame({
         "name": kept.name, "latitude": kept.latitude, "longitude": kept.longitude,
