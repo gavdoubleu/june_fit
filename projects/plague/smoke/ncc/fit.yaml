@@ -1,0 +1,60 @@
+# NCC smoke spec: renders ../../templates with NCC paths for a hand run (june-fit render), not for a fit.
+# Differs from ../../fit.yaml in run_vars, trial_root, and respiratory initial 0.05 (the value the laptop
+# full-world smoke ran with, so month 1 compares with it). Issue 66.
+name: plague_lay_subsidies
+templates: ../../templates
+render_glob: ["*.yaml"]
+seed: 1348
+seed_policy: per_trial
+trial_root: trials  # unused: hand runs only
+
+params:
+  animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.015}
+  respiratory_transmissibility: {bounds: [3.0e-3, 0.3], scale: log, initial: 0.05}
+  rat_to_human_transmissibility: {bounds: [0.15, 15.0], scale: log, initial: 1.5}
+  human_to_rat_deposition: {bounds: [5.0e-3, 0.5], scale: log, initial: 0.05}
+
+run_vars:
+  disease_sim: /home3/klcn31/Work/JUNE2/JUNE2/build/disease_sim
+  # World 13 Dec build, sha256 77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2
+  world: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5
+  calendar_events: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/calendar_events.csv
+  calendar_catchment_rules: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
+  domain_decomposition_dir: /home3/klcn31/Work/JUNE2/JUNE2/data/domain_decomposition/plague
+  rat_graph: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5
+  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seeded.h5
+  # Rats plugin-round-down 8ee6d75, built 13 Dec against system HDF5 1.10 and ~/.local yaml-cpp 0.6
+  rats_plugin_so: /home3/klcn31/Work/Rats/Rats/Simulation/cpp/build-round-down/libplague_rats_june_plugin.so
+  evaluator_python: /home3/klcn31/Work/JUNE2/june_fit/june_fit/.venv/bin/python
+  data_dir: ../../data
+
+# The rats plugin writes into {trial_dir}/rats but does not create it.
+run: >-
+  mkdir -p {trial_dir}/rats &&
+  {disease_sim} --world {world} --config {config_dir}/simulation.yaml
+  --runs-dir {trial_dir} --run-id run --seed {seed}
+
+# Every scoring setting as a flag, at the decided values (docs/cost-method.md, project PRD US 11),
+# so changing one changes the Evaluator id. Kernel values: data/lag-kernel-parameters.json.
+evaluate: >-
+  {evaluator_python} ../../evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path} --run-id run
+  --share-priest-deaths 0.5 --share-court-rolls 0.5 --share-mortality-rate 0 --share-morbidity-rate 0
+  --background-floor 0.01
+  --institution-kernel-sigma 0.935 --institution-kernel-scale 23.05
+  --presentation-kernel-sigma 1.819 --presentation-kernel-scale 5.0
+  --death-kernel-sd 1.0
+  --tenant-fraction 0.2 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --mortality-target 0.5 --mortality-sd 0.1 --morbidity-target 0.7 --morbidity-sd 0.1
+  --shift-min -30 --shift-max 120 --data-cut-off 1350-01-30
+
+# PLACEHOLDER, owned by the NCC ticket (issue 66): backend, sbatch resources, max_concurrent.
+# Local values here only so validate and a hand run work; not a decision.
+execution:
+  backend: local
+  max_concurrent: 1
+  poll_interval: 60
+
+# PLACEHOLDER, owned by the NCC ticket (issue 66): sampler and n_trials / max_hours.
+minimiser:
+  sampler: GPSampler
+  n_trials: 1
