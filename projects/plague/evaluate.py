@@ -14,8 +14,8 @@ one file: the core's Evaluator id hashes the evaluate command and this script's 
 change to scoring code anywhere else would not change the id. Every scoring setting is a flag
 (E 25); the defaults are the PRD's.
 
-Tracer state: Priest deaths and Court rolls are stubs (deviance 0, one observation per Target
-row, Day-0 shift 0) until their scorers are built.
+Tracer state: Court rolls are a stub (deviance 0, one observation per Target row) until their
+scorer is built.
 """
 
 import argparse
@@ -29,6 +29,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 import yaml
+from scipy import stats
 
 from june_fit.loss import combine, write_failure, write_result
 
@@ -37,10 +38,17 @@ COURT_ROLLS = "court_rolls"
 MORTALITY_RATE = "mortality_rate"
 MORBIDITY_RATE = "morbidity_rate"
 SOURCES = (PRIEST_DEATHS, COURT_ROLLS, MORTALITY_RATE, MORBIDITY_RATE)
-STUB_SOURCES = (PRIEST_DEATHS, COURT_ROLLS)
+STUB_SOURCES = (COURT_ROLLS,)
 
 PRIEST_DEATH_TARGETS_FILE = "priest-death-targets.csv"
 COURT_ROLL_TARGETS_FILE = "court-roll-targets.csv"
+TARGET_REGIONS_FILE = "target-regions.csv"
+REFERENCE_TYPES = ("institution", "presentation", "death")
+
+# Losses within this relative distance of the best count as tied (E 27).
+SHIFT_TIE_TOLERANCE = 1e-9
+# Largest lag matrix built at once when summing kernels, in elements.
+KERNEL_CHUNK_ELEMENTS = 4_000_000
 EVENTS_FILE = "simulation_events.h5"
 RUN_CONFIG_FILE = Path("configs") / "simulation.yaml"
 
@@ -129,6 +137,157 @@ def read_run(run_dir):
     )
 
 
+def death_times_by_region(run):
+    """Simulated death times (days from start_date) keyed by home geo unit id."""
+    order = np.argsort(run.death_geo_unit_ids, kind="stable")
+    regions, first = np.unique(run.death_geo_unit_ids[order], return_index=True)
+    groups = np.split(run.death_times[order], first[1:])
+    return {int(region): times for region, times in zip(regions, groups)}
+
+
+# Lag kernels (E 15).
+
+
+def lag_kernels(settings):
+    """Lag kernel per reference type: density of (recorded date − death date) in days."""
+    for name in ["institution_kernel_sigma", "institution_kernel_scale", "presentation_kernel_sigma",
+                 "presentation_kernel_scale", "death_kernel_sd"]:
+        if not getattr(settings, name) > 0:
+            raise ValueError(f"{name} must be positive, got {getattr(settings, name)}")
+    return {
+        "institution": stats.lognorm(settings.institution_kernel_sigma, scale=settings.institution_kernel_scale),
+        "presentation": stats.lognorm(settings.presentation_kernel_sigma, scale=settings.presentation_kernel_scale),
+        "death": stats.norm(0.0, settings.death_kernel_sd),
+    }
+
+
+def mean_kernel_density(kernel, lags_to_death, death_times):
+    """(1/N) Σᵢ k(u − tᵢ) at each u in lags_to_death, chunked over the death times."""
+    totals = np.zeros(len(lags_to_death))
+    chunk = max(1, KERNEL_CHUNK_ELEMENTS // max(1, len(lags_to_death)))
+    for start in range(0, len(death_times), chunk):
+        block = death_times[start:start + chunk]
+        totals += kernel.pdf(lags_to_death[:, None] - block[None, :]).sum(axis=1)
+    return totals / len(death_times)
+
+
+# Priest-death scorer (E 14, 16, 21).
+
+
+@dataclass(frozen=True)
+class PriestDeaths:
+    """Priest-death Targets: home geo unit id, reference type and raw reference date as days from run start."""
+
+    regions: np.ndarray
+    reference_types: np.ndarray
+    reference_days: np.ndarray
+
+    def __len__(self):
+        return len(self.reference_days)
+
+    def subset(self, mask):
+        return PriestDeaths(self.regions[mask], self.reference_types[mask], self.reference_days[mask])
+
+
+def read_target_regions(data_dir):
+    """Region name to geo unit id, from the Target preparation's region table."""
+    with open(data_dir / TARGET_REGIONS_FILE, newline="") as regions_file:
+        return {row["region_name"]: int(row["geo_unit_id"]) for row in csv.DictReader(regions_file)}
+
+
+def read_priest_deaths(data_dir, start_date):
+    """All Priest-death Targets, dated in days from start_date (medieval dates: no pandas timestamps)."""
+    region_ids = read_target_regions(data_dir)
+    path = data_dir / PRIEST_DEATH_TARGETS_FILE
+    with open(path, newline="") as target_file:
+        rows = list(csv.DictReader(target_file))
+    if not rows:
+        raise ValueError(f"{path}: no Targets")
+    unknown_types = {row["reference_type"] for row in rows} - set(REFERENCE_TYPES)
+    if unknown_types:
+        raise ValueError(f"{path}: unknown reference types {sorted(unknown_types)}")
+    unknown_regions = {row["region_name"] for row in rows} - set(region_ids)
+    if unknown_regions:
+        raise ValueError(f"{path}: Regions missing from {TARGET_REGIONS_FILE}: {sorted(unknown_regions)[:5]}")
+    return PriestDeaths(
+        regions=np.array([region_ids[row["region_name"]] for row in rows]),
+        reference_types=np.array([row["reference_type"] for row in rows]),
+        reference_days=np.array(
+            [(datetime.date.fromisoformat(row["reference_date"]) - start_date).days for row in rows]
+        ),
+    )
+
+
+def scoring_window_days(start_date, data_cut_off):
+    """L: days in the scoring window [run start, Data cut-off], both ends included."""
+    window_days = (data_cut_off - start_date).days + 1
+    if window_days < 1:
+        raise ValueError(f"Data cut-off {data_cut_off} is before the run start {start_date}")
+    return window_days
+
+
+def priest_deaths_in_window(priest_deaths, window_days):
+    """(kept, count before run start, count past Data cut-off) (E 21)."""
+    before = priest_deaths.reference_days < 0
+    after = priest_deaths.reference_days >= window_days
+    return priest_deaths.subset(~before & ~after), int(before.sum()), int(after.sum())
+
+
+@dataclass(frozen=True)
+class PriestDeathScores:
+    """Priest-death deviance at each shift tried, and counts for diagnostics."""
+
+    deviance_by_shift: np.ndarray
+    at_floor_by_shift: np.ndarray
+    regions_without_deaths: int
+
+
+def score_priest_deaths(priest_deaths, deaths_by_region, kernels, background_floor, window_days, shifts):
+    """Σ −2 log f(r) at each shift, f(r) = (1 − ε)(1/N)Σᵢ k(r − shift − tᵢ) + ε/L (E 14, 16).
+
+    Kernel sums are taken once per Region and reference type, at every distinct lag the shifts need (E 32).
+    A Priest death is "at the floor" where the kernel part of f is below the floor part ε/L.
+    """
+    if not 0 < background_floor <= 1:
+        raise ValueError(f"Background floor ε must be in (0, 1], got {background_floor}")
+    shifts = np.asarray(shifts)
+    kernel_density = np.zeros((len(priest_deaths), len(shifts)))
+    empty = np.empty(0)
+    for region in np.unique(priest_deaths.regions):
+        death_times = deaths_by_region.get(int(region), empty)
+        if death_times.size == 0:
+            continue
+        for reference_type in REFERENCE_TYPES:
+            rows = np.flatnonzero((priest_deaths.regions == region) & (priest_deaths.reference_types == reference_type))
+            if rows.size == 0:
+                continue
+            lags_to_start = priest_deaths.reference_days[rows][:, None] - shifts[None, :]
+            distinct_lags, positions = np.unique(lags_to_start, return_inverse=True)
+            densities = mean_kernel_density(kernels[reference_type], distinct_lags.astype(float), death_times)
+            kernel_density[rows] = densities[positions].reshape(lags_to_start.shape)
+    regions_with_deaths = [int(region) for region in deaths_by_region if deaths_by_region[region].size]
+    regions_without_deaths = np.setdiff1d(np.unique(priest_deaths.regions), regions_with_deaths).size
+    kernel_part = (1 - background_floor) * kernel_density
+    floor_part = background_floor / window_days
+    return PriestDeathScores(
+        deviance_by_shift=-2 * np.log(kernel_part + floor_part).sum(axis=0),
+        at_floor_by_shift=(kernel_part < floor_part).sum(axis=0),
+        regions_without_deaths=int(regions_without_deaths),
+    )
+
+
+# Shift search (E 26–27, 30).
+
+
+def choose_shift(shifts, losses):
+    """(index, at range edge) of the lowest loss; ties go to the shift closest to 0, then the earlier one."""
+    shifts, losses = np.asarray(shifts), np.asarray(losses, dtype=float)
+    best = losses.min()
+    tied = np.flatnonzero(losses <= best + SHIFT_TIE_TOLERANCE * max(1.0, abs(best)))
+    index = int(min(tied, key=lambda position: (abs(shifts[position]), shifts[position])))
+    return index, bool(shifts[index] in (shifts.min(), shifts.max()))
+
+
 # Rate scorer (E 19–20).
 
 
@@ -174,16 +333,24 @@ def source_terms(deviances, observation_counts, shares):
 def evaluate(trial_dir, data_dir, settings):
     """Score a Trial; return (loss, terms, diagnostics). Raises OutputError on bad run output."""
     run = read_run(trial_dir / settings.run_id)
+    shifts = np.arange(settings.shift_min, settings.shift_max + 1)
+    window_days = scoring_window_days(run.start_date, settings.data_cut_off)
+    priest_deaths, priests_before_start, priests_after_cut_off = priest_deaths_in_window(
+        read_priest_deaths(data_dir, run.start_date), window_days)
+    if len(priest_deaths) == 0:
+        raise ValueError(f"no Priest deaths dated in [{run.start_date}, {settings.data_cut_off}]")
+    priest_scores = score_priest_deaths(
+        priest_deaths, death_times_by_region(run), lag_kernels(settings), settings.background_floor, window_days,
+        shifts)
+
     mortality = run.deaths / run.population
     morbidity = run.ever_infected / run.population
-    deviances = {
-        PRIEST_DEATHS: 0.0,
-        COURT_ROLLS: 0.0,
+    rate_deviances = {
         MORTALITY_RATE: rate_deviance(mortality, settings.mortality_target, settings.mortality_sd),
         MORBIDITY_RATE: rate_deviance(morbidity, settings.morbidity_target, settings.morbidity_sd),
     }
     observation_counts = {
-        PRIEST_DEATHS: count_rows(data_dir / PRIEST_DEATH_TARGETS_FILE),
+        PRIEST_DEATHS: len(priest_deaths),
         COURT_ROLLS: count_rows(data_dir / COURT_ROLL_TARGETS_FILE),
         MORTALITY_RATE: 1,
         MORBIDITY_RATE: 1,
@@ -194,20 +361,41 @@ def evaluate(trial_dir, data_dir, settings):
         MORTALITY_RATE: settings.share_mortality_rate,
         MORBIDITY_RATE: settings.share_morbidity_rate,
     }
+
+    def deviances_at(position):
+        return {PRIEST_DEATHS: priest_scores.deviance_by_shift[position], COURT_ROLLS: 0.0, **rate_deviances}
+
     with np.errstate(over="ignore", invalid="ignore"):
-        loss = combine(deviances, observation_counts, shares)
-    terms = {"day0_shift": 0, "sources": source_terms(deviances, observation_counts, shares)}
+        loss_by_shift = np.array([combine(deviances_at(position), observation_counts, shares)
+                                  for position in range(len(shifts))])
+    if not np.all(np.isfinite(loss_by_shift)):
+        raise OutputError(f"loss is not finite at some shifts (rate deviances {rate_deviances})")
+    chosen, at_edge = choose_shift(shifts, loss_by_shift)
+    terms = {
+        "day0_shift": int(shifts[chosen]),
+        "sources": source_terms(deviances_at(chosen), observation_counts, shares),
+    }
     diagnostics = {
         "run_start_date": run.start_date.isoformat(),
         "data_cut_off": settings.data_cut_off.isoformat(),
+        "scoring_window_days": window_days,
+        "shifts": [int(shifts[0]), int(shifts[-1])],
+        "loss_by_shift": loss_by_shift,
+        "day0_shift_at_range_edge": at_edge,
         "population": run.population,
         "simulated_deaths": run.deaths,
         "ever_infected": run.ever_infected,
         "simulated_mortality_rate": mortality,
         "simulated_morbidity_rate": morbidity,
+        "priest_deaths_scored": len(priest_deaths),
+        "priest_deaths_before_run_start": priests_before_start,
+        "priest_deaths_after_data_cut_off": priests_after_cut_off,
+        "priest_death_regions": int(np.unique(priest_deaths.regions).size),
+        "priest_death_regions_without_deaths": priest_scores.regions_without_deaths,
+        "priest_deaths_at_floor": int(priest_scores.at_floor_by_shift[chosen]),
         "stub_sources": list(STUB_SOURCES),
     }
-    return loss, terms, diagnostics
+    return float(loss_by_shift[chosen]), terms, diagnostics
 
 
 # CLI entry (E 13, 25, 31).
@@ -256,7 +444,10 @@ def parse_arguments(argv=None):
         "--data-cut-off", type=datetime.date.fromisoformat, default=datetime.date(1350, 1, 30),
         help="last date scored: run end plus --shift-min",
     )
-    return parser.parse_args(argv)
+    settings = parser.parse_args(argv)
+    if settings.shift_min > settings.shift_max:
+        parser.error(f"--shift-min {settings.shift_min} is above --shift-max {settings.shift_max}")
+    return settings
 
 
 def main(argv=None):

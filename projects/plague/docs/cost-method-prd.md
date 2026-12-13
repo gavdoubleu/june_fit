@@ -46,7 +46,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ### Scoring
 
-14. I require each Priest death scored as −2 log f(r), where f(r) = (1 − ε) · (1/N) · Σᵢ k_type(r − shift − tᵢ) + ε / L, the tᵢ are the N simulated death times in the priest's Region, L is the length in days of the scoring window [run start, **Data cut-off**], and k_type is the lag kernel for the reference type. This gives a real likelihood of the recorded date.
+14. I require each Priest death scored as −2 log f(r), where f(r) = (1 − ε) · (1/N) · Σᵢ k_type(r − shift − tᵢ) + ε / L, the tᵢ are the N simulated death times in the priest's Region, L is the length in days of the scoring window [run start, **Data cut-off**], and k_type is the lag kernel for the reference type. This gives a real likelihood of the recorded date. Default ε is 0.01; reasons and the shift's sensitivity to ε in `cost-method.md`, section 2.
 15. I require the lag kernels for institution- and presentation-based dates to be one-sided (zero for negative lags): lognormal for institution-based dates (default σ = 0.935, scale = 23.05 d, from Lichfield BG2, n = 228) and lognormal for presentation-based dates (default σ = 1.819, scale = 5 d, from requirement 9). This mimics the real gap between a death and the record of it. Recorded death dates use a normal kernel, mean 0, sd 1 d, since the date itself is known.
 16. I require a Region with no simulated deaths to score its Priest deaths at the Background floor alone, so that a Trial in which plague never reaches settlements with records is penalised heavily but finitely.
 17. I require each exact Court roll entry scored by Poisson deviance with expected count μ = Tenant fraction × simulated deaths in that Region and window, and μ floored at a small value (default 0.01), so that the many entries recording zero deaths are not always charged.
@@ -130,5 +130,4 @@ The terms are combined with the core `combine`: each is normalised by its observ
 
 ## Unresolved questions
 
-- Default ε, the Background floor share: 0.01 or 0.05?
 - Rate targets and sds, for any later Study that turns the rates on.

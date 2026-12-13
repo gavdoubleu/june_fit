@@ -33,6 +33,13 @@ Evidence (report on `~/Documents/Black_Death/Deaths/`):
 
 So the Evaluator scores from the **raw reference date** (presentation if present, else institution) with the matching kernel. The filled-in date had two problems: it used the −21 d and −7 d offsets, and it took institution over presentation even where both existed.
 
+**Background floor ε = 0.01** (chosen in the Evaluator build, 2026-12-13). Floor density ε/L, L = 609 d (1348-06-01 to the 1350-01-30 Data cut-off): a floor-only Priest death costs −2 log(ε/L) ≈ 22, against about 14 per death on the full-window smoke run (seed 1348).
+- Why 0.01: the floor is a tail guard, not a share of the fit. At 0.01 it dominates 717 of 4,875 Priest deaths on that run (622 at 0.001, 988 at 0.05, 1,227 at 0.1); larger ε lets more records go unexplained at small cost, flattening the pull of the dates.
+- Sensitivity: the chosen Day-0 shift moves with ε on that run: 55 d (0.001), 64 d (0.01), 76 d (0.05), 80 d (0.1). Records far after the simulated deaths in their Region pull the shift later once the floor caps their cost. ε is a flag on the evaluate command, so a sensitivity fit or a rescore is cheap.
+- Not grounded in data: background (non-plague) priest deaths and matching errors would argue for a larger ε; unmeasured.
+
+**Recorded-death kernel width:** normal, sd 1 d (the plan's draft lognormal of scale ≈ 3 d was dropped: the date is the death itself, so the lag can fall either side of 0 only by dating error).
+
 **Exclusions:** records "collated by lapse" (a lag of about six months, of unknown length) and records whose institution date is before their presentation date (year errors).
 
 **Known limits:** lags lengthen later in the epidemic (r = 0.14), and BG2 comes from Lichfield, not the South-West.
