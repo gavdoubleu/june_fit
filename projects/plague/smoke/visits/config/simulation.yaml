@@ -1,0 +1,27 @@
+time:
+  start_date: "1348-06-01"
+  end_date: "1348-06-08"
+
+config_paths:
+  activity_preferences_file: configs/config_plague_visits/activity_preferences.yaml
+  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
+  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_events.csv
+  contact_matrices_file: configs/config_plague_visits/contact_matrices.yaml
+  coordinated_encounters_file: configs/config_plague_visits/coordinated_encounters.yaml
+  disease_file: configs/config_plague_visits/disease_plague.yaml
+  infection_seeds_file: configs/config_plague_visits/infection_seeds.yaml
+  on_the_fly_venues_file: configs/config_plague_visits/on_the_fly_venues.yaml
+  parallel_file: configs/config_plague_visits/parallel.yaml
+  performance_file: configs/config_plague_visits/performance.yaml
+  policies_file: configs/config_plague_visits/policies.yaml
+  schedules_file: configs/config_plague_visits/schedules.yaml
+  vaccines_file: configs/config_plague_visits/vaccines.yaml
+output:
+  flush_interval_days: 30
+  max_event_buffer_size: 1000000
+  stats_interval_days: 1
+  recorded_event_types: [infections, deaths]
+  save_full_person_details_for: event_people
+  save_person_activities_for: none
+  save_venue_lookup: false
+  save_population_summary: true
