@@ -6,10 +6,10 @@ Part of [Court roll rules that break on the full world](https://github.com/gavdo
 
 ## Decided so far
 
-- **Tenant fraction stays 0.18** for every manor.
-- **Criterion:** a manor is a problem only if its recorded deaths exceed the **whole** population of its base, not 0.18 × population.
+- **Tenant fraction 0.2** for every manor (was 0.18 when this was decided; [tenant-fraction.md](tenant-fraction.md)).
+- **Criterion:** a manor is a problem only if its recorded deaths exceed the **whole** population of its base, not 0.2 × population.
 - **Base growth (rule):** a manor's base is its matched Region plus the nearest Regions, added in order of distance until the base population ≥ the manor's recorded deaths. Today this touches only Alciston, which gains S020754 at 1.39 km (456 people, 24 %).
-- Manors above 0.18 × population but within the whole population are kept as they are. No parameter set meets them (μ = 0.18 × simulated deaths), so they pull the fit towards higher mortality. This pull is accepted.
+- Manors above 0.2 × population but within the whole population are kept as they are. No parameter set meets them (μ = 0.2 × simulated deaths), so they pull the fit towards higher mortality. This pull is accepted. Current Targets: 18 of 77 manors (20 at 0.18).
 
 ## Recorded deaths ÷ whole Region population
 
@@ -29,36 +29,36 @@ Only **Alciston** exceeds 100 %. No single Target exceeds its Region's populatio
 
 ## Pooling nearby Regions (all manors)
 
-The base becomes every Region within *r* km of the manor's matched Region.
+The base becomes every Region within *r* km of the manor's matched Region. Manor counts were computed at 0.18 on the pre-rule Targets and not redone; the ratio column is rescaled exactly to 0.2.
 
-| *r* | Manors over 100 % at 0.18 × population | Median base population | Σ recorded ÷ Σ (0.18 × population) |
+| *r* | Manors over 100 % at 0.18 × population | Median base population | Σ recorded ÷ Σ (0.2 × population) |
 |---|---|---|---|
-| 0 | 19 | 242 | 0.50 |
-| 1 km | 16 | 279 | 0.41 |
-| 2 km | 10 | 629 | 0.23 |
-| 3 km | 2 | 1,325 | 0.10 |
+| 0 | 19 | 242 | 0.45 |
+| 1 km | 16 | 279 | 0.37 |
+| 2 km | 10 | 629 | 0.21 |
+| 3 km | 2 | 1,325 | 0.09 |
 | 5 km | 0 | 3,376 | 0.04 |
 
-A radius wide enough to make every manor reachable at 0.18 also drops the overall ratio to about 0.1. At that point 0.18 is too high for a pooled base, and the fit would be pushed towards low mortality. A general catchment would therefore also need the Tenant fraction re-deriving.
+A radius wide enough to make every manor reachable also drops the overall ratio to about 0.1. At that point 0.2 is too high for a pooled base, and the fit would be pushed towards low mortality. A general catchment would therefore also need the Tenant fraction re-deriving.
 
 ## Alciston
 
-| Radius | Regions added | Pooled population | Recorded ÷ population | Mortality needed at 0.18 |
+| Radius | Regions added | Pooled population | Recorded ÷ population | Mortality needed at 0.2 |
 |---|---|---|---|---|
-| 0 | S020771 | 101 | 108 % | 600 % |
-| 1.39 km | S020754 (355) | 456 | 24 % | 133 % |
-| 1.94 km | S020740 (110), S020739 (78) | 644 | 17 % | 94 % |
-| 2.71 km | S020205 (48), S001082 (230) | 922 | 12 % | 66 % |
+| 0 | S020771 | 101 | 108 % | 540 % |
+| 1.39 km | S020754 (355) | 456 | 24 % | 120 % |
+| 1.94 km | S020740 (110), S020739 (78) | 644 | 17 % | 85 % |
+| 2.71 km | S020205 (48), S001082 (230) | 922 | 12 % | 59 % |
 
 - Within 100 % of people: **1.39 km** (one neighbour).
-- Reachable at 0.18: **≥ 1.94 km**.
+- Reachable at 0.2: **≥ 1.94 km**.
 
 For comparison, Pleshey reaches 407 people only at 2.75 km. At 3.29 km its ring takes in S007176, Waltham's Region, so catchments would begin to overlap.
 
 ## Alciston options (decided: B)
 
 
-- **A.** A one-off 2 km catchment (644 people, reachable at 0.18).
+- **A.** A one-off 2 km catchment (644 people, reachable at 0.2).
 - **B.** A general rule: grow each manor's base to the nearest Regions until population ≥ recorded deaths. Today this touches only Alciston (1.39 km, 456 people).
 - **C.** Drop Alciston.
 

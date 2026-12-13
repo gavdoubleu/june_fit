@@ -87,7 +87,7 @@ Each record is matched to its nearest Region: median 0.09 km, 2 over 3 km (worst
 
 Found in [Redo the plague Targets for the full world](https://github.com/gavdoubleu/june_fit/issues/57), decided in [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60) ([court-roll-feasibility.md](court-roll-feasibility.md)) and now applied above:
 
-1. **Tenant fraction against Region population:** 0.18 kept; the base grows only until population ≥ recorded deaths (rule 1). Manors above 0.18 × base population stay (19 of 77; summed over all manors, recorded deaths are 58 % of 0.18 × base population) and pull the fit towards higher mortality; accepted.
+1. **Tenant fraction against Region population:** 0.2 (was 0.18; [tenant-fraction.md](tenant-fraction.md)); the base grows only until population ≥ recorded deaths (rule 1). Manors above 0.2 × base population stay (18 of 77; summed over all manors, recorded deaths are 53 % of 0.2 × base population) and pull the fit towards higher mortality; accepted.
 2. **Document types:** rule 10.
 3. **Dates against regnal years:** taken as read (rule 9). The 8 entries (Crowham 377, 380; Hillington 138, 141; Clare Honour 101; Brancaster 73; Aldham 308; Sevenhampton 275) are with the transcriber; a corrected source is re-run through both scripts.
 4. **Two rolls, one Region:** gone on the lay-subsidies world (Chilton and Clare Honour match separate Regions).

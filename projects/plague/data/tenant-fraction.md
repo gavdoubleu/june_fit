@@ -4,7 +4,7 @@ Figures marked † come from memory of the literature and have not yet been chec
 
 ## Decision
 
-- **Central value: 0.2**, one value for every **Court roll** entry (South-West and Norfolk alike). Rounded up from the reasoned 0.18 (below) on 2026-12-13: a round value, within the literature range, with the sensitivity fits covering the spread. Court-roll feasibility checks ([court-roll-feasibility.md](court-roll-feasibility.md), [court-roll-windows.md](court-roll-windows.md)) were done at 0.18 and not redone.
+- **Central value: 0.2**, one value for every **Court roll** entry (South-West and Norfolk alike). Rounded up from the reasoned 0.18 (below) on 2026-12-13: a round value, within the literature range, with the sensitivity fits covering the spread. Court-roll feasibility figures ([court-roll-feasibility.md](court-roll-feasibility.md), [court-roll-windows.md](court-roll-windows.md)) restated at 0.2: 18 of 77 manors above 0.2 × base population (20 at 0.18).
 - **Sensitivity bounds: 0.13 and 0.25.** These are separate fits; the uncertainty is not a prior.
 
 ## Framing
