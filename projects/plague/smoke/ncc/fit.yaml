@@ -28,9 +28,7 @@ run_vars:
   evaluator_python: /home3/klcn31/Work/JUNE2/june_fit/june_fit/.venv/bin/python
   data_dir: ../../data
 
-# The rats plugin writes into {trial_dir}/rats but does not create it.
 run: >-
-  mkdir -p {trial_dir}/rats &&
   {disease_sim} --world {world} --config {config_dir}/simulation.yaml
   --runs-dir {trial_dir} --run-id run --seed {seed}
 

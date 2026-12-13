@@ -78,7 +78,7 @@ From the full-window smoke runs, two sharing a 14-core laptop, `OMP_NUM_THREADS=
 
 - ~3.7 h wall (3 h 47 m, 3 h 39 m).
 - 8.0 GB peak RSS.
-- Disk: ~1.2 GB events + 2.1 GB rats state.
+- Disk: ~1.2 GB events. The 2.1 GB rats `state.bin` is no longer written (`compartments: []`).
 - Evaluation: ~5.5 s, 0.3 GB.
 
 ## Hand run of Evaluator (2026-12-13)

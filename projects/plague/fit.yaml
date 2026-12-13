@@ -8,7 +8,7 @@ templates: templates
 render_glob: ["*.yaml"]
 seed: 1348
 seed_policy: per_trial
-trial_root: trials  # ~3.3 GB per Trial (events + rats state); NCC: a shared scratch filesystem
+trial_root: trials  # ~1.2 GB per Trial (events; no rats state); NCC: a shared scratch filesystem
 
 params:
   animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.015}
@@ -32,9 +32,7 @@ run_vars:
   evaluator_python: /home/gavin/Documents/June_plus_plus/june_fit/.venv/bin/python
   data_dir: data
 
-# The rats plugin writes into {trial_dir}/rats but does not create it.
 run: >-
-  mkdir -p {trial_dir}/rats &&
   {disease_sim} --world {world} --config {config_dir}/simulation.yaml
   --runs-dir {trial_dir} --run-id run --seed {seed}
 

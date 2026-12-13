@@ -15,7 +15,6 @@ run_dir=$runs_root/$run_id
 "$june_fit_bin" render "$smoke_dir/fit.yaml" --out "$run_dir"
 sed -i "s/^  end_date: .*/  end_date: \"$end_date\"/" "$run_dir/simulation.yaml"
 sed -i "s/^  rng_seed: .*/  rng_seed: $seed/" "$run_dir/rats_plugin.yaml"
-mkdir -p "$run_dir/rats"
 
 disease_sim=$(sed -n 's/^  disease_sim: //p' "$smoke_dir/fit.yaml")
 world=$(sed -n 's/^  world: //p' "$smoke_dir/fit.yaml")
@@ -26,5 +25,5 @@ set +e
   --runs-dir "$run_dir" --run-id run --seed "$seed" > "$run_dir/sim.log" 2>&1
 status=$?
 echo "exit $status, end $(date -Is)"
-du -sh "$run_dir"/run "$run_dir"/rats
+du -sh "$run_dir"/run
 exit $status
