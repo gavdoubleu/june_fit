@@ -10,7 +10,10 @@ Not in git; in `JUNE2/data/data_plague/` (also untracked there).
 |---|---|---|
 | `rat_network_sparse_lay_subsidies.h5` | 41 MB | `01032a619f95cd166d67658c4af322899244a833ac856dbce859e460b3906326` |
 | `initial_state_sparse_lay_subsidies_seeded.h5` | 69 MB | `5933c40e85a021c132529586fcbba06d8ea191b88d00b7e60d68aa5985a2a07d` |
-| world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (12 Dec) | 1.1 GB | `034fd8f7c7290c54661a7c70e3d3db759193bb9c9323626a4a81e010282919a6` |
+| world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (12 Dec; built from, now replaced) | 1.1 GB | `034fd8f7c7290c54661a7c70e3d3db759193bb9c9323626a4a81e010282919a6` |
+| world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (13 Dec, lodging fallback; in use) | 1.1 GB | `77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2` |
+
+The pair still fits the 13 Dec world: venue ids, types and positions are the same, except 4 venues in `S005294` and `S008996`, which are not rat nodes ([fair-lodging-fallback.md](../fair-lodging-fallback.md)). No rebuild needed.
 
 They replace `rat_network_sparse_full_world.h5` and `initial_state_sparse_full_world_seeded.h5` (9 July world; left in place, stale). The pair must be used together, and only with this world.
 

@@ -9,6 +9,11 @@ rules:
     venue_type: guest_house
     venue_stability: fixed  # same guest house for every night of the hop
 
+  fair_lodging_monastic_rule:
+    strategy: hosting_geo_unit
+    venue_type: monastic_house
+    venue_stability: fixed
+
   fair_lodging_district_rule:
     strategy: resident_geo_unit
     venue_type: guest_house
@@ -18,3 +23,4 @@ rules:
 activity_rules:
   fair_attendance: fair_rule
   fair_lodging:    fair_lodging_rule
+  fair_lodging_monastic: fair_lodging_monastic_rule
