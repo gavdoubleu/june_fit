@@ -6,8 +6,11 @@ and a kind: exact, interval or lower_bound. Windows ending before the run
 start or after the Data cut-off are kept: the Evaluator leaves them out at
 scoring (rules 7 and 12).
 
+Reads only the in-project copy raw/df_total_clean.csv (provenance: raw/README.md).
+Stops if the court rolls, or the windows built from them, are empty.
+
 Usage (needs pandas):
-    python build_court_roll_windows.py ANALYSE_EVENTS_DATA_DIR [--old-rules]
+    python build_court_roll_windows.py [--old-rules]
 Writes court-roll-windows.csv beside this file. --old-rules keeps pure
 leets, frankpledges, portmoots and views with no deaths, as before
 [Court roll rules that break on the full world] (#60); it prints only.
@@ -22,6 +25,7 @@ import pandas as pd
 
 EXACT_GAP_DAYS = 100
 DATA_DIRECTORY = Path(__file__).parent
+COURT_ROLL_PATH = DATA_DIRECTORY / "raw" / "df_total_clean.csv"
 
 # Pure document types: with no deaths they are ignored entirely (rule 2).
 PURE_DOCUMENT_TYPES = {"Leet", "Frankpledge", "Portmoot", "View with Frankpledge"}
@@ -67,9 +71,17 @@ def read_date(row_number, date, date_text):
     return None, None
 
 
-def read_courts(analyse_data_directory, old_rules):
-    rolls = pd.read_csv(Path(analyse_data_directory) / "df_total_clean.csv", index_col=0)
+def require_rows(frame, description):
+    """Stop preparation if a source, or what is built from it, is empty."""
+    if frame.empty:
+        raise ValueError(f"No {description}: preparation would write empty Targets")
+    return frame
+
+
+def read_courts(court_roll_path, old_rules):
+    rolls = pd.read_csv(court_roll_path, index_col=0)
     rolls = rolls[(rolls.MDR_ID != "X") & rolls.Latitude.notna() & rolls.Longitude.notna()]
+    require_rows(rolls, f"located court roll entries in {court_roll_path}")
     counts = pd.to_numeric(rolls["Total Deaths"].astype(str).str.rstrip("*"), errors="coerce")
     ranges = [read_date(row_number, date, text)
               for row_number, date, text in zip(rolls.index, rolls.Date, rolls["Date – Text"])]
@@ -130,17 +142,16 @@ def build_windows(courts):
                 "recorded_deaths": int(recorded_deaths), "kind": kind,
                 "vague": vague, "source_rows": ";".join(str(row) for row in source_rows),
             })
-    windows = pd.DataFrame(rows)
+    windows = require_rows(pd.DataFrame(rows), "Court roll windows")
     zero_lower_bound = (windows.kind == "lower_bound") & (windows.recorded_deaths == 0)
-    return (windows[~zero_lower_bound]
-            .sort_values(["mdr_id", "vague", "window_end_inclusive"], kind="stable")
-            .drop(columns="vague").reset_index(drop=True))
+    return require_rows(windows[~zero_lower_bound]
+                        .sort_values(["mdr_id", "vague", "window_end_inclusive"], kind="stable")
+                        .drop(columns="vague").reset_index(drop=True), "Court roll windows")
 
 
 def main():
-    analyse_data_directory = sys.argv[1]
     old_rules = "--old-rules" in sys.argv
-    courts = read_courts(analyse_data_directory, old_rules)
+    courts = read_courts(COURT_ROLL_PATH, old_rules)
     windows = build_windows(courts)
     print(f"Court roll windows: {len(windows)} at {windows.mdr_id.nunique()} manors, "
           f"{windows.kind.value_counts().to_dict()}, recorded deaths {windows.recorded_deaths.sum()}; "

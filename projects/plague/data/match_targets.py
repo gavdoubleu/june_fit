@@ -14,8 +14,12 @@ a lapse record is not in the cleaned file or shares its key with a non-lapse one
 Targets dated outside [run start, Data cut-off] are kept: the Evaluator leaves them out at scoring, from the run config (cost method requirement 21).
 Regions are never matched by name or geo unit id: both change between worlds.
 
+Reads only the world file and the in-project copies in raw/ (provenance:
+raw/README.md). Stops if the court rolls, the Court roll windows or the priest
+records, or the Targets matched from them, are empty.
+
 Usage (needs h5py, pandas, scipy):
-    python match_targets.py WORLD_H5 ANALYSE_EVENTS_DATA_DIR RAW_PRIEST_CSV
+    python match_targets.py WORLD_H5
 Writes court-roll-targets.csv and priest-death-targets.csv beside this file.
 """
 import re
@@ -31,6 +35,18 @@ from scipy.spatial import cKDTree
 EARTH_RADIUS_KM = 6371.0
 MANOR_MATCH_RADIUS_KM = 3.0
 DATA_DIRECTORY = Path(__file__).parent
+RAW_DIRECTORY = DATA_DIRECTORY / "raw"
+COURT_ROLL_PATH = RAW_DIRECTORY / "df_total_clean.csv"
+CLEANED_PRIEST_PATH = RAW_DIRECTORY / "Deaths_cleaned_with_nearest_manor_and_distance.csv"
+RAW_PRIEST_PATH = RAW_DIRECTORY / "Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv"
+WINDOWS_PATH = DATA_DIRECTORY / "court-roll-windows.csv"
+
+
+def require_rows(frame, description):
+    """Stop preparation if a source, or what is built from it, is empty."""
+    if frame.empty:
+        raise ValueError(f"No {description}: preparation would write empty Targets")
+    return frame
 
 
 def read_regions(world_path):
@@ -96,13 +112,15 @@ def manor_bases(regions, matched_regions, recorded_deaths):
                                   columns=["region_names", "base_population", "base_radius_km"])
 
 
-def court_roll_targets(regions, analyse_data_directory):
-    rolls = pd.read_csv(Path(analyse_data_directory) / "df_total_clean.csv", index_col=0)
-    manors = (rolls[rolls.MDR_ID != "X"].dropna(subset=["Latitude", "Longitude"])
-              .groupby("MDR_ID")[["Latitude", "Longitude"]].first())
+def court_roll_targets(regions, court_roll_path, windows_path):
+    rolls = pd.read_csv(court_roll_path, index_col=0)
+    manors = require_rows(rolls[rolls.MDR_ID != "X"].dropna(subset=["Latitude", "Longitude"])
+                          .groupby("MDR_ID")[["Latitude", "Longitude"]].first(),
+                          f"located manors in {court_roll_path}")
     matched = match_nearest(regions, manors.Latitude, manors.Longitude).set_index(manors.index)
-    windows = pd.read_csv(DATA_DIRECTORY / "court-roll-windows.csv")
-    windows = windows[windows.mdr_id.map(matched.distance_km) <= MANOR_MATCH_RADIUS_KM].copy()
+    windows = require_rows(pd.read_csv(windows_path), f"Court roll windows in {windows_path}")
+    windows = require_rows(windows[windows.mdr_id.map(matched.distance_km) <= MANOR_MATCH_RADIUS_KM].copy(),
+                           "Court roll windows at manors matched to the world")
     recorded_deaths = windows.groupby("mdr_id").recorded_deaths.sum()
     bases = manor_bases(regions, matched.loc[recorded_deaths.index], recorded_deaths)
     windows.insert(2, "region_names", windows.mdr_id.map(bases.region_names))
@@ -161,12 +179,12 @@ def lapse_mask(priests, raw):
     return is_lapse
 
 
-def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
-    priests = pd.read_csv(Path(analyse_data_directory) / "Deaths_cleaned_with_nearest_manor_and_distance.csv",
-                          index_col=0)
+def priest_death_targets(regions, cleaned_priest_path, raw_priest_path):
+    priests = require_rows(pd.read_csv(cleaned_priest_path, index_col=0),
+                           f"priest records in {cleaned_priest_path}")
     for column in ["Death datetime", "Presentation datetime", "Institution datetime"]:
         priests[column] = priests[column].where(priests[column].notna()).str[:10]
-    is_lapse = lapse_mask(priests, pd.read_csv(raw_priest_path))
+    is_lapse = lapse_mask(priests, require_rows(pd.read_csv(raw_priest_path), f"raw priest records in {raw_priest_path}"))
     presentation = priests["Presentation datetime"]
     institution = priests["Institution datetime"]
     institution_before_presentation = (presentation.notna() & institution.notna() & (institution < presentation)).values
@@ -178,7 +196,7 @@ def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
     print(f"Priest deaths dropped: {dropped.sum()} of {len(priests)} (lapse {is_lapse.sum()}, "
           f"institution before presentation {institution_before_presentation.sum()}, "
           f"no reference date {no_reference_date.sum()}; a record may meet more than one)")
-    kept = priests[~dropped].reset_index(drop=True)
+    kept = require_rows(priests[~dropped].reset_index(drop=True), "priest records left after the filters")
     assert kept.reference_date.notna().all()
     matched = match_nearest(regions, kept.latitude, kept.longitude)
     return pd.DataFrame({
@@ -190,15 +208,15 @@ def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
 
 
 def main():
-    world_path, analyse_data_directory, raw_priest_path = sys.argv[1:4]
+    world_path = sys.argv[1]
     regions = read_regions(world_path)
-    courts = court_roll_targets(regions, analyse_data_directory)
+    courts = court_roll_targets(regions, COURT_ROLL_PATH, WINDOWS_PATH)
     courts.to_csv(DATA_DIRECTORY / "court-roll-targets.csv", index=False)
     grown = courts[courts.base_radius_km > 0].drop_duplicates("mdr_id")
     print(f"Court roll Targets: {len(courts)} at {courts.mdr_id.nunique()} manors, "
           f"{courts.kind.value_counts().to_dict()}; bases grown: "
           f"{grown[['manor', 'region_names', 'base_population', 'base_radius_km']].to_dict('records')}")
-    priests = priest_death_targets(regions, analyse_data_directory, raw_priest_path)
+    priests = priest_death_targets(regions, CLEANED_PRIEST_PATH, RAW_PRIEST_PATH)
     priests.to_csv(DATA_DIRECTORY / "priest-death-targets.csv", index=False)
     print(f"Priest deaths: {len(priests)} at {priests.region_name.nunique()} Regions, "
           f"{priests.reference_type.value_counts().to_dict()}")
