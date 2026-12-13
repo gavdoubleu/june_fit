@@ -1,5 +1,7 @@
 # Plague rat-coupled local smoke run
 
+> **Stale: southwest world.** Historical record only. Configs, seeds (`TEMP005602`) and outputs here belong to `Medieval/world_state_medieval_with_fairs_southwest.h5`; do not score or run against the lay-subsidies world. Current runs: [`full_world/`](../full_world/README.md).
+
 Answers [Smoke-run the rat-coupled plague config locally](https://github.com/gavdoubleu/june_fit/issues/45). Run 2026-12-10.
 
 ## What ran
