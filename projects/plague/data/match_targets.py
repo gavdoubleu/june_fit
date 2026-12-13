@@ -7,15 +7,19 @@ The base is the matched Region, grown to the nearest Regions until its
 population is at least the manor's recorded deaths (summed over its Targets). Priest deaths are rebuilt from the cleaned
 priest file: "collated by lapse" records (marked only in the raw file),
 and institution before presentation are dropped; each is matched to its nearest
-Region. Targets dated outside [run start, Data cut-off] are kept: the Evaluator
-leaves them out at scoring, from the run config (cost method requirement 21).
+Region. Lapse records are found by (name, presentation date, institution date),
+with raw dates parsed as dd/mm/yy (13yy), dd/mm/yyyy or ISO; the script stops if
+a lapse record is not in the cleaned file or shares its key with a non-lapse one.
+Targets dated outside [run start, Data cut-off] are kept: the Evaluator leaves them out at scoring, from the run config (cost method requirement 21).
 Regions are never matched by name or geo unit id: both change between worlds.
 
 Usage (needs h5py, pandas, scipy):
     python match_targets.py WORLD_H5 ANALYSE_EVENTS_DATA_DIR RAW_PRIEST_CSV
 Writes court-roll-targets.csv and priest-death-targets.csv beside this file.
 """
+import re
 import sys
+from datetime import date
 from pathlib import Path
 
 import h5py
@@ -107,18 +111,61 @@ def court_roll_targets(regions, analyse_data_directory):
     return windows
 
 
+RAW_DAY_MONTH_YEAR = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})")
+RAW_ISO_DATE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
+def parse_raw_date(text):
+    """Return a raw priest-file date as YYYY-MM-DD, or None if blank.
+    Accepts dd/mm/yy (year 13yy), dd/mm/yyyy and ISO (with any time part);
+    anything else raises ValueError."""
+    if pd.isna(text) or not str(text).strip():
+        return None
+    text = str(text).strip()
+    if day_month_year := RAW_DAY_MONTH_YEAR.fullmatch(text):
+        day, month, year = (int(part) for part in day_month_year.groups())
+        year += 1300 if year < 100 else 0
+    elif iso := RAW_ISO_DATE.match(text):
+        year, month, day = (int(part) for part in iso.groups())
+    else:
+        raise ValueError(f"Unrecognised raw priest date: {text!r}")
+    return date(year, month, day).isoformat()
+
+
+def lapse_mask(priests, raw):
+    """Return a boolean mask of the cleaned priest records that are "collated by
+    lapse" in the raw file. Records are keyed by (name, presentation date,
+    institution date). Raises if a raw lapse record has no cleaned match, or if
+    its key is shared with a non-lapse raw record (dropping would be ambiguous)."""
+    description = next(column for column in raw.columns if column.lower().startswith("description"))
+    raw_is_lapse = raw[description].astype(str).str.contains("lapse", case=False)
+    raw_keys = pd.Series([(name, parse_raw_date(presentation), parse_raw_date(institution))
+                          for name, presentation, institution
+                          in zip(raw.name, raw["Presentation date"], raw["Institution or Collation date"])],
+                         index=raw.index)
+    lapse_keys = set(raw_keys[raw_is_lapse])
+    shared = lapse_keys & set(raw_keys[~raw_is_lapse])
+    if shared:
+        raise ValueError(f"Lapse keys shared with non-lapse raw records: {sorted(shared, key=str)}")
+    cleaned_keys = [(name, None if pd.isna(presentation) else presentation,
+                     None if pd.isna(institution) else institution)
+                    for name, presentation, institution
+                    in zip(priests.name, priests["Presentation datetime"], priests["Institution datetime"])]
+    unmatched = lapse_keys - set(cleaned_keys)
+    if unmatched:
+        raise ValueError(f"Lapse records not found in the cleaned file: {sorted(unmatched, key=str)}")
+    is_lapse = np.array([key in lapse_keys for key in cleaned_keys])
+    if is_lapse.sum() != raw_is_lapse.sum():
+        raise ValueError(f"{raw_is_lapse.sum()} raw lapse records but {is_lapse.sum()} cleaned matches")
+    return is_lapse
+
+
 def priest_death_targets(regions, analyse_data_directory, raw_priest_path):
     priests = pd.read_csv(Path(analyse_data_directory) / "Deaths_cleaned_with_nearest_manor_and_distance.csv",
                           index_col=0)
     for column in ["Death datetime", "Presentation datetime", "Institution datetime"]:
         priests[column] = priests[column].where(priests[column].notna()).str[:10]
-    raw = pd.read_csv(raw_priest_path)
-    description = raw.columns[2]
-    lapse = raw[raw[description].astype(str).str.contains("lapse", case=False)]
-    lapse_keys = {(name, "13" + date[6:8] + "-" + date[3:5] + "-" + date[0:2])
-                  for name, date in zip(lapse.name, lapse["Institution or Collation date"])}
-    is_lapse = np.array([(name, date) in lapse_keys
-                         for name, date in zip(priests.name, priests["Institution datetime"])])
+    is_lapse = lapse_mask(priests, pd.read_csv(raw_priest_path))
     presentation = priests["Presentation datetime"]
     institution = priests["Institution datetime"]
     institution_before_presentation = (presentation.notna() & institution.notna() & (institution < presentation)).values

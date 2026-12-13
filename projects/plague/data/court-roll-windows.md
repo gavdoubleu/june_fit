@@ -74,7 +74,7 @@ Reading of the rules where the southwest had no case:
 
 ### Priest deaths
 
-4,902 records, all in the world. Dropped: 15 "collated by lapse" (marked only in the raw file `Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv`; matched by place name and institution date), 9 with institution before presentation. Leaves 4,878 in the file; the Evaluator leaves out **3 past the cut-off** (latest 1350-05-11) at scoring, so **4,875 at 3,455 Regions** are scored (3,429 on the 9 July world): 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start. Each carries its reference date and type (presentation, else institution, else death).
+4,902 records, all in the world. Dropped: 15 "collated by lapse" (marked only in the raw file `Black Death Predicted Death Dates 1st Pass 25 Feb 2026.csv`; matched by place name, presentation date and institution date; raw dates parsed as dd/mm/yy, dd/mm/yyyy or ISO; the script stops if a lapse record has no cleaned match or shares its key with a non-lapse record), 9 with institution before presentation. Leaves 4,878 in the file; the Evaluator leaves out **3 past the cut-off** (latest 1350-05-11) at scoring, so **4,875 at 3,455 Regions** are scored (3,429 on the 9 July world): 3,835 institution, 809 presentation, 231 recorded deaths. No record is before the run start. Each carries its reference date and type (presentation, else institution, else death).
 
 Each record is matched to its nearest Region: median 0.09 km, 2 over 3 km (worst 3.34 km), none over 4 km. The file's `MBD_Temp_ID` (wrong for 122 kept records on the 9 July world, latitude and longitude swapped in the matching notebook) is not used, so that fix is done.
 
