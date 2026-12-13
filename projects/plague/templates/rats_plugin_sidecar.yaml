@@ -1,0 +1,21 @@
+compartmental_model_output_to_human_foi:
+  church:
+    values:
+    - 0.000637251810132205
+  default:
+    values:
+    - 0.000637251810132205
+  household:
+    values:
+    - 0.000637251810132205
+  land:
+    values:
+    - 0.000637251810132205
+default_human_to_compartmental_model_input: 0.01
+graph_hdf5_path: {{ rat_graph }}
+human_to_compartmental_model_input:
+  church: 0.01
+  household: 0.1
+  land: 0.1
+model_config_path: {{ config_dir }}/rats_plugin.yaml
+plugin_so_path: {{ rats_plugin_so }}

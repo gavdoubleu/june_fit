@@ -1,0 +1,97 @@
+coordinated_encounters:
+  enabled: true
+
+  frequency_groups:
+    # Per-schedule daily proposal rates for social_contacts_local/_near: see
+    # social_contacts_local_rates.csv for the blended-rate derivation.
+    social_contacts_local_rate:
+      csv: "{{ config_dir }}/social_contacts_local_rates.csv"
+      rate_column: "social_contacts_local_rate"
+      rate_unit: "per_day"
+    social_contacts_near_rate:
+      csv: "{{ config_dir }}/social_contacts_local_rates.csv"
+      rate_column: "social_contacts_near_rate"
+      rate_unit: "per_day"
+    # Budget-only: at most one medium visit (day or overnight) proposed per
+    # host per day. Rates come from schedules.yaml participation.
+    social_contacts_med_budget: {}
+
+  encounters:
+    # Local and near visits: one slot at the host's, in place (no hop).
+    # Negotiated live so a dead contact's household stops attracting visits.
+    - name: "social_contacts_local"
+      priority: 15
+      enabled: true
+      network: "social_contacts_local"
+      trigger_slots: ["social_contacts_local"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      frequency_group: "social_contacts_local_rate"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
+    - name: "social_contacts_near"
+      priority: 16
+      enabled: true
+      network: "social_contacts_near"
+      trigger_slots: ["social_contacts_near"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      frequency_group: "social_contacts_near_rate"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
+    # Medium-distance visits, split 20 % overnight / 80 % day (fixed guess,
+    # june_fit #49). Same network, venues and acceptance; per-day rates from
+    # each host's schedule participation (merchants differ from the rest,
+    # workdays from rest days). Shared budget-only group, overnight first
+    # (lower priority runs first): schedules.yaml sets
+    # overnight = 0.2 p, day = 0.8 p / (1 - 0.2 p), total p.
+    #
+    # Overnight: the invitee hops onto overnight_trip and sleeps at the
+    # host's. Offered in daytime and evening slots; the only evening visits.
+    - name: "social_contacts_med_overnight"
+      priority: 19
+      enabled: true
+      network: "social_contacts_med"
+      trigger_slots: ["social_contacts_med_overnight"]
+      allowed_venues: ["household","guest_house"]
+      hop_schedule: "overnight_trip"
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      rate_source: participation
+      frequency_group: "social_contacts_med_budget"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false
+
+    # Day: one slot at the host's, then home (no hop). Daytime slots only.
+    - name: "social_contacts_med"
+      priority: 20
+      enabled: true
+      network: "social_contacts_med"
+      trigger_slots: ["social_contacts_med"]
+      allowed_venues: ["household","guest_house"]
+      daily_max_distribution:
+        type: fixed
+        count: 1
+      rate_source: participation
+      frequency_group: "social_contacts_med_budget"
+      invite_distribution:
+        type: fixed
+        count: 1
+      acceptance_probability: 0.8
+      is_virtual: false

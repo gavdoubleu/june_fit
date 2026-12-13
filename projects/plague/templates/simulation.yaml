@@ -1,0 +1,28 @@
+time:
+  start_date: "1348-06-01"
+  end_date: "1350-03-01"
+
+config_paths:
+  activity_preferences_file: {{ config_dir }}/activity_preferences.yaml
+  compartmental_model_sidecar: {{ config_dir }}/rats_plugin_sidecar.yaml
+  calendar_event_catchment_rules_file: {{ calendar_catchment_rules }}
+  calendar_events_file: {{ calendar_events }}
+  contact_matrices_file: {{ config_dir }}/contact_matrices.yaml
+  coordinated_encounters_file: {{ config_dir }}/coordinated_encounters.yaml
+  disease_file: {{ config_dir }}/disease_plague.yaml
+  infection_seeds_file: {{ config_dir }}/infection_seeds.yaml
+  on_the_fly_venues_file: {{ config_dir }}/on_the_fly_venues.yaml
+  parallel_file: {{ config_dir }}/parallel.yaml
+  performance_file: {{ config_dir }}/performance.yaml
+  policies_file: {{ config_dir }}/policies.yaml
+  schedules_file: {{ config_dir }}/schedules.yaml
+  vaccines_file: {{ config_dir }}/vaccines.yaml
+output:
+  flush_interval_days: 30
+  max_event_buffer_size: 1000000
+  stats_interval_days: 1
+  recorded_event_types: [infections, deaths]
+  save_full_person_details_for: event_people
+  save_person_activities_for: none
+  save_venue_lookup: false
+  save_population_summary: true

@@ -1,0 +1,2 @@
+# Vaccination off for plague. Campaigns removed: old keys (daily_coverage) fail on slim-events-output.
+enabled: false

@@ -6,3 +6,4 @@ __pycache__/
 examples/seir/trials/
 examples/seir/trials_slurm/
 tmp/
+projects/plague/trials/
