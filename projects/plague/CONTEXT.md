@@ -17,15 +17,19 @@ A **Data source**: individual clergy death dates, each matched to its nearest se
 _Avoid_: clergy data, bishops' registers (the archive, not the data)
 
 **Court rolls**:
-A **Data source**: death counts recorded at manor courts, each matched to the nearest **Region** within 3 km (rolls of manors farther away are not part of it), each covering the window since that manor's previous exactly dated court. An entry is exact when that previous court is at most 100 days earlier and no vaguely dated court of the manor could fall between them. A first court, or one after a longer gap, may follow a lost court: it is a lower bound over its whole window and capped above by the deaths weighted by the **Lost-court taper**. An entry dated only to a regnal year or to one of several feasts, or merged from courts held the same day, is a lower bound only, over its widest possible window.
+A **Data source**: death counts recorded at manor courts, each matched to the nearest **Region** within 3 km (rolls of manors farther away are not part of it) and scored against that manor's **Manor base**. A session that only kept the peace (leet, frankpledge, portmoot) is part of it only when it records deaths. Each entry covers the window since that manor's previous exactly dated court. An entry is exact when that previous court is at most 100 days earlier and no vaguely dated court of the manor could fall between them. A first court, or one after a longer gap, may follow a lost court: it is a lower bound over its whole window and capped above by the deaths weighted by the **Lost-court taper**. An entry dated only to a regnal year or to one of several feasts, or merged from courts held the same day, is a lower bound only, over its widest possible window.
 _Avoid_: manor rolls, court data
+
+**Manor base**:
+The **Region**s whose simulated deaths a manor's **Court roll** is scored against: its matched **Region**, joined by the nearest others only until their population is at least the manor's recorded deaths.
+_Avoid_: catchment
 
 **Lost-court taper**:
 The weight, falling smoothly from 1 to 0 with the time between a simulated death and a **Court roll**'s date, that a death was recorded at that court and not at an earlier one now lost; only recent deaths can make a court's count too low.
 _Avoid_: kernel (that is the **Priest deaths** lag), 14-day window
 
 **Tenant fraction**:
-The fixed share of a **Region**'s simulated deaths that a **Court roll** would record, since rolls list landholding tenants, not every resident; set per fit, not fitted.
+The fixed share of a **Manor base**'s simulated deaths that a **Court roll** would record, since rolls list landholding tenants, not every resident; set per fit, not fitted.
 _Avoid_: pi, scaling factor
 
 **Overall mortality rate**:
@@ -55,4 +59,4 @@ _Avoid_: end date (the run's), horizon
 ## Relationships
 
 - Each **Priest death** belongs to exactly one **Region**; a **Region** with no simulated deaths still scores its **Priest deaths**, at the **Background floor**
-- A **Court roll** entry belongs to one **Region** and covers one window
+- A **Court roll** entry belongs to one **Manor base** (usually a single **Region**) and covers one window

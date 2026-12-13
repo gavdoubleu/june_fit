@@ -78,7 +78,7 @@ Each record is matched to its nearest Region: median 0.09 km, 2 over 3 km (worst
 
 ## Rules that do not hold beyond the southwest
 
-Open: decided in [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60). The Targets above apply the rules unchanged. Re-checked on the lay-subsidies world.
+Decided in [Court roll rules that break on the full world](https://github.com/gavdoubleu/june_fit/issues/60); see [court-roll-feasibility.md](court-roll-feasibility.md). In short: 1. Tenant fraction 0.18 kept; a manor's base grows to the nearest Regions only until population ≥ recorded deaths (today only Alciston); 2. pure leets, frankpledges, portmoots and views with 0 deaths are ignored entirely (no Target, no window start), with deaths kept; 3. transcribed dates taken as read (queries to the transcriber); 4. gone. Undated courts confirmed. The Targets above predate these decisions and still apply the old rules. Findings as re-checked on the lay-subsidies world:
 
 1. **Tenant fraction against Region population. Worse on the new world.** Populations now vary between Regions (1,046 distinct values, against 78 when each county's Regions had near-uniform populations), but many manors match a small settlement. Recorded deaths in exactly dated courts up to the cut-off (same-day courts merged to the largest), against 0.18 × Region population: **16 of 91 manors need over 100 % mortality** (13 on the 9 July world; 12 at 0.25, 7 before). **16 single Targets** exceed 0.18 × population (8 before). Summed over all manors, recorded deaths are 46 % of 0.18 × population (48 % before), so the fraction is still not obviously wrong overall.
 
