@@ -1,0 +1,908 @@
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/bulk_seeds_plague.csv config_plague_visits/bulk_seeds_plague.csv
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/bulk_seeds_plague.csv	1970-01-01 01:00:00.000000000 +0100
++++ config_plague_visits/bulk_seeds_plague.csv	2026-12-12 23:52:39.882204855 +0000
+@@ -0,0 +1,7 @@
++name,date,type,geo_level,geo_unit,trajectory_key,start_symptom,cases,filter.id
++# bubonic_seed,1348-09-03 08:00,exact,County,DURHAM,,exposed,1000,
++# bubonic_seed,1348-09-03 08:00,exact,MBD_Temp_ID,TEMP005602,,exposed,1,3448780
++bubonic_seed,1348-06-02 08:00,exact,MBD_Temp_ID,TEMP005602,,exposed,100,
++# pneumonic_seed,1348-01-02 08:00,exact,MBD_Temp_ID,TEMP003582,pneumonic_perished,pneumonia,3,,,18-60
++# bubonic_seed_chills,1348-01-03 08:00,exact,MBD_Temp_ID,TEMP003582,bubonic_perished,exposed,4,,,18-60
++# cases_per_capita,filter.properties.ethnicity,filter.sex,filter.age_groups,
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/coordinated_encounters.yaml config_plague_visits/coordinated_encounters.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/coordinated_encounters.yaml	2026-12-10 13:38:58.747642992 +0000
++++ config_plague_visits/coordinated_encounters.yaml	2026-12-12 23:57:20.932976157 +0000
+@@ -1,30 +1,24 @@
+ coordinated_encounters:
+   enabled: true
+ 
+-  # Per-occupation daily proposal rates for social_contacts_med/_far — see
+-  # social_contacts_travel_rates.csv for the blended-rate derivation.
+   frequency_groups:
+-    social_contacts_med_rate:
+-      csv: "configs/config_plague_rats_smoke/social_contacts_travel_rates.csv"
+-      rate_column: "social_contacts_med_rate"
+-      rate_unit: "per_day"
+-    # Per-occupation daily proposal rates for social_contacts_local/_near —
+-    # see social_contacts_local_rates.csv for the blended-rate derivation.
++    # Per-schedule daily proposal rates for social_contacts_local/_near: see
++    # social_contacts_local_rates.csv for the blended-rate derivation.
+     social_contacts_local_rate:
+-      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
++      csv: "configs/config_plague_visits/social_contacts_local_rates.csv"
+       rate_column: "social_contacts_local_rate"
+       rate_unit: "per_day"
+     social_contacts_near_rate:
+-      csv: "configs/config_plague_rats_smoke/social_contacts_local_rates.csv"
++      csv: "configs/config_plague_visits/social_contacts_local_rates.csv"
+       rate_column: "social_contacts_near_rate"
+       rate_unit: "per_day"
++    # Budget-only: at most one medium visit (day or overnight) proposed per
++    # host per day. Rates come from schedules.yaml participation.
++    social_contacts_med_budget: {}
+ 
+   encounters:
+-    # Replaces the ordinary allowed_activities-resolved social_contacts_local:
+-    # negotiated live so a dead contact's household stops attracting visits
+-    # (same liveness problem med/_far had — see below). No hop_schedule: this
+-    # is an in-place visit, not a multi-slot trip, so the encounter resolves
+-    # within the triggering slot exactly like social_encounters above.
++    # Local and near visits: one slot at the host's, in place (no hop).
++    # Negotiated live so a dead contact's household stops attracting visits.
+     - name: "social_contacts_local"
+       priority: 15
+       enabled: true
+@@ -41,7 +35,6 @@
+       acceptance_probability: 0.8
+       is_virtual: false
+ 
+-    # Same rationale as social_contacts_local above.
+     - name: "social_contacts_near"
+       priority: 16
+       enabled: true
+@@ -58,18 +51,34 @@
+       acceptance_probability: 0.8
+       is_virtual: false
+ 
+-    # Replaces the ordinary hop_on_activity-triggered day_trip: negotiated
+-    # live so a dead contact's household stops attracting visits (see
+-    # schedules.yaml's day_trip / travel-mechanic comment). Only the
+-    # accepting invitee hops into day_trip — selectVenue resolves to the
+-    # host's own venue, so the host stays home.
++    # Medium-distance visits, split 20 % overnight / 80 % day (fixed guess,
++    # june_fit #49). Same network, venues and acceptance; per-day rates from
++    # each host's schedule participation (merchants differ from the rest,
++    # workdays from rest days). Shared budget-only group, overnight first
++    # (lower priority runs first): schedules.yaml sets
++    # overnight = 0.2 p, day = 0.8 p / (1 - 0.2 p), total p.
+     #
+-    # network "social_contacts_med" is not a hand-authored network — it is
+-    # a person property (a JSON PersonId-list string per person) in the
+-    # world HDF5's /population/properties, auto-loaded as a network keyed
+-    # by its own property name (src/loaders/domain_loader_internals.cpp).
+-    # This is the same list previously consulted only implicitly; nothing
+-    # new needs to be added to the world builder for this activity.
++    # Overnight: the invitee hops onto overnight_trip and sleeps at the
++    # host's. Offered in daytime and evening slots; the only evening visits.
++    - name: "social_contacts_med_overnight"
++      priority: 19
++      enabled: true
++      network: "social_contacts_med"
++      trigger_slots: ["social_contacts_med_overnight"]
++      allowed_venues: ["household","guest_house"]
++      hop_schedule: "overnight_trip"
++      daily_max_distribution:
++        type: fixed
++        count: 1
++      rate_source: participation
++      frequency_group: "social_contacts_med_budget"
++      invite_distribution:
++        type: fixed
++        count: 1
++      acceptance_probability: 0.8
++      is_virtual: false
++
++    # Day: one slot at the host's, then home (no hop). Daytime slots only.
+     - name: "social_contacts_med"
+       priority: 20
+       enabled: true
+@@ -79,10 +88,10 @@
+       daily_max_distribution:
+         type: fixed
+         count: 1
+-      frequency_group: "social_contacts_med_rate"
++      rate_source: participation
++      frequency_group: "social_contacts_med_budget"
+       invite_distribution:
+         type: fixed
+         count: 1
+       acceptance_probability: 0.8
+       is_virtual: false
+-
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/infection_seeds.yaml config_plague_visits/infection_seeds.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/infection_seeds.yaml	2026-12-10 13:38:58.750890818 +0000
++++ config_plague_visits/infection_seeds.yaml	2026-12-12 23:52:39.884964588 +0000
+@@ -26,5 +26,5 @@
+ #        "TEMP003582": [10]
+ #       "TEMP005602": [10]
+ 
+-bulk_csv: "data/data_plague/bulk_seeds_plague.csv"
++bulk_csv: "configs/config_plague_visits/bulk_seeds_plague.csv"
+ # config/bulk_seeds.csv"
+\ No newline at end of file
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_full_1348.yaml config_plague_visits/rats_plugin_full_1348.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_full_1348.yaml	2026-12-11 00:52:08.387457843 +0000
++++ config_plague_visits/rats_plugin_full_1348.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,120 +0,0 @@
+-# Rats ODE config for the rat-coupled plague smoke run.
+-# Copied from Black_Death/Rats/Simulation/cpp/configs/sparse_run/run.yaml (Rats 376752e):
+-# ode_params, round-down and seasonality as there. Paths relative to the JUNE2 root.
+-input:
+-  graph_h5: data/data_plague/rat_network_sparse.h5
+-  initial_state_h5: data/data_plague/initial_state_sparse_seeded_23.h5
+-
+-simulation:
+-  dt: 0.2
+-  stochastic_flea_infection: true  # humans infect whole fleas, not fractions
+-  t_end: 730.0   # upper bound; JUNE2 controls the actual end
+-
+-output:
+-  directory: results/rats_smoke_full_1348/
+-  output_file: state.bin
+-  snapshot_interval_days: 7.0
+-  flush_interval_days: 31.0
+-  compartments: [RS, RI, FS, FI]
+-
+-# Round-down extinction: after each ODE step, zero a compartment when its
+-# *effective population* is both below rounding_down_threshold AND has
+-# decreased since the previous step.  Remove or empty this list to disable.
+-#
+-# How the effective population is computed (hardcoded in round_down_config.h):
+-#
+-#   Every compartment holds a total count — effective = compartment value
+-#     RS, RI, RR          : total adult rats in each class
+-#     HSS..HIR            : total fleas hosted by each rat class (e.g. HIS = 9
+-#                           is 9 infectious fleas on susceptible rats in total,
+-#                           however many rats share them)
+-#     FS, FE, FI          : total free fleas (susceptible / exposed / infectious)
+-#     J, L                : Erlang chains, effective = sum over all stages
+-#   No host-count multiply: the threshold applies to the stored value.
+-#
+-#   CASCADES: when a rat class is zeroed, its listed hosted flea totals are
+-#   zeroed and added unchanged to the matching free pool (HXS/HXI/HXR → FX).
+-#
+-#   ERLANG CHAINS (J, L):
+-#     The number of sub-stages (N_JUV, N_LARV in compartments.h) is chosen
+-#     to control the variance of the maturation-time distribution, not to
+-#     subdivide a biological count.  So a chain is rounded down as a whole:
+-#     all stages are zeroed when the chain total falls below the threshold.
+-#     Per-stage names (J0, L2, ...) are rejected here.
+-round_down_compartments:
+-  # --- Rat compartments: cascade-zero hosted fleas and release to free pool ---
+-  - name: RS
+-    cascades_to: [HSS, HES, HIS]
+-  - name: RI
+-    cascades_to: [HSI, HEI, HII]
+-  - name: RR
+-    cascades_to: [HSR, HER, HIR]
+-  # --- Free-flea compartments ---
+-  - FS
+-  - FE
+-  - FI
+-  # --- Juvenile rats (whole chain, by total; juveniles carry no fleas) ---
+-  - J
+-  # --- Flea larval chain (whole chain, by total) ---
+-#   - L
+-  # --- Individual h-compartment entries are NOT needed: cascade handles them ---
+-#   - HSS
+-#   - HES
+-#   - HIS
+-  # - HSI
+-  # - HEI
+-  # - HII
+-  # - HSR
+-  # - HER
+-  # - HIR
+-rounding_down_threshold: 0.3
+-
+-ode_params:
+-  # Transmission
+-  flea_bite_transmission_rate: 0.5
+-  flea_exposure_rate: 0.3
+-
+-  # Rat epidemic dynamics
+-  rat_recovery_rate: 0.015
+-  rat_waning_immunity_rate: 0.00737
+-  rat_death_rate: 0.15
+-  rat_birth_rate: 0.088
+-  rat_natural_death_rate: 0.007
+-  rat_carrying_capacity: 35.0
+-  rat_maturation_rate: 0.05
+-
+-  # Flea on-host dynamics
+-  flea_detachment_rate: 2.0
+-  flea_attachment_rate: 0.5
+-  infectious_flea_attachment_rate: 1.075 # 1.875
+-  flea_attachment_half_saturation: 8.75
+-  flea_progression_rate: 0.25
+-  infectious_flea_death_rate: 0.1
+-  flea_immune_response_rate: 0.02
+-
+-  # Free flea and larval dynamics
+-  flea_birth_rate: 0.5
+-  larval_maturation_rate: 0.07
+-  larval_death_rate: 0.1
+-  larval_competition_rate: 0.5
+-  fleas_per_rat: 10.0
+-  free_flea_death_rate: 0.014
+-
+-  # Cross-node dispersal
+-  modifier_cross_node: 0.2
+-
+-  # Seasonality (all off — set amplitude > 0 to enable)
+-  rat_birth_seasonality_amplitude: 0.35
+-  rat_birth_seasonality_phase: -90.0
+-  rat_natural_death_seasonality_amplitude: 0.3
+-  rat_natural_death_seasonality_phase: 90.0
+-  flea_birth_seasonality_amplitude: 0.35
+-  flea_birth_seasonality_phase: -80.0
+-  free_flea_death_seasonality_amplitude: 0.3
+-  free_flea_death_seasonality_phase: 100.0
+-  larval_death_seasonality_amplitude: 0.35
+-  larval_death_seasonality_phase: 100.0
+-  larval_competition_seasonality_amplitude: 0.3
+-  larval_competition_seasonality_phase: 100.0
+-  infectious_flea_death_seasonality_amplitude: 0.3
+-  infectious_flea_death_seasonality_phase: 100.0
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_full_1349.yaml config_plague_visits/rats_plugin_full_1349.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_full_1349.yaml	2026-12-11 00:52:08.387499203 +0000
++++ config_plague_visits/rats_plugin_full_1349.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,120 +0,0 @@
+-# Rats ODE config for the rat-coupled plague smoke run.
+-# Copied from Black_Death/Rats/Simulation/cpp/configs/sparse_run/run.yaml (Rats 376752e):
+-# ode_params, round-down and seasonality as there. Paths relative to the JUNE2 root.
+-input:
+-  graph_h5: data/data_plague/rat_network_sparse.h5
+-  initial_state_h5: data/data_plague/initial_state_sparse_seeded_23.h5
+-
+-simulation:
+-  dt: 0.2
+-  stochastic_flea_infection: true  # humans infect whole fleas, not fractions
+-  t_end: 730.0   # upper bound; JUNE2 controls the actual end
+-
+-output:
+-  directory: results/rats_smoke_full_1349/
+-  output_file: state.bin
+-  snapshot_interval_days: 7.0
+-  flush_interval_days: 31.0
+-  compartments: [RS, RI, FS, FI]
+-
+-# Round-down extinction: after each ODE step, zero a compartment when its
+-# *effective population* is both below rounding_down_threshold AND has
+-# decreased since the previous step.  Remove or empty this list to disable.
+-#
+-# How the effective population is computed (hardcoded in round_down_config.h):
+-#
+-#   Every compartment holds a total count — effective = compartment value
+-#     RS, RI, RR          : total adult rats in each class
+-#     HSS..HIR            : total fleas hosted by each rat class (e.g. HIS = 9
+-#                           is 9 infectious fleas on susceptible rats in total,
+-#                           however many rats share them)
+-#     FS, FE, FI          : total free fleas (susceptible / exposed / infectious)
+-#     J, L                : Erlang chains, effective = sum over all stages
+-#   No host-count multiply: the threshold applies to the stored value.
+-#
+-#   CASCADES: when a rat class is zeroed, its listed hosted flea totals are
+-#   zeroed and added unchanged to the matching free pool (HXS/HXI/HXR → FX).
+-#
+-#   ERLANG CHAINS (J, L):
+-#     The number of sub-stages (N_JUV, N_LARV in compartments.h) is chosen
+-#     to control the variance of the maturation-time distribution, not to
+-#     subdivide a biological count.  So a chain is rounded down as a whole:
+-#     all stages are zeroed when the chain total falls below the threshold.
+-#     Per-stage names (J0, L2, ...) are rejected here.
+-round_down_compartments:
+-  # --- Rat compartments: cascade-zero hosted fleas and release to free pool ---
+-  - name: RS
+-    cascades_to: [HSS, HES, HIS]
+-  - name: RI
+-    cascades_to: [HSI, HEI, HII]
+-  - name: RR
+-    cascades_to: [HSR, HER, HIR]
+-  # --- Free-flea compartments ---
+-  - FS
+-  - FE
+-  - FI
+-  # --- Juvenile rats (whole chain, by total; juveniles carry no fleas) ---
+-  - J
+-  # --- Flea larval chain (whole chain, by total) ---
+-#   - L
+-  # --- Individual h-compartment entries are NOT needed: cascade handles them ---
+-#   - HSS
+-#   - HES
+-#   - HIS
+-  # - HSI
+-  # - HEI
+-  # - HII
+-  # - HSR
+-  # - HER
+-  # - HIR
+-rounding_down_threshold: 0.3
+-
+-ode_params:
+-  # Transmission
+-  flea_bite_transmission_rate: 0.5
+-  flea_exposure_rate: 0.3
+-
+-  # Rat epidemic dynamics
+-  rat_recovery_rate: 0.015
+-  rat_waning_immunity_rate: 0.00737
+-  rat_death_rate: 0.15
+-  rat_birth_rate: 0.088
+-  rat_natural_death_rate: 0.007
+-  rat_carrying_capacity: 35.0
+-  rat_maturation_rate: 0.05
+-
+-  # Flea on-host dynamics
+-  flea_detachment_rate: 2.0
+-  flea_attachment_rate: 0.5
+-  infectious_flea_attachment_rate: 1.075 # 1.875
+-  flea_attachment_half_saturation: 8.75
+-  flea_progression_rate: 0.25
+-  infectious_flea_death_rate: 0.1
+-  flea_immune_response_rate: 0.02
+-
+-  # Free flea and larval dynamics
+-  flea_birth_rate: 0.5
+-  larval_maturation_rate: 0.07
+-  larval_death_rate: 0.1
+-  larval_competition_rate: 0.5
+-  fleas_per_rat: 10.0
+-  free_flea_death_rate: 0.014
+-
+-  # Cross-node dispersal
+-  modifier_cross_node: 0.2
+-
+-  # Seasonality (all off — set amplitude > 0 to enable)
+-  rat_birth_seasonality_amplitude: 0.35
+-  rat_birth_seasonality_phase: -90.0
+-  rat_natural_death_seasonality_amplitude: 0.3
+-  rat_natural_death_seasonality_phase: 90.0
+-  flea_birth_seasonality_amplitude: 0.35
+-  flea_birth_seasonality_phase: -80.0
+-  free_flea_death_seasonality_amplitude: 0.3
+-  free_flea_death_seasonality_phase: 100.0
+-  larval_death_seasonality_amplitude: 0.35
+-  larval_death_seasonality_phase: 100.0
+-  larval_competition_seasonality_amplitude: 0.3
+-  larval_competition_seasonality_phase: 100.0
+-  infectious_flea_death_seasonality_amplitude: 0.3
+-  infectious_flea_death_seasonality_phase: 100.0
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar_full_1348.yaml config_plague_visits/rats_plugin_sidecar_full_1348.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar_full_1348.yaml	2026-12-11 01:00:43.649302740 +0000
++++ config_plague_visits/rats_plugin_sidecar_full_1348.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,21 +0,0 @@
+-compartmental_model_output_to_human_foi:
+-  church:
+-    values:
+-    - 0.000637251810132205
+-  default:
+-    values:
+-    - 0.000637251810132205
+-  household:
+-    values:
+-    - 0.000637251810132205
+-  land:
+-    values:
+-    - 0.000637251810132205
+-default_human_to_compartmental_model_input: 0.01
+-graph_hdf5_path: data/data_plague/rat_network_sparse.h5
+-human_to_compartmental_model_input:
+-  church: 0.01
+-  household: 0.1
+-  land: 0.1
+-model_config_path: configs/config_plague_rats_smoke_main/rats_plugin_full_1348.yaml
+-plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build/libplague_rats_june_plugin.so
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar_full_1349.yaml config_plague_visits/rats_plugin_sidecar_full_1349.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar_full_1349.yaml	2026-12-11 01:00:43.659579428 +0000
++++ config_plague_visits/rats_plugin_sidecar_full_1349.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,21 +0,0 @@
+-compartmental_model_output_to_human_foi:
+-  church:
+-    values:
+-    - 0.000637251810132205
+-  default:
+-    values:
+-    - 0.000637251810132205
+-  household:
+-    values:
+-    - 0.000637251810132205
+-  land:
+-    values:
+-    - 0.000637251810132205
+-default_human_to_compartmental_model_input: 0.01
+-graph_hdf5_path: data/data_plague/rat_network_sparse.h5
+-human_to_compartmental_model_input:
+-  church: 0.01
+-  household: 0.1
+-  land: 0.1
+-model_config_path: configs/config_plague_rats_smoke_main/rats_plugin_full_1349.yaml
+-plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build/libplague_rats_june_plugin.so
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar.yaml config_plague_visits/rats_plugin_sidecar.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/rats_plugin_sidecar.yaml	2026-12-11 01:00:43.640796873 +0000
++++ config_plague_visits/rats_plugin_sidecar.yaml	2026-12-12 23:52:20.245962384 +0000
+@@ -17,5 +17,5 @@
+   church: 0.01
+   household: 0.1
+   land: 0.1
+-model_config_path: configs/config_plague_rats_smoke_main/rats_plugin.yaml
++model_config_path: configs/config_plague_visits/rats_plugin.yaml
+ plugin_so_path: /home/gavin/Documents/Black_Death/Rats/Simulation/cpp/build/libplague_rats_june_plugin.so
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/schedules.yaml config_plague_visits/schedules.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/schedules.yaml	2026-12-10 13:38:58.747642992 +0000
++++ config_plague_visits/schedules.yaml	2026-12-12 23:56:52.615404551 +0000
+@@ -1,36 +1,36 @@
+ # Schedule Configuration - Medieval Plague World
+ # All non-temporary schedule types MUST share identical slot time boundaries.
+ #
+-# Travel mechanic (hop_on_activity):
+-#   When a person is *assigned* a travel activity during a normal slot, they
+-#   immediately hop to a temporary schedule.  flat_slots[0] replaces the
+-#   triggering slot; subsequent flat_slots run one-per-simulation-slot until
+-#   exhausted, then the person auto-returns to their original schedule.
++# Visits to contacts (coordinated encounters, coordinated_encounters.yaml):
++#   social_contacts_local / _near   one-slot visit, in place (no hop).
++#   social_contacts_med             medium-distance day visit: one slot at the
++#                                   host's, then home (no hop; sleeps at home).
++#   social_contacts_med_overnight   medium-distance overnight visit: the
++#                                   invitee hops onto overnight_trip and
++#                                   sleeps at the host's.
++#   All are coordinated_only_activities (or, for workers on shift,
++#   coordinated_invitee_only_activities): negotiated live, so a dead
++#   contact's household stops attracting visits.
+ #
+-#   social_contacts_med  →  day_trip  (4 flat_slots: rest of today + morning home)
+-#   social_contacts_far  →  long_trip (8 flat_slots: two nights away)
++# Medium visit rates come from participation (rate_source: participation):
++# total per-day rate p per schedule type and day type, split 80 % day /
++# 20 % overnight. The two encounters share a budget-only frequency group,
++# overnight first, so
++#   social_contacts_med_overnight = 0.2 p
++#   social_contacts_med           = 0.8 p / (1 - 0.2 p)
++# gives total p. Totals: see each schedule's participation block.
++# Every evening start is an overnight visit: evening slots offer only
++# social_contacts_med_overnight.
+ #
+-#   social_contacts_med/_far/_local/_near are NOT triggered via
+-#   hop_on_activity below — they are coordinated_only_activities, resolved
+-#   live through coordinated_encounters.yaml (rejects dead contacts; the
+-#   ordinary pre-baked venue map has no liveness check). med/_far additionally
+-#   set hop_schedule (day_trip/long_trip trigger) since they leave the day's
+-#   schedule; local/_near have no hop_schedule — they resolve in place, same
+-#   as the friendships/leisure def. See applyEncounterInjection
+-#   (simulator_encounters.cpp) for where the hop actually starts. day_trip/
+-#   long_trip's own flat_slots use remain_at_previous_venue rather than
+-#   social_contacts_med/_far — see comments on those schedule_types below.
+-#
+-# The trigger slot must be where the travel activity can actually be selected
+-# (i.e. it must appear in allowed_activities and have non-zero participation).
+-# On workdays, only merchants can trigger a day_trip; standard workers cannot.
++# No social_contacts_far: the world has no social_contacts_far network and
++# no encounter uses it.
+ 
+ day_type_cycle: [workday, workday, workday, workday, workday, workday, rest_day]
+ 
+ default_schedule_type: "standard_worker"
+ 
+ # Probabilistic schedule assignment from CSV (evaluated before YAML criteria).
+-schedule_csv: "configs/config_plague_rats_smoke/schedules.csv"
++schedule_csv: "configs/config_plague_visits/schedules.csv"
+ 
+ # ============================================================================
+ # TEMPORARY SCHEDULES
+@@ -44,116 +44,39 @@
+ schedule_types:
+ 
+   # --------------------------------------------------------------------------
+-  # DAY TRIP  (triggered by an accepted social_contacts_med coordinated
+-  # encounter — see coordinated_encounters.yaml's hop_schedule. Injection
+-  # stamps this timeslot's venue directly and starts the hop already past
+-  # slot 0, so flat_slots[0] is never evaluated on the forward pass; it is
+-  # kept as remain_at_previous_venue (not social_contacts_med) so that if
+-  # findLastNonNullVenueOnHop's backward scan ever reaches it, it carries
+-  # the negotiated venue forward instead of re-deriving one via the
+-  # ordinary pre-baked map (which has no liveness check).
+-  # 4 flat_slots.  Assuming triggered during rest_day "day" (12:00-18:00):
++  # OVERNIGHT TRIP  (hop_schedule of the social_contacts_med_overnight
++  # encounter; only the invitee hops, the host stays home). The encounter
++  # slot counts as flat_slots[0]; the other two keep the invitee at the
++  # host's venue. Start times are informational; one entry per sim slot:
+   #
+-  #  Slot  Day-type slot        Duration   Activity
+-  #  [0]   rest_day  "day"      6 h        remain_at_previous_venue  ← unused fwd, injection covers this slot
+-  #  [1]   rest_day  "evening"  3 h        remain_at_previous_venue
+-  #  [2]   rest_day  "night"   12 h        residence (sleeping away)
+-  #  [3]   workday   "morning"  1 h        residence (travelling home)
+-  #  ──────────────────────────────────────────────────────────────────────────
+-  #  auto-return for workday "primary_activity" onwards
++  #   start slot          [0] visit        [1]           [2]
++  #   rest_day day        day              evening       night   → home at morning
++  #   rest_day evening    evening          night         morning → home at primary
++  #   workday primary     primary          evening       night   → home at morning
+   #
+-  # Note: start/end on flat_slots are informational only; actual slot durations
+-  # come from the main schedule (schedule_types[0] for the current day type).
++  # All three are remain_at_previous_venue, so the hop's last slot always has
++  # a venue (the host's).
+   # --------------------------------------------------------------------------
+-  day_trip:
++  overnight_trip:
+     is_temporary: true
+     # return_schedule omitted → reverts to the person's own original schedule
+ 
+     flat_slots:
+-      - name: "at_destination"
++      - name: "visit"
+         start: "12:00"
+         end: "18:00"
+         allowed_activities: ["remain_at_previous_venue"]
+ 
+-      - name: "evening_at_destination"
++      - name: "after_visit"
+         start: "18:00"
+         end: "21:00"
+         allowed_activities: ["remain_at_previous_venue"]
+ 
+-      - name: "overnight_away"
++      - name: "sleeping_at_host"
+         start: "21:00"
+         end: "09:00"
+-        allowed_activities: ["residence"]
+-
+-      - name: "returning_home"
+-        start: "09:00"
+-        end: "12:00"
+-        allowed_activities: ["residence"]
+-
+-  # --------------------------------------------------------------------------
+-  # LONG TRIP  (triggered by an accepted social_contacts_far coordinated
+-  # encounter — see coordinated_encounters.yaml's hop_schedule. Same
+-  # remain_at_previous_venue rationale as day_trip above: injection covers
+-  # slot 0's venue directly, and every subsequent at-destination slot
+-  # carries that venue forward rather than re-deriving one.)
+-  # 8 flat_slots.  Assuming triggered during rest_day "day" (12:00-18:00):
+-  #
+-  #  Slot  Day-type slot          Duration   Activity
+-  #  [0]   rest_day   "day"       6 h        remain_at_previous_venue ← unused fwd, injection covers this slot
+-  #  [1]   rest_day   "evening"   3 h        remain_at_previous_venue
+-  #  [2]   rest_day   "night"    12 h        residence (night 1 away)
+-  #  [3]   workday    "morning"   1 h        remain_at_previous_venue (arrived, day 2)
+-  #  [4]   workday    "primary"   8 h        remain_at_previous_venue
+-  #  [5]   workday    "evening"   4 h        remain_at_previous_venue
+-  #  [6]   workday    "night"    11 h        residence (night 2 away)
+-  #  [7]   workday+1  "morning"   1 h        residence (travelling home)
+-  #  ──────────────────────────────────────────────────────────────────────────
+-  #  auto-return for workday+1 "primary_activity" onwards
+-  # --------------------------------------------------------------------------
+-  long_trip:
+-    is_temporary: true
+-
+-    flat_slots:
+-      - name: "travelling_to_destination"
+-        start: "12:00"
+-        end: "18:00"
+-        allowed_activities: ["remain_at_previous_venue"]
+-
+-      - name: "evening_at_destination_d1"
+-        start: "18:00"
+-        end: "21:00"
+-        allowed_activities: ["remain_at_previous_venue"]
+-
+-      - name: "overnight_away_n1"
+-        start: "21:00"
+-        end: "09:00"
+-        allowed_activities: ["residence"]
+-
+-      - name: "morning_at_destination_d2"
+-        start: "09:00"
+-        end: "17:00"
+         allowed_activities: ["remain_at_previous_venue"]
+ 
+-      - name: "afternoon_at_destination_d2"
+-        start: "17:00"
+-        end: "18:00"
+-        allowed_activities: ["remain_at_previous_venue"]
+-
+-      - name: "evening_at_destination_d2"
+-        start: "18:00"
+-        end: "21:00"
+-        allowed_activities: ["remain_at_previous_venue"]
+-
+-      - name: "overnight_away_n2"
+-        start: "21:00"
+-        end: "09:00"
+-        allowed_activities: ["residence"]
+-
+-      - name: "returning_home"
+-        start: "09:00"
+-        end: "12:00"
+-        allowed_activities: ["residence"]
+-
+   # --------------------------------------------------------------------------
+   # FAIR SCHEDULES  (triggered by CalendarEventManager at fair start date)
+   # 4 flat_slots per fair-day; hop_repeats_remaining = duration_days from CSV,
+@@ -315,10 +238,10 @@
+         end: "17:00"
+         allowed_activities: ["lords_land_work", "primary_activity", "residence"]
+ 
+-        # standard_worker can accept a day-trip invitation (and hop away to
+-        # visit the host) mid-shift, but cannot themselves propose/host one
+-        # — see coordinated_invitee_only_activities in docs/CONTEXT.md.
++        # On shift a standard_worker can accept a medium visit (day or
++        # overnight) but never proposes one.
+         coordinated_only_activities: ["social_contacts_near"]
++        coordinated_invitee_only_activities: ["social_contacts_med", "social_contacts_med_overnight"]
+ 
+       - name: "evening"
+         start: "17:00"
+@@ -344,21 +267,16 @@
+         start: "12:00"
+         end: "18:00"
+         allowed_activities: ["church", "primary_activity", "residence"]
+-        # social_contacts_med/_far/_local/_near are coordinated_only:
+-        # negotiated live via coordinated_encounters.yaml (rejects dead
+-        # contacts); med/_far additionally trigger the day_trip/long_trip hop
+-        # on acceptance for the travelling participant. See top-of-file
+-        # comment.
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        # Visits: see top-of-file comment.
++        coordinated_only_activities: ["social_contacts_med", "social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "evening"
+         start: "18:00"
+         end: "21:00"
+         allowed_activities: ["residence"]
+-        # Evening trigger: a traveller who sets out late still completes the trip;
+-        # the flat_slots sequence shifts accordingly (arriving after dark, etc.).
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        # Evening starts are overnight visits only.
++        coordinated_only_activities: ["social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "night"
+@@ -370,6 +288,13 @@
+       lords_land_work:
+         workday: 0.3
+         rest_day: 0.0
++      # medium visits: total per day 0.0 workday, 0.015714 rest_day (80 % day / 20 % overnight)
++      social_contacts_med:
++        workday: 0.0
++        rest_day: 0.012611
++      social_contacts_med_overnight:
++        workday: 0.0
++        rest_day: 0.003143
+       primary_activity:
+         workday: 1.0
+         rest_day: 0.2
+@@ -402,9 +327,9 @@
+         start: "09:00"
+         end: "17:00"
+         allowed_activities: ["primary_activity", "residence"]
+-        # merchants travel on workdays too — negotiated via
+-        # coordinated_encounters.yaml (see schedules.yaml top-of-file note)
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_near"]
++        # merchants host medium visits on workdays too
++        coordinated_only_activities: ["social_contacts_med", "social_contacts_med_overnight",
++                                       "social_contacts_near"]
+ 
+       - name: "evening"
+         start: "17:00"
+@@ -428,14 +353,14 @@
+         start: "12:00"
+         end: "18:00"
+         allowed_activities: ["church", "residence"]
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        coordinated_only_activities: ["social_contacts_med", "social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "evening"
+         start: "18:00"
+         end: "21:00"
+         allowed_activities: ["residence"]
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        coordinated_only_activities: ["social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "night"
+@@ -447,6 +372,13 @@
+       primary_activity:
+         workday: 0.5        # merchants spend less time at a fixed work location
+         rest_day: 0.0
++      # medium visits: total per day 0.1 workday, 0.15 rest_day (80 % day / 20 % overnight)
++      social_contacts_med:
++        workday: 0.081633
++        rest_day: 0.123711
++      social_contacts_med_overnight:
++        workday: 0.02
++        rest_day: 0.03
+       church:
+         workday: 0.0
+         rest_day: 0.5
+@@ -517,7 +449,7 @@
+         start: "12:00"
+         end: "18:00"
+         allowed_activities: ["church", "primary_activity", "residence"]
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        coordinated_only_activities: ["social_contacts_med", "social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "evening"
+@@ -538,6 +470,13 @@
+       begin_sailing:
+         workday: 0.3
+         rest_day: 0.0
++      # medium visits: total per day 0.0 workday, 0.004286 rest_day (80 % day / 20 % overnight)
++      social_contacts_med:
++        workday: 0.0
++        rest_day: 0.003432
++      social_contacts_med_overnight:
++        workday: 0.0
++        rest_day: 0.000857
+       church:
+         workday: 0.0
+         rest_day: 0.8
+@@ -3021,7 +2960,7 @@
+         start: "12:00"
+         end: "18:00"
+         allowed_activities: ["church", "primary_activity", "residence"]
+-        coordinated_only_activities: ["social_contacts_med", "social_contacts_far",
++        coordinated_only_activities: ["social_contacts_med", "social_contacts_med_overnight",
+                                        "social_contacts_local", "social_contacts_near"]
+ 
+       - name: "evening"
+@@ -3042,6 +2981,13 @@
+       begin_travel:
+         workday: 0.3
+         rest_day: 0.0
++      # medium visits: total per day 0.0 workday, 0.004286 rest_day (80 % day / 20 % overnight)
++      social_contacts_med:
++        workday: 0.0
++        rest_day: 0.003432
++      social_contacts_med_overnight:
++        workday: 0.0
++        rest_day: 0.000857
+       church:
+         workday: 0.0
+         rest_day: 0.8
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/simulation_full_1348.yaml config_plague_visits/simulation_full_1348.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/simulation_full_1348.yaml	2026-12-10 13:38:58.751890804 +0000
++++ config_plague_visits/simulation_full_1348.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,28 +0,0 @@
+-time:
+-  start_date: "1348-06-01"
+-  end_date: "1350-03-01"
+-
+-config_paths:
+-  activity_preferences_file: configs/config_plague_rats_smoke/activity_preferences.yaml
+-  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_event_catchment_rules_with_markets.csv
+-  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_events_with_markets.csv
+-  compartmental_model_sidecar: configs/config_plague_rats_smoke/rats_plugin_sidecar_full_1348.yaml
+-  contact_matrices_file: configs/config_plague_rats_smoke/contact_matrices.yaml
+-  coordinated_encounters_file: configs/config_plague_rats_smoke/coordinated_encounters.yaml
+-  disease_file: configs/config_plague_rats_smoke/disease_plague.yaml
+-  infection_seeds_file: configs/config_plague_rats_smoke/infection_seeds.yaml
+-  on_the_fly_venues_file: configs/config_plague_rats_smoke/on_the_fly_venues.yaml
+-  parallel_file: configs/config_plague_rats_smoke/parallel.yaml
+-  performance_file: configs/config_plague_rats_smoke/performance.yaml
+-  policies_file: configs/config_plague_rats_smoke/policies.yaml
+-  schedules_file: configs/config_plague_rats_smoke/schedules.yaml
+-  vaccines_file: configs/config_plague_rats_smoke/vaccines.yaml
+-output:
+-  flush_interval_days: 30
+-  max_event_buffer_size: 1000000
+-  stats_interval_days: 1
+-  recorded_event_types: [infections, deaths]
+-  save_full_person_details_for: event_people
+-  save_person_activities_for: none
+-  save_venue_lookup: false
+-  save_population_summary: true
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/simulation_full_1349.yaml config_plague_visits/simulation_full_1349.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/simulation_full_1349.yaml	2026-12-10 13:38:58.751890804 +0000
++++ config_plague_visits/simulation_full_1349.yaml	1970-01-01 01:00:00.000000000 +0100
+@@ -1,28 +0,0 @@
+-time:
+-  start_date: "1348-06-01"
+-  end_date: "1350-03-01"
+-
+-config_paths:
+-  activity_preferences_file: configs/config_plague_rats_smoke/activity_preferences.yaml
+-  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_event_catchment_rules_with_markets.csv
+-  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_events_with_markets.csv
+-  compartmental_model_sidecar: configs/config_plague_rats_smoke/rats_plugin_sidecar_full_1349.yaml
+-  contact_matrices_file: configs/config_plague_rats_smoke/contact_matrices.yaml
+-  coordinated_encounters_file: configs/config_plague_rats_smoke/coordinated_encounters.yaml
+-  disease_file: configs/config_plague_rats_smoke/disease_plague.yaml
+-  infection_seeds_file: configs/config_plague_rats_smoke/infection_seeds.yaml
+-  on_the_fly_venues_file: configs/config_plague_rats_smoke/on_the_fly_venues.yaml
+-  parallel_file: configs/config_plague_rats_smoke/parallel.yaml
+-  performance_file: configs/config_plague_rats_smoke/performance.yaml
+-  policies_file: configs/config_plague_rats_smoke/policies.yaml
+-  schedules_file: configs/config_plague_rats_smoke/schedules.yaml
+-  vaccines_file: configs/config_plague_rats_smoke/vaccines.yaml
+-output:
+-  flush_interval_days: 30
+-  max_event_buffer_size: 1000000
+-  stats_interval_days: 1
+-  recorded_event_types: [infections, deaths]
+-  save_full_person_details_for: event_people
+-  save_person_activities_for: none
+-  save_venue_lookup: false
+-  save_population_summary: true
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/simulation.yaml config_plague_visits/simulation.yaml
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/simulation.yaml	2026-12-10 13:39:11.813362072 +0000
++++ config_plague_visits/simulation.yaml	2026-12-12 23:52:20.252935256 +0000
+@@ -1,26 +1,27 @@
+ time:
+   start_date: "1348-06-01"
+-  end_date: "1348-07-01"
++  end_date: "1348-06-08"
+ 
+ config_paths:
+-  activity_preferences_file: configs/config_plague_rats_smoke_main/activity_preferences.yaml
+-  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_event_catchment_rules_with_markets.csv
+-  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval/calendar_events_with_markets.csv
+-  compartmental_model_sidecar: configs/config_plague_rats_smoke_main/rats_plugin_sidecar.yaml
+-  contact_matrices_file: configs/config_plague_rats_smoke_main/contact_matrices.yaml
+-  coordinated_encounters_file: configs/config_plague_rats_smoke_main/coordinated_encounters.yaml
+-  disease_file: configs/config_plague_rats_smoke_main/disease_plague.yaml
+-  infection_seeds_file: configs/config_plague_rats_smoke_main/infection_seeds.yaml
+-  on_the_fly_venues_file: configs/config_plague_rats_smoke_main/on_the_fly_venues.yaml
+-  parallel_file: configs/config_plague_rats_smoke_main/parallel.yaml
+-  performance_file: configs/config_plague_rats_smoke_main/performance.yaml
+-  policies_file: configs/config_plague_rats_smoke_main/policies.yaml
+-  schedules_file: configs/config_plague_rats_smoke_main/schedules.yaml
+-  vaccines_file: configs/config_plague_rats_smoke_main/vaccines.yaml
++  activity_preferences_file: configs/config_plague_visits/activity_preferences.yaml
++  calendar_event_catchment_rules_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
++  calendar_events_file: /home/gavin/Documents/MAY2/MAY/output/Medieval_lay_subsidies/calendar_events.csv
++  contact_matrices_file: configs/config_plague_visits/contact_matrices.yaml
++  coordinated_encounters_file: configs/config_plague_visits/coordinated_encounters.yaml
++  disease_file: configs/config_plague_visits/disease_plague.yaml
++  infection_seeds_file: configs/config_plague_visits/infection_seeds.yaml
++  on_the_fly_venues_file: configs/config_plague_visits/on_the_fly_venues.yaml
++  parallel_file: configs/config_plague_visits/parallel.yaml
++  performance_file: configs/config_plague_visits/performance.yaml
++  policies_file: configs/config_plague_visits/policies.yaml
++  schedules_file: configs/config_plague_visits/schedules.yaml
++  vaccines_file: configs/config_plague_visits/vaccines.yaml
+ output:
+   flush_interval_days: 30
+   max_event_buffer_size: 1000000
+   stats_interval_days: 1
+-  save_full_person_details: none
+-  save_person_activities: none
++  recorded_event_types: [infections, deaths]
++  save_full_person_details_for: event_people
++  save_person_activities_for: none
++  save_venue_lookup: false
+   save_population_summary: true
+diff -ruN ../../JUNE2/configs/config_plague_rats_smoke_main/social_contacts_travel_rates.csv config_plague_visits/social_contacts_travel_rates.csv
+--- ../../JUNE2/configs/config_plague_rats_smoke_main/social_contacts_travel_rates.csv	2026-12-10 13:38:58.750890818 +0000
++++ config_plague_visits/social_contacts_travel_rates.csv	1970-01-01 01:00:00.000000000 +0100
+@@ -1,15 +0,0 @@
+-# Per-occupation daily proposal rates for the social_contacts_med/_far
+-# coordinated encounters (see coordinated_encounters.yaml). First matching
+-# row wins (frequency_group semantics), so rows are ordered by the same
+-# priority as their originating schedule_type in schedules.yaml (sailor 7 >
+-# traveller 6 > merchant 5 > standard_worker 0, catch-all).
+-#
+-# Values are single daily probabilities blended from the old per-day-type
+-# (workday/rest_day) participation rates in schedules.yaml, weighted by
+-# day_type_cycle (6 workdays : 1 rest_day per week) — frequency_group rows
+-# have no day-type axis, only per-person static criteria. E.g. standard_worker
+-# social_contacts_med: (6*0.01 + 1*0.05) / 7 = 0.015714.
+-filter.properties.num_sailing_days,filter.properties.num_travel_days,social_contacts_med_rate,social_contacts_far_rate
+->0,,0.004286,0.001429
+-,>0,0.004286,0.001429
+-,,0.015714,0.001429

@@ -1,0 +1,120 @@
+# Rats ODE config for the rat-coupled plague smoke run.
+# Copied from Black_Death/Rats/Simulation/cpp/configs/sparse_run/run.yaml (Rats 376752e):
+# ode_params, round-down and seasonality as there. Paths relative to the JUNE2 root.
+input:
+  graph_h5: data/data_plague/rat_network_sparse.h5
+  initial_state_h5: data/data_plague/initial_state_sparse_seeded_23.h5
+
+simulation:
+  dt: 0.2
+  stochastic_flea_infection: true  # humans infect whole fleas, not fractions
+  t_end: 730.0   # upper bound; JUNE2 controls the actual end
+
+output:
+  directory: results/rats_smoke/
+  output_file: state.bin
+  snapshot_interval_days: 7.0
+  flush_interval_days: 31.0
+  compartments: [RS, RI, FS, FI]
+
+# Round-down extinction: after each ODE step, zero a compartment when its
+# *effective population* is both below rounding_down_threshold AND has
+# decreased since the previous step.  Remove or empty this list to disable.
+#
+# How the effective population is computed (hardcoded in round_down_config.h):
+#
+#   Every compartment holds a total count — effective = compartment value
+#     RS, RI, RR          : total adult rats in each class
+#     HSS..HIR            : total fleas hosted by each rat class (e.g. HIS = 9
+#                           is 9 infectious fleas on susceptible rats in total,
+#                           however many rats share them)
+#     FS, FE, FI          : total free fleas (susceptible / exposed / infectious)
+#     J, L                : Erlang chains, effective = sum over all stages
+#   No host-count multiply: the threshold applies to the stored value.
+#
+#   CASCADES: when a rat class is zeroed, its listed hosted flea totals are
+#   zeroed and added unchanged to the matching free pool (HXS/HXI/HXR → FX).
+#
+#   ERLANG CHAINS (J, L):
+#     The number of sub-stages (N_JUV, N_LARV in compartments.h) is chosen
+#     to control the variance of the maturation-time distribution, not to
+#     subdivide a biological count.  So a chain is rounded down as a whole:
+#     all stages are zeroed when the chain total falls below the threshold.
+#     Per-stage names (J0, L2, ...) are rejected here.
+round_down_compartments:
+  # --- Rat compartments: cascade-zero hosted fleas and release to free pool ---
+  - name: RS
+    cascades_to: [HSS, HES, HIS]
+  - name: RI
+    cascades_to: [HSI, HEI, HII]
+  - name: RR
+    cascades_to: [HSR, HER, HIR]
+  # --- Free-flea compartments ---
+  - FS
+  - FE
+  - FI
+  # --- Juvenile rats (whole chain, by total; juveniles carry no fleas) ---
+  - J
+  # --- Flea larval chain (whole chain, by total) ---
+#   - L
+  # --- Individual h-compartment entries are NOT needed: cascade handles them ---
+#   - HSS
+#   - HES
+#   - HIS
+  # - HSI
+  # - HEI
+  # - HII
+  # - HSR
+  # - HER
+  # - HIR
+rounding_down_threshold: 0.3
+
+ode_params:
+  # Transmission
+  flea_bite_transmission_rate: 0.5
+  flea_exposure_rate: 0.3
+
+  # Rat epidemic dynamics
+  rat_recovery_rate: 0.015
+  rat_waning_immunity_rate: 0.00737
+  rat_death_rate: 0.15
+  rat_birth_rate: 0.088
+  rat_natural_death_rate: 0.007
+  rat_carrying_capacity: 35.0
+  rat_maturation_rate: 0.05
+
+  # Flea on-host dynamics
+  flea_detachment_rate: 2.0
+  flea_attachment_rate: 0.5
+  infectious_flea_attachment_rate: 1.075 # 1.875
+  flea_attachment_half_saturation: 8.75
+  flea_progression_rate: 0.25
+  infectious_flea_death_rate: 0.1
+  flea_immune_response_rate: 0.02
+
+  # Free flea and larval dynamics
+  flea_birth_rate: 0.5
+  larval_maturation_rate: 0.07
+  larval_death_rate: 0.1
+  larval_competition_rate: 0.5
+  fleas_per_rat: 10.0
+  free_flea_death_rate: 0.014
+
+  # Cross-node dispersal
+  modifier_cross_node: 0.2
+
+  # Seasonality (all off — set amplitude > 0 to enable)
+  rat_birth_seasonality_amplitude: 0.35
+  rat_birth_seasonality_phase: -90.0
+  rat_natural_death_seasonality_amplitude: 0.3
+  rat_natural_death_seasonality_phase: 90.0
+  flea_birth_seasonality_amplitude: 0.35
+  flea_birth_seasonality_phase: -80.0
+  free_flea_death_seasonality_amplitude: 0.3
+  free_flea_death_seasonality_phase: 100.0
+  larval_death_seasonality_amplitude: 0.35
+  larval_death_seasonality_phase: 100.0
+  larval_competition_seasonality_amplitude: 0.3
+  larval_competition_seasonality_phase: 100.0
+  infectious_flea_death_seasonality_amplitude: 0.3
+  infectious_flea_death_seasonality_phase: 100.0
