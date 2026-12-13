@@ -4,7 +4,7 @@ Figures marked † come from memory of the literature and have not yet been chec
 
 ## Decision
 
-- **Central value: 0.18**, one value for every **Court roll** entry (South-West and Norfolk alike).
+- **Central value: 0.2**, one value for every **Court roll** entry (South-West and Norfolk alike). Rounded up from the reasoned 0.18 (below) on 2026-12-13: a round value, within the literature range, with the sensitivity fits covering the spread. Court-roll feasibility checks ([court-roll-feasibility.md](court-roll-feasibility.md), [court-roll-windows.md](court-roll-windows.md)) were done at 0.18 and not redone.
 - **Sensitivity bounds: 0.13 and 0.25.** These are separate fits; the uncertainty is not a prior.
 
 ## Framing
@@ -41,7 +41,7 @@ This gives total deaths of 1,250–1,500 × 0.45–0.55, i.e. 563–825. So:
 
 ## Choice of values
 
-- **0.18**: the Walsham midpoint (0.17), raised slightly towards the multiplier figure (0.20). Walsham was a crowded East Anglian village with partible inheritance and many landless people. Manors elsewhere, including the South-West with its standard virgate holdings†, may have had more tenants per person.
+- **0.18** (reasoned value, since rounded to 0.2): the Walsham midpoint (0.17), raised slightly towards the multiplier figure (0.20). Walsham was a crowded East Anglian village with partible inheritance and many landless people. Manors elsewhere, including the South-West with its standard virgate holdings†, may have had more tenants per person.
 - **0.13**: below the Walsham minimum (1,500 people at 55% mortality gives 0.14), allowing for manors with even more landless people.
 - **0.25**: above the Walsham maximum (0.21) and the all-landholding multiplier case (0.22).
 

@@ -118,7 +118,7 @@ The terms are combined with the core `combine`: each is normalised by its observ
 - Repeat runs per Trial and re-running the top Trials with several seeds after the fit.
 - A time-varying lag (lags lengthen later in the epidemic, r = 0.14) and diocese-specific lags.
 - Court roll window construction and vague dates: [Court roll windows and vague dates](https://github.com/gavdoubleu/june_fit/issues/42).
-- Choosing the Tenant fraction: settled in `projects/plague/data/tenant-fraction.md` (0.18; sensitivity fits at 0.13 and 0.25). The Evaluator only takes it as a setting.
+- Choosing the Tenant fraction: settled in `projects/plague/data/tenant-fraction.md` (0.2; sensitivity fits at 0.13 and 0.25). The Evaluator only takes it as a setting.
 - Templates, `fit.yaml`, the NCC handoff and JUNE2 source changes.
 
 ## Further Notes

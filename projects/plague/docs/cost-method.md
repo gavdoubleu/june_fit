@@ -61,7 +61,7 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 
 **Full-window smoke run (seed 1348), Evaluator build 2026-12-13:** Tenant-fraction-implied 2,239 against 2,419 recorded court-roll deaths at the chosen shift. Court rolls alone choose a Day-0 shift of 10 d, Priest deaths alone 64 d; with Shares 0.5 / 0.5 the combined loss picks 10 d, since a court entry weighs about 17 times a Priest death (court weighted contribution 120,625 against 37,956). The two sources disagree on timing by about 8 weeks on this run.
 
-**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. Value 0.18, with sensitivity fits at 0.13 and 0.25 (Walsham-le-Willows reconstruction plus household multipliers): see `projects/plague/data/tenant-fraction.md`. A small floor matters because many entries record 0 deaths.
+**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. Value 0.2 (rounded from the reasoned 0.18, 2026-12-13), with sensitivity fits at 0.13 and 0.25 (Walsham-le-Willows reconstruction plus household multipliers): see `projects/plague/data/tenant-fraction.md`. A small floor matters because many entries record 0 deaths.
 
 ## 5. Overall rates: off at first
 

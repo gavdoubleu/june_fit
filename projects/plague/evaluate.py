@@ -554,7 +554,7 @@ def parse_arguments(argv=None):
     priests.add_argument("--death-kernel-sd", type=float, default=1.0, help="normal sd, days")
 
     courts = parser.add_argument_group("Court rolls (E 17–18a)")
-    courts.add_argument("--tenant-fraction", type=float, default=0.18)
+    courts.add_argument("--tenant-fraction", type=float, default=0.2)
     courts.add_argument("--expected-count-floor", type=float, default=0.01, help="μ floor")
     courts.add_argument("--taper-midpoint", type=float, default=21.0, help="Lost-court taper m, days")
     courts.add_argument("--taper-width", type=float, default=5.0, help="Lost-court taper s, days")

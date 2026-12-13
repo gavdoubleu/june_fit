@@ -87,19 +87,19 @@ From the full-window smoke runs, two sharing a 14-core laptop, `OMP_NUM_THREADS=
 
 | | seed 1348 | seed 1349 |
 |---|---|---|
-| loss | 158,581 | 168,223 |
+| loss | 157,291 | 167,487 |
 | Priest deaths: deviance / weighted | 71,663 / 37,956 | 68,824 / 36,452 |
-| Court rolls: deviance / weighted | 13,408 / 120,625 | 14,647 / 131,771 |
+| Court rolls: deviance / weighted | 13,265 / 119,336 | 14,565 / 131,035 |
 | mortality / morbidity rate deviance (share 0) | 0.025 / 3.35 | 0.116 / 4.12 |
 | Day-0 shift (range −30…120) | 10 d | 104 d |
 | Priest-death Regions without simulated deaths | 30 / 3,455 | 30 / 3,455 |
 | Priest deaths at floor | 437 / 4,875 | 607 / 4,875 |
-| Tenant fraction: Court-roll deaths implied / recorded | 2,239 / 2,419 (0.93) | 2,258 / 2,419 (0.93) |
+| Tenant fraction 0.2: Court-roll deaths implied / recorded | 2,488 / 2,419 (1.03) | 2,509 / 2,419 (1.04) |
 | Court rolls scored (dropped before start / after cut-off) | 287 (15 / 25) | 287 (15 / 25) |
 | simulated mortality / morbidity | 48.4 % / 51.7 % | 46.6 % / 49.7 % |
 | wall / peak RSS | 5.4 s / 0.27 GB | 5.5 s / 0.29 GB |
 
-- Tenant fraction 0.18 implies 7 % fewer Court-roll deaths than recorded; the matching fraction would be ≈ 0.19.
+- Tenant fraction 0.2 implies 3–4 % more Court-roll deaths than recorded (0.18 gave 7 % fewer); shift unchanged by the switch.
 - Day-0 shift differs by 94 d between seeds; loss-by-shift is rugged (many local minima). Seed noise in shift is large next to its role in the loss.
 - Court rolls dominate the loss (~3× Priest deaths' weighted contribution).
 

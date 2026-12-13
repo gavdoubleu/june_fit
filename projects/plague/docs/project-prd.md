@@ -40,7 +40,7 @@ Local readiness means that `june-fit validate` passes and the Evaluator has been
 ### Evaluator
 
 10. I require the Evaluator built as specified in [cost-method-prd.md](cost-method-prd.md), so that one spec governs scoring.
-11. I require its scoring settings defaulted in `fit.yaml`'s evaluate command to the decided values: Shares 0.5 / 0.5 / 0 / 0, Tenant fraction 0.18, shift range [−30, +120], Data cut-off 1350-01-30, Lost-court taper 21 d / 5 d, μ floor 0.01, so that the first Study uses the agreed settings and any change shows as a new Evaluator id.
+11. I require its scoring settings defaulted in `fit.yaml`'s evaluate command to the decided values: Shares 0.5 / 0.5 / 0 / 0, Tenant fraction 0.2, shift range [−30, +120], Data cut-off 1350-01-30, Lost-court taper 21 d / 5 d, μ floor 0.01, so that the first Study uses the agreed settings and any change shows as a new Evaluator id.
 12. I require the Evaluator run by hand on the two full-window smoke runs (seeds 1348 and 1349, lay-subsidies world), with the loss, terms per source, chosen shift, diagnostics and wall time recorded in the handoff record, so that it has been tested on real full-world output before NCC.
 13. I require that hand-run check to report the Tenant-fraction diagnostic and the count of Priest-death Regions with no simulated deaths, so that a badly set Tenant fraction or a wrong Region match shows up before the fit.
 14. I require evaluation of one full-window run to take well under a minute, measured in the hand-run check, so that scoring is negligible beside a run of several hours.
