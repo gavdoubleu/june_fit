@@ -9,7 +9,7 @@ One application of the fitter (e.g. the plague fit), with its own world, **Backe
 _Avoid_: study, case study (the **Study** is the minimiser's memory), example
 
 **Backend**:
-A model plus its run command, config templates and evaluator, interchangeable from the fitter's point of view.
+A model plus its run command, config templates and evaluator, and optionally a **Cleanup**; interchangeable from the fitter's point of view.
 _Avoid_: engine, simulator (when meaning the pluggable unit)
 
 **Fit parameter**:
@@ -43,6 +43,10 @@ _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sampl
 **Trial dir**:
 The on-disk half of a **Trial**: its rendered configs, manifest, job script, job logs, exit codes and result, laid out the same way whatever the execution backend.
 _Avoid_: run dir, job dir, output dir
+
+**Cleanup**:
+An optional last step of a **Trial**'s job. It runs only after the run and evaluate steps have both succeeded, and it does whatever the **Project** chooses with the model output in the **Trial dir**: summarise it, compress it, delete it, or a mix of these. It never touches the fitter's own files there (rendered configs, manifest, result, exit codes, job script, logs, rescores). A **Rescore** never runs it. A failed **Cleanup** is warned about and leaves the output in place; it never fails the **Trial**.
+_Avoid_: teardown, post-processing, purge
 
 **Replay**:
 Re-rendering a recorded **Trial**'s configs, with its **Fit parameter** values, seed and trial id, outside the fit; refused if the fit spec has changed since the **Trial** ran.
@@ -102,13 +106,15 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - A **Project** supplies one or more **Backends** and **Data sources**; the fitter core knows nothing project-specific
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
 - A failed **Trial** is an **Infrastructure failure**, a **Resource-limit failure** or a **Model failure**; only the first two get a **Retry**
-- A **Trial** whose job script recorded run and evaluate both succeeding is never failed by how its job ended afterwards (a limit, a lost node, a pre-emption or a cancel); its result still has to read as valid
+- A **Trial** whose job script recorded run and evaluate both succeeding is never failed by how its job ended afterwards (a limit, a lost node, a pre-emption, a cancel or a failed **Cleanup**); its result still has to read as valid
+- A **Rescore** reads only what a **Trial**'s **Cleanup** left; an **Evaluator** that needs more can only score **Trials** that are run again
 - Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
 - A **Backend** has exactly one **Evaluator** at a time; changing it gives a new **Evaluator id**
 - A complete **Trial** has at most one score per **Evaluator id**; a **Rescore** adds one, never replaces one
 - A score is kept under the **Evaluator id** of the **Evaluator** that actually ran at its evaluate step, not the one the fit or **Rescore** started with
 - A fit or **Rescore** stops when its **Evaluator** changes under it; its running **Trials** are still collected
 - A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
+- A failed **Cleanup** of a **Study**'s first **Trial** means the setup is broken and stops the fit; the **Trial** itself stays complete. A later failed **Cleanup** is only warned about and counted
 
 ## Flagged ambiguities
 

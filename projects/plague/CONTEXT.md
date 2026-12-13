@@ -56,7 +56,16 @@ _Avoid_: epsilon, contamination (in prose)
 The last calendar date every **Day-0 shift** in range can cover (run end plus the most negative shift); **Priest deaths** and **Court roll** windows past it are left out of every score.
 _Avoid_: end date (the run's), horizon
 
+**Evaluator input**:
+The bare part of one **Trial**'s model output that the **Evaluator** scores from: the run's start date, the population of the **Medieval world**, the number of persons ever infected, and each death's time and home **Region**. Drawn from the run's events file, or from the **Trial summary** once that file is gone.
+_Avoid_: slim output (that is JUNE2's events file), run summary
+
+**Trial summary**:
+What the **Cleanup** writes for a **Trial** so that it can be rescored once its events file is gone: its **Evaluator input** (death records only; infections kept only as a count), plus the total deaths, the **Overall mortality rate** and the **Overall morbidity rate**. It holds model output only: the **Fit parameter** values and seed stay with the fitter. A later **Rescore** can read nothing else, so an **Evaluator** that needs more than it holds can only score Trials that are run again.
+_Avoid_: compact summary, kept output
+
 ## Relationships
 
+- A **Trial summary** holds exactly one **Evaluator input**; a **Rescore** works only with an **Evaluator** that reads no more than that
 - Each **Priest death** belongs to exactly one **Region**; a **Region** with no simulated deaths still scores its **Priest deaths**, at the **Background floor**
 - A **Court roll** entry belongs to one **Manor base** (usually a single **Region**) and covers one window
