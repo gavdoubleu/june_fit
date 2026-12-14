@@ -1,0 +1,75 @@
+# Plague fit on Hamilton
+
+Hamilton runs the Seed-offset Fit (see `../CONTEXT.md`, Seed offset; described in `../ncc/README.md`, Seed-offset fit) and the Anthroponotic Fit (see `../CONTEXT.md`, Anthroponotic fit; `../ncc/README.md`, Anthroponotic fit). NCC's copies are not started; each is a fresh Study here with its own Trial database.
+
+`fit_seed_offset.yaml` is the Fit; `fit_seed_offset_check.yaml` is the same spec with one Trial (initial values, so `seed_offset` 0) and its own `trial_root`, used to check Render → Run → Evaluate → Cleanup end to end before the launch. Both differ from `../ncc/`'s files only in `run_vars`, `trial_root`, `execution` and the `run` line's `mpiexec`. Templates are the shared `../templates_seed_offset/`.
+
+`fit_anthroponotic.yaml` is `fit_seed_offset.yaml` with `rat_to_human_transmissibility` and `human_to_rat_deposition` fixed at 0 as run_vars, the same templates and Evaluator. It differs from `../ncc/fit_anthroponotic.yaml` in the same four places, and in the upper bounds of `animal_bite_transmissibility` and `respiratory_transmissibility`: 1.0 each, not 0.15 and 0.3. It has no Hamilton check spec: NCC's check Trial (job 1226459) showed the epidemic takes off between people alone and nothing is infected through `rat_flea_bite`, and the Seed-offset Fit has run the Hamilton pipeline. Its first Trial is at the initial values (`seed_offset` 0), as that check was: once it is scored, check its `rat_flea_bite` infections are 0.
+
+## Launch
+
+From `projects/plague/hamilton/` on the login node, in tmux so the fitter outlives the session (it only submits and polls; Trials run under SLURM). Check first, then the Fit:
+
+```bash
+cd ~/Work/june_fit/projects/plague/hamilton
+tmux new -d -s plague-seed-offset-check-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_43c_fitter.log"
+tmux new -d -s plague-seed-offset-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_43c_fitter.log"
+```
+
+The Anthroponotic Fit, no check first:
+
+```bash
+tmux new -d -s plague-anthroponotic-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_43c_fitter.log"
+```
+
+Re-running a launch command resumes the same Study.
+
+## Watch
+
+The same commands with `fit_anthroponotic.yaml` (and its own log and landscape file) for the Anthroponotic Fit.
+
+```bash
+../../../.venv/bin/june-fit status fit_seed_offset.yaml
+../../../.venv/bin/june-fit best fit_seed_offset.yaml
+../../../.venv/bin/june-fit landscape fit_seed_offset.yaml --out ~/Work/plague_seed_offset_landscape.html
+squeue -u $USER
+tail -f ~/Work/plague_seed_offset_fitter.log
+```
+
+## Toolchain
+
+The `june2` micromamba env, `/nobackup/klcn31/micromamba/envs/june2`: its `c++`/`mpicxx`, OpenMPI 5.0.11, HDF5 2.2.0, yaml-cpp 0.8. `disease_sim` and the Rats plugin are both built with it, and `run` calls its `mpiexec` by absolute path, never `/apps/bin/mpiexec` or a module. Python: `uv sync` in `~/Work/june_fit` (uv in `~/.local/bin`) gives `.venv`, the Evaluator's interpreter. The plague tests need pandas on top: `../README.md`, Validate.
+
+## Pins and build record
+
+- JUNE2: `~/Work/JUNE/JUNE2/build/disease_sim`, `51520aa` (the commit NCC's `build-noprof/` runs), `-DENABLE_PROFILING=OFF`, built 14 Dec. Not pinned: Trials run whatever this build holds.
+- Rats: `e0487ee` (master), `-DPLAGUE_RATS_MPI=ON -DJUNE2_INCLUDE_DIR=~/Work/JUNE/JUNE2/include`, built 14 Dec on a `shared` compute node into `~/Work/Rats/Rats/Simulation/cpp/build-mpi/`. `libplague_rats_june_plugin.so` sha256 `4ac992e23d8de26884778a896099611f8c6ece3d1fb812bc0c24896abd7cb4ae`. RPATH is the `june2` env's `lib`; `ldd` shows the same `libhdf5(_cpp).so.320`, `libyaml-cpp.so.0.8`, `libmpi.so.40` and `libstdc++` as `disease_sim`. All plugin test suites pass, `test_plugin_mpi` at 1, 2 and 4 ranks; script and log in `build-mpi/build_and_tests.{sh,log}`. The earlier `86135d4` build is kept in `build-mpi-86135d4-stale/`.
+- Rats pin matches NCC: NCC's `build-mpi/` was rebuilt from `e0487ee` for the Zoonotic Fit, and every NCC plague Fit's pin comment names it (`c1fc0c4`).
+- `HDF5-DIAG ... object 'latitudes' doesn't exist` lines in the logs are the plugin probing for an optional dataset; harmless.
+
+## Inputs (checked 2026-12-14)
+
+| File | sha256 |
+|---|---|
+| World `~/Work/MAY/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` | `77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2` |
+| `calendar_events.csv` (beside the world) | `5b1aad35c241fec4b263a69d42057052d7ed24f62a509ac6bf9cb9fe03671229` |
+| `calendar_event_catchment_rules.csv` (beside the world) | `84b5e4aabb66fdd97834e3110a9294c10016f87ffffee253d0501c631237f095` |
+| `~/Work/JUNE/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5` | `01032a61…3906326` ✓ |
+| `…/initial_state_sparse_lay_subsidies_plague_free.h5` (copied from NCC) | `897616a3…be83ac3` ✓ |
+| `…/initial_state_sparse_lay_subsidies_seasonal.h5` (copied from NCC) | `c8de3831…a381c61ef` ✓ |
+
+✓: matches `../data/rat-network/README.md`.
+
+## Storage
+
+Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset_43c`, `/nobackup/klcn31/plague_fit_check/trials_seed_offset_43c` and `/nobackup/klcn31/plague_fit/trials_anthroponotic_43c`. The roots without `_43c` hold the superseded Studies, which lost five counties (see `plans/plague-hamilton-seed-offset.md`) (`/home` is NFS).
+
+## SLURM
+
+Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time); 16 Trials at once for the Seed-offset Fit and 32 for the Anthroponotic Fit, 384 cores in all. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
+
+Check Trial (2026-12-14, job 19745552 on cn043, initial values so `seed_offset` 0): Render → Run → Evaluate → Cleanup all exited 0, loss 258922. The 200 seeded people were infected on day 0 and the epidemic took off: 2.59M ever infected and 2.00M deaths of 3.37M (morbidity 0.77, mortality 0.59), peaking at 217k active infections. Wall time was 65 min for 638 days, about 6 s/day; the pace barely changed between the seed and the peak. Each rank used about 2.1 GB, and the job's MaxRSS was 21 GB of the 32G. `run/` reached 1.3 GB by day 188; Cleanup left 17 MB.
+
+Probe (2026-12-14, job 19745304, `/nobackup/klcn31/plague_fit_probe/probe.sh`): with these flags and no `-A`/`--qos`, the env's `mpiexec -n 8` started inside the one-node allocation and bound each rank to its own core. The `shared` QoS caps a user at 5077 CPUs, far above 16 × 8. Partition MaxTime is 3 days.
+
+The fitter runs in tmux on the login node. The login node puts no cgroup CPU or memory cap on user processes; the only limit is 7 days of CPU time per process, and the fitter spends almost all of its time idle between polls. The 96 h Fit is longer than `shared`'s 3-day MaxTime, so the fitter could not run as a single SLURM job anyway. The login node is "at risk" 8–10am on Tuesdays: if the fitter dies, re-run the launch command. The SLURM jobs keep running, and the restarted fitter collects them.
