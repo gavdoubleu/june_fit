@@ -1,5 +1,6 @@
 # Zoonotic fit (see ../CONTEXT.md) of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin, scored on
-# Priest deaths and Court rolls. Differs from fit.yaml only in name, trial_root, n_trials and in fixing
+# Priest deaths and Court rolls. Differs from fit.yaml only in name, trial_root, n_trials, initial values and
+# rat_to_human bounds (params), and in fixing
 # animal_bite_transmissibility and respiratory_transmissibility at 0 as run_vars (same template placeholders), so
 # humans are infected only by rat fleas and still deposit plague into the rats. Its own Fit, with its own Trial
 # database: fit.yaml's Trials can't seed it. Same Evaluator as fit.yaml, so losses compare directly.
@@ -20,8 +21,10 @@ seed_policy: per_trial
 trial_root: /home3/klcn31/Work/plague_fit/trials_zoonotic
 
 params:
-  rat_to_human_transmissibility: {bounds: [0.015, 15.0], scale: log, initial: 4.0}
-  human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 0.4}
+  # Initial values x10 fit.yaml's (14 Dec): at 4.0/0.4 the check Trial infected 1,619 people and died out by
+  # November. rat_to_human upper bound raised a decade (15 -> 150) to hold 40.
+  rat_to_human_transmissibility: {bounds: [0.015, 150.0], scale: log, initial: 40.0}
+  human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 4.0}
 
 run_vars:
   # Zoonotic fit: no human-to-human transmission. Fit parameters in fit.yaml; here fixed, filling the same
