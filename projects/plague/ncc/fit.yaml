@@ -10,7 +10,8 @@ seed: 1348
 seed_policy: per_trial
 # Outside the git checkout. /home3 is NFS with ~10x transparent compression and no scratch filesystem exists.
 # ~1.2 GB apparent per running Trial, ~15 MB after Cleanup; failed Trials keep full output.
-trial_root: /home3/klcn31/Work/plague_fit/trials
+# trials_8rank/ (14 Dec) is a fresh Trial database for the 8-rank setup; trials/ holds the earlier Study.
+trial_root: /home3/klcn31/Work/plague_fit/trials_8rank
 
 params:
   animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.03}
@@ -64,17 +65,17 @@ cleanup: >-
 
 # 8 ranks per Trial. One-rank check Trial (13 Dec, initial params, epidemic did not take off): ~4.7 h, 8.9 GB peak RSS;
 # at 8 ranks expect ~1 h if it scales (~4.7 s/day). Memory: each rank also holds the whole rat model (~0.6 GB),
-# so 32G per Trial. 4 h leaves room for imbalance and take-off Trials. 14 Dec: ~340 cpu cores idle on cpu7-10,
+# so 32G per Trial. 6 h leaves room for imbalance and take-off Trials. 14 Dec: ~340 cpu cores idle on cpu7-10,
 # so 32 Trials x 8 cores = 256.
 execution:
   backend: slurm
   max_concurrent: 32
   poll_interval: 60
-  # First run of the 8-rank setup inside the fit: let the Study's first Trial run alone.
-  smoke_run_alone: true
+  # Fill all slots from the first Trial; a failed first Trial still stops submission.
+  smoke_run_alone: false
   slurm:
     partition: cpu
-    time: '04:00:00'
+    time: '06:00:00'
     ntasks: 8
     cpus_per_task: 1
     mem: 32G
