@@ -1,0 +1,63 @@
+# Plague fit on Hamilton
+
+Hamilton runs the Seed-offset Fit (see `../CONTEXT.md`, Seed offset; described in `../ncc/README.md`, Seed-offset fit). NCC's copy was never started; this is a fresh Study with its own Trial database.
+
+`fit_seed_offset.yaml` is the Fit; `fit_seed_offset_check.yaml` is the same spec with one Trial (initial values, so `seed_offset` 0) and its own `trial_root`, used to check Render → Run → Evaluate → Cleanup end to end before the launch. Both differ from `../ncc/`'s files only in `run_vars`, `trial_root`, `execution` and the `run` line's `mpiexec`. Templates are the shared `../templates_seed_offset/`.
+
+## Launch
+
+From `projects/plague/hamilton/` on the login node, in tmux so the fitter outlives the session (it only submits and polls; Trials run under SLURM). Check first, then the Fit:
+
+```bash
+cd ~/Work/june_fit/projects/plague/hamilton
+tmux new -d -s plague-seed-offset-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_fitter.log"
+tmux new -d -s plague-seed-offset "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_fitter.log"
+```
+
+Re-running a launch command resumes the same Study.
+
+## Watch
+
+```bash
+../../../.venv/bin/june-fit status fit_seed_offset.yaml
+../../../.venv/bin/june-fit best fit_seed_offset.yaml
+../../../.venv/bin/june-fit landscape fit_seed_offset.yaml --out ~/Work/plague_seed_offset_landscape.html
+squeue -u $USER
+tail -f ~/Work/plague_seed_offset_fitter.log
+```
+
+## Toolchain
+
+The `june2` micromamba env, `/nobackup/klcn31/micromamba/envs/june2`: its `c++`/`mpicxx`, OpenMPI 5.0.11, HDF5 2.2.0, yaml-cpp 0.8. `disease_sim` and the Rats plugin are both built with it, and `run` calls its `mpiexec` by absolute path, never `/apps/bin/mpiexec` or a module. Python: `uv sync` in `~/Work/june_fit` (uv in `~/.local/bin`) gives `.venv`, the Evaluator's interpreter. The plague tests need pandas on top: `../README.md`, Validate.
+
+## Pins and build record
+
+- JUNE2: `~/Work/JUNE/JUNE2/build/disease_sim`, `51520aa` (the commit NCC's `build-noprof/` runs), `-DENABLE_PROFILING=OFF`, built 14 Dec. Not pinned: Trials run whatever this build holds.
+- Rats: `e0487ee` (master), `-DPLAGUE_RATS_MPI=ON -DJUNE2_INCLUDE_DIR=~/Work/JUNE/JUNE2/include`, built 14 Dec on a `shared` compute node into `~/Work/Rats/Rats/Simulation/cpp/build-mpi/`. `libplague_rats_june_plugin.so` sha256 `4ac992e23d8de26884778a896099611f8c6ece3d1fb812bc0c24896abd7cb4ae`. RPATH is the `june2` env's `lib`; `ldd` shows the same `libhdf5(_cpp).so.320`, `libyaml-cpp.so.0.8`, `libmpi.so.40` and `libstdc++` as `disease_sim`. All plugin test suites pass, `test_plugin_mpi` at 1, 2 and 4 ranks; script and log in `build-mpi/build_and_tests.{sh,log}`. The earlier `86135d4` build is kept in `build-mpi-86135d4-stale/`.
+- Rats pin change from NCC: NCC's Seed-offset config pinned `86135d4`. `e0487ee` only adds the `rat_seed:` block and `burn_in`; the Seed-offset templates have no `rat_seed:` block, so behaviour is the same.
+- `HDF5-DIAG ... object 'latitudes' doesn't exist` lines in the logs are the plugin probing for an optional dataset; harmless.
+
+## Inputs (checked 2026-12-14)
+
+| File | sha256 |
+|---|---|
+| World `~/Work/MAY/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` | `77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2` |
+| `calendar_events.csv` (beside the world) | `5b1aad35c241fec4b263a69d42057052d7ed24f62a509ac6bf9cb9fe03671229` |
+| `calendar_event_catchment_rules.csv` (beside the world) | `84b5e4aabb66fdd97834e3110a9294c10016f87ffffee253d0501c631237f095` |
+| `~/Work/JUNE/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5` | `01032a61…3906326` ✓ |
+| `…/initial_state_sparse_lay_subsidies_plague_free.h5` (copied from NCC) | `897616a3…be83ac3` ✓ |
+| `…/initial_state_sparse_lay_subsidies_seasonal.h5` (copied from NCC) | `c8de3831…a381c61ef` ✓ |
+
+✓: matches `../data/rat-network/README.md`.
+
+## Storage
+
+Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset` and `/nobackup/klcn31/plague_fit_check/trials_seed_offset` (`/home` is NFS).
+
+## SLURM
+
+Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h per Trial, 16 Trials at once. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study. `time` is set to about twice the check Trial's wall time once it has run.
+
+Probe (2026-12-14, job 19745304, `/nobackup/klcn31/plague_fit_probe/probe.sh`): with these flags and no `-A`/`--qos`, the env's `mpiexec -n 8` started inside the one-node allocation and bound each rank to its own core. The `shared` QoS caps a user at 5077 CPUs, far above 16 × 8. Partition MaxTime is 3 days.
+
+The fitter runs in tmux on the login node. The login node puts no cgroup CPU or memory cap on user processes; the only limit is 7 days of CPU time per process, and the fitter spends almost all of its time idle between polls. The 96 h Fit is longer than `shared`'s 3-day MaxTime, so the fitter could not run as a single SLURM job anyway. The login node is "at risk" 8–10am on Tuesdays: if the fitter dies, re-run the launch command. The SLURM jobs keep running, and the restarted fitter collects them.
