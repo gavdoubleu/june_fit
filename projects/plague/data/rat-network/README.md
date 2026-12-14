@@ -72,6 +72,15 @@ The world has fewer venues, so there are fewer venue nodes and edges, and the la
 
 **Seed data check** (14 Dec). The Rat seed's semantics reproduce the old seeded state: the plague-free state plus a day-0 seed at 360638 of 10 infected rats, 1 hosted and 10 free infectious fleas (Rats `apply_rat_seed`) equals `initial_state_sparse_lay_subsidies_seeded.h5` plus 10 RS and 40 HSS at that node, exactly (error 0), with no other node or compartment differing. The 10 RS and 40 HSS are the rats the old seed took from RS (and their 4 fleas each); the seed adds instead. HSI is 40 in both. Check program: `~/Work/plague_ncc_smoke/seasonal_burn_in/seed_check.cpp`. On the seasonal state the same seed adds only about 5.7 HSI (0.57 fleas per rat), not 40.
 
+**Zoonotic Rat seed.** The Zoonotic fit (`../../ncc/fit_zoonotic.yaml`) starts on the seasonal state, with no human
+seed, and adds plague through the Rats `rat_seed:` block (`../../templates_zoonotic/rats_plugin.yaml`) on day
+`rat_seed_day`, a Fit parameter. It seeds 4 nodes: **360638** (the old seed node, above) and its 3 nearest graph
+neighbours, **360658** (11.2 m), **360666** (11.7 m) and **360655** (33.8 m). 360638 has 4 graph neighbours in all.
+The fourth, 360637 (41.2 m), is not seeded. All five are `land` venue nodes in the Weymouth cluster (venues 397125,
+397078, 397053, 397062; 360637 is 397135). Each gets the old seed's amounts, ×1: 10 infected rats, 1 hosted and 10
+free infectious fleas, so the cluster starts in 4 places, not 1. Amounts and nodes are fixed, not fitted
+(plan `../../../../plans/rat-seed-and-burn-in.md`, Architectural decisions). Distances are haversine on the graph's node coordinates.
+
 **Takeoff.** Rats-only, round-down on (0.5), 638 days, seasonality on, no human pressure. The seed node's cluster (40 Weymouth venues, 3 land cells) is a separate component, so it was run alone, with `plague_rats_cpp`. The seeded excess over the disease-free state (RI, HII, FI) was scaled; RS keeps total adults.
 
 | Seed | Nodes with RI > 0.5 | Peak RI (cluster) |

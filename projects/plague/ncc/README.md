@@ -37,12 +37,14 @@ After that, the plain launch command resumes Study 2. Don't repeat `--new-study`
 
 ## Zoonotic fit
 
-`fit_zoonotic.yaml` is a separate Fit (see `../CONTEXT.md`, Zoonotic fit): `fit.yaml` with `animal_bite_transmissibility` and `respiratory_transmissibility` fixed at 0 as run_vars, so only `rat_to_human_transmissibility` and `human_to_rat_deposition` are fitted. Its own Trial database (`~/Work/plague_fit/trials_zoonotic`); nothing it does touches `fit.yaml`'s. Same Evaluator, so losses compare directly with `fit.yaml`'s. `fit_zoonotic_check.yaml` is the same spec with one Trial and its own `trial_root`.
+`fit_zoonotic.yaml` is a separate Fit (see `../CONTEXT.md`, Zoonotic fit): `fit.yaml` with `animal_bite_transmissibility` and `respiratory_transmissibility` fixed at 0 as run_vars, so humans catch plague only from rat fleas. It fits `rat_to_human_transmissibility`, `human_to_rat_deposition` and `rat_seed_day`. There is no human seed: plague enters through a Rat seed on day `rat_seed_day` (0–150 after 1348-06-01) at Weymouth node 360638 and its 3 nearest graph neighbours (10 infected rats, 1 hosted and 10 free infectious fleas at each; `../data/rat-network/README.md`, Zoonotic Rat seed). The rats start on the seasonal disease-free state (`initial_state_sparse_lay_subsidies_seasonal.h5`). It uses the Seed-offset Fit's Evaluator (no Day-0 shift, scored up to 1350-02-28), so its losses compare directly with that Fit's, not with `fit.yaml`'s. It needs the Rats MPI plugin from `e0487ee` or later (the `rat_seed:` block).
+
+Its templates are `../templates_zoonotic/`: symlinks to `../templates/`, except `rats_plugin.yaml` (with the `rat_seed:` block) and `infection_seeds.yaml` (no `bulk_csv`, so no human seed). Its own Trial database (`~/Work/plague_fit/trials_zoonotic`); nothing it does touches `fit.yaml`'s. `fit_zoonotic_check.yaml` is the same spec with one Trial (`rat_seed_day` 0) and its own `trial_root`. That root holds a Trial of the earlier spec (seeded rats, Day-0 shift), so the check needs `--new-study`.
 
 Check first, then the fit, each in its own tmux session and log:
 
 ```bash
-tmux new -d -s plague-zoonotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic_check.yaml 2>&1 | tee ~/Work/plague_zoonotic_check_fitter.log"
+tmux new -d -s plague-zoonotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic_check.yaml --new-study 2>&1 | tee ~/Work/plague_zoonotic_check_fitter.log"
 tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml 2>&1 | tee ~/Work/plague_zoonotic_fitter.log"
 ```
 

@@ -1,17 +1,25 @@
 # Zoonotic fit (see ../CONTEXT.md) of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin, scored on
-# Priest deaths and Court rolls. Differs from fit.yaml only in name, trial_root, n_trials, initial values and
-# rat_to_human bounds (params), and in fixing
-# animal_bite_transmissibility and respiratory_transmissibility at 0 as run_vars (same template placeholders), so
-# humans are infected only by rat fleas and still deposit plague into the rats. Its own Fit, with its own Trial
-# database: fit.yaml's Trials can't seed it. Same Evaluator as fit.yaml, so losses compare directly.
+# Priest deaths and Court rolls. Differs from fit.yaml in: name, trial_root, n_trials; initial values and the
+# rat_to_human bounds; animal_bite_transmissibility and respiratory_transmissibility fixed at 0 as run_vars (same
+# template placeholders), so humans are infected only by rat fleas and still deposit plague into the rats; no human
+# seed, and plague entering through a Rat seed on day rat_seed_day (a Fit parameter) at
+# Weymouth node 360638 and its 3 nearest graph neighbours (templates_zoonotic/: ../templates/ symlinked, but for
+# rats_plugin.yaml with a rat_seed: block and infection_seeds.yaml with no bulk_csv); the rats starting on their
+# seasonal disease-free orbit for 1 June; and the Seed-offset Fit's Evaluator (no Day-0 shift, Data cut-off
+# 1350-02-28, the last simulated day).
+# The run still starts on 1348-06-01 and ends on 1350-03-01, so the rats' seasons and the scoring window are the same
+# for every Trial. Its own Fit and Trial database. Its losses compare directly with the Seed-offset Fit's (same
+# Evaluator id), not with fit.yaml's.
 # fit.yaml's header, kept for the shared settings:
 # Differs from ../fit.yaml only in run_vars, trial_root, execution, minimiser, the OMP_NUM_THREADS prefix on run,
 # and ../ on the project-relative paths. Decided in issue 69; launch steps in README.md here.
 # JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 02:50: coordinated-encounters-plan 51520aa).
-# Rats pin: master 86135d4 (plugin-round-down 8ee6d75 + MPI plugin),
+# Rats pin: master e0487ee (86135d4's MPI plugin + Rat seed and Burn-in),
 # built against the same HDF5 and yaml-cpp as disease_sim. See ../smoke/ncc/README.md.
 name: plague_zoonotic
-templates: ../templates
+# Own template dir so fit.yaml's spec hash (which covers template contents) stays as it is. No seed CSV to render:
+# the Rat seed day is in rats_plugin.yaml.
+templates: ../templates_zoonotic
 render_glob: ["*.yaml"]
 seed: 1348
 seed_policy: per_trial
@@ -25,6 +33,9 @@ params:
   # November. rat_to_human upper bound raised a decade (15 -> 150) to hold 40.
   rat_to_human_transmissibility: {bounds: [0.015, 150.0], scale: log, initial: 40.0}
   human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 4.0}
+  # Days after 1348-06-01 of the Rat seed (templates_zoonotic/rats_plugin.yaml, rat_seed.day); 0 is the run start.
+  # Same range as the Seed-offset Fit's seed_offset: 1 June to 29 October 1348.
+  rat_seed_day: {bounds: [0, 150], type: int, initial: 0}
 
 run_vars:
   # Zoonotic fit: no human-to-human transmission. Fit parameters in fit.yaml; here fixed, filling the same
@@ -40,8 +51,11 @@ run_vars:
   domain_decomposition_dir: /home3/klcn31/Work/JUNE2/JUNE2/data/domain_decomposition/plague
   # Rat graph and initial state: a pair, see ../data/rat-network/README.md for sha256s
   rat_graph: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5
-  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seeded.h5
-  # Rats 86135d4 with -DPLAGUE_RATS_MPI=ON, built 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
+  # Seasonal disease-free state for 1 June: the plague-free state run 4 years by Rats burn_in with the ode_params,
+  # phases, dt and round-down of ../templates/rats_plugin.yaml (which templates_zoonotic/rats_plugin.yaml must keep);
+  # changing any of them needs a new Burn-in. Plague is added by the Rat seed, not stored in the state.
+  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seasonal.h5
+  # Rats e0487ee with -DPLAGUE_RATS_MPI=ON, rebuilt (make -B) 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
   # and system OpenMPI (as disease_sim). build-round-down/ is the one-rank build of 8ee6d75.
   rats_plugin_so: /home3/klcn31/Work/Rats/Rats/Simulation/cpp/build-mpi/libplague_rats_june_plugin.so
   # Interpreter for evaluate.py: needs numpy, scipy, h5py, pyyaml and june_fit
@@ -59,6 +73,8 @@ run: >-
 
 # Every scoring setting as a flag, at the decided values (docs/cost-method.md, project PRD US 11),
 # so changing one changes the Evaluator id. Kernel values: data/lag-kernel-parameters.json.
+# The Seed-offset Fit's line: no Day-0 shift (rat_seed_day is fitted instead); the run start is fixed, so every Trial is
+# scored on the same window.
 evaluate: >-
   {evaluator_python} ../evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path} --run-id run
   --share-priest-deaths 0.5 --share-court-rolls 0.5 --share-mortality-rate 0 --share-morbidity-rate 0
@@ -68,7 +84,7 @@ evaluate: >-
   --death-kernel-sd 1.0
   --tenant-fraction 0.2 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
   --mortality-target 0.5 --mortality-sd 0.1 --morbidity-target 0.7 --morbidity-sd 0.1
-  --shift-min -30 --shift-max 120 --data-cut-off 1350-01-30
+  --shift-min 0 --shift-max 0 --data-cut-off 1350-02-28
 
 # After a scored Trial: keep run/trial_summary.h5 and delete run/simulation_events.h5. Issue 71.
 cleanup: >-
