@@ -5,7 +5,7 @@
 # Launch steps, build record and pins: README.md here.
 # Toolchain: the june2 micromamba env (/nobackup/klcn31/micromamba/envs/june2: OpenMPI 5.0.11, HDF5 2.2.0,
 # yaml-cpp 0.8). disease_sim and the Rats plugin are both built with it; run calls its mpiexec by absolute path.
-name: plague_seed_offset
+name: plague_seed_offset_43c
 # Own template dir so ../fit.yaml's spec hash (which covers template contents) stays as it is
 templates: ../templates_seed_offset
 render_glob: ["*.yaml", "bulk_seeds_plague.csv"]
@@ -13,7 +13,8 @@ seed: 1348
 seed_policy: per_trial
 # On Lustre (/nobackup), not /home (NFS). ~1.2 GB apparent per running Trial on NCC, ~15 MB after Cleanup;
 # failed Trials keep full output.
-trial_root: /nobackup/klcn31/plague_fit/trials_seed_offset
+# _43c: all 43 counties simulated (JUNE2 0072654). trials_seed_offset holds the superseded Study, which lost five.
+trial_root: /nobackup/klcn31/plague_fit/trials_seed_offset_43c
 
 params:
   animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.03}
@@ -24,7 +25,8 @@ params:
   seed_offset: {bounds: [0, 150], type: int, initial: 0}
 
 run_vars:
-  # JUNE2 51520aa (as NCC's build-noprof/), -DENABLE_PROFILING=OFF, built 14 Dec with the june2 env. Not pinned:
+  # JUNE2 0072654 (branch partition-missing-units-error), -DENABLE_PROFILING=OFF, built 14 Dec with the june2 env.
+  # Not pinned:
   # Trials run whatever this build holds.
   disease_sim: /home/klcn31/Work/JUNE/JUNE2/build/disease_sim
   # World 13 Dec build, sha256 77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2

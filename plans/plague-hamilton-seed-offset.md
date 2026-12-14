@@ -67,3 +67,21 @@
 
 - ~~Does Hamilton's `shared` QoS cap jobs or cores per user below 16 × 8?~~ No: 5077 CPUs per user (phase 5).
 - NCC's README calls the Seed-offset Fit NCC's; once Hamilton runs it, say so in `ncc/README.md`.
+
+## Missing counties (found 2026-12-14)
+
+Every plague Fit so far, on NCC and Hamilton, simulated 3,367,228 of the Medieval world's 3,570,780 people. JUNE2's
+`data/domain_decomposition/plague/` files named the ridings `YORKSHIRE, EAST RIDING` (and so on) where the world has
+`YORKSHIRE ER/NR/WR`, and left out `LONDON` and `HAMPSHIRE IOW`. The partitioner gave counties missing from the
+centroids file to no rank, and only warned about it on stderr. 267 of 4,878 Priest deaths lie in those counties, so
+they scored at the Background floor. No Court rolls lie in them.
+
+- Both Hamilton Studies were stopped on 2026-12-14. Their trial roots (`/nobackup/klcn31/plague_fit/trials_seed_offset`,
+  `trials_anthroponotic`) stay as a "before" baseline and are **superseded**. So are all earlier NCC Fit results,
+  including Trial 192's replay. Don't use them for parameter estimates.
+- JUNE2 branch `partition-missing-units-error`: the files are fixed (all 43 counties, the world's names). The
+  top-level duplicates in `data/domain_decomposition/` are deleted. The partitioner now throws if any world unit at
+  the partition level is missing from the centroids file.
+- Restart: run the check Trial (`Total units partitioned: 43`, a population of 3,570,780, no partitioner warning) and
+  set `time` from it again. Then start both Fits as fresh Studies with new trial roots and Study names; don't resume
+  the old journals.

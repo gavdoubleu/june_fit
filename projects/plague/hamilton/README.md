@@ -12,14 +12,14 @@ From `projects/plague/hamilton/` on the login node, in tmux so the fitter outliv
 
 ```bash
 cd ~/Work/june_fit/projects/plague/hamilton
-tmux new -d -s plague-seed-offset-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_fitter.log"
-tmux new -d -s plague-seed-offset "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_fitter.log"
+tmux new -d -s plague-seed-offset-check-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_43c_fitter.log"
+tmux new -d -s plague-seed-offset-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_43c_fitter.log"
 ```
 
 The Anthroponotic Fit, no check first:
 
 ```bash
-tmux new -d -s plague-anthroponotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_fitter.log"
+tmux new -d -s plague-anthroponotic-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_43c_fitter.log"
 ```
 
 Re-running a launch command resumes the same Study.
@@ -62,7 +62,7 @@ The `june2` micromamba env, `/nobackup/klcn31/micromamba/envs/june2`: its `c++`/
 
 ## Storage
 
-Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset`, `/nobackup/klcn31/plague_fit_check/trials_seed_offset` and `/nobackup/klcn31/plague_fit/trials_anthroponotic` (`/home` is NFS).
+Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset_43c`, `/nobackup/klcn31/plague_fit_check/trials_seed_offset_43c` and `/nobackup/klcn31/plague_fit/trials_anthroponotic_43c`. The roots without `_43c` hold the superseded Studies, which lost five counties (see `plans/plague-hamilton-seed-offset.md`) (`/home` is NFS).
 
 ## SLURM
 
