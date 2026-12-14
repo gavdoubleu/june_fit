@@ -38,8 +38,8 @@ run_vars:
   # the ode_params, phases, dt and round-down of templates_seed_offset/rats_plugin.yaml; changing any of them needs
   # a new Burn-in
   rat_initial_state: /home/klcn31/Work/JUNE/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seasonal.h5
-  # Rats e0487ee with -DPLAGUE_RATS_MPI=ON, built 14 Dec with the june2 env (sha256 in README.md). NCC pinned
-  # 86135d4; e0487ee only adds the rat_seed: block and burn_in, which these templates don't use.
+  # Rats e0487ee with -DPLAGUE_RATS_MPI=ON, built 14 Dec with the june2 env (sha256 in README.md), the same
+  # commit NCC's build-mpi/ was rebuilt from.
   rats_plugin_so: /home/klcn31/Work/Rats/Rats/Simulation/cpp/build-mpi/libplague_rats_june_plugin.so
   # Interpreter for evaluate.py: needs numpy, scipy, h5py, pyyaml and june_fit (uv sync in ~/Work/june_fit)
   evaluator_python: /home/klcn31/Work/june_fit/.venv/bin/python

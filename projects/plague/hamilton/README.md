@@ -34,7 +34,7 @@ The `june2` micromamba env, `/nobackup/klcn31/micromamba/envs/june2`: its `c++`/
 
 - JUNE2: `~/Work/JUNE/JUNE2/build/disease_sim`, `51520aa` (the commit NCC's `build-noprof/` runs), `-DENABLE_PROFILING=OFF`, built 14 Dec. Not pinned: Trials run whatever this build holds.
 - Rats: `e0487ee` (master), `-DPLAGUE_RATS_MPI=ON -DJUNE2_INCLUDE_DIR=~/Work/JUNE/JUNE2/include`, built 14 Dec on a `shared` compute node into `~/Work/Rats/Rats/Simulation/cpp/build-mpi/`. `libplague_rats_june_plugin.so` sha256 `4ac992e23d8de26884778a896099611f8c6ece3d1fb812bc0c24896abd7cb4ae`. RPATH is the `june2` env's `lib`; `ldd` shows the same `libhdf5(_cpp).so.320`, `libyaml-cpp.so.0.8`, `libmpi.so.40` and `libstdc++` as `disease_sim`. All plugin test suites pass, `test_plugin_mpi` at 1, 2 and 4 ranks; script and log in `build-mpi/build_and_tests.{sh,log}`. The earlier `86135d4` build is kept in `build-mpi-86135d4-stale/`.
-- Rats pin change from NCC: NCC's Seed-offset config pinned `86135d4`. `e0487ee` only adds the `rat_seed:` block and `burn_in`; the Seed-offset templates have no `rat_seed:` block, so behaviour is the same.
+- Rats pin matches NCC: NCC's `build-mpi/` was rebuilt from `e0487ee` for the Zoonotic Fit, and every NCC plague Fit's pin comment names it (`c1fc0c4`).
 - `HDF5-DIAG ... object 'latitudes' doesn't exist` lines in the logs are the plugin probing for an optional dataset; harmless.
 
 ## Inputs (checked 2026-12-14)

@@ -16,9 +16,8 @@
   calls that env's `mpiexec` by absolute path, never `/apps/bin/mpiexec` or a module.
 - **JUNE2**: `~/Work/JUNE/JUNE2/build/disease_sim`, `51520aa`, `ENABLE_PROFILING=OFF`: the same commit NCC's
   `build-noprof/` runs. Not rebuilt.
-- **Rats**: latest master, `e0487ee` (checked out 2026-12-14), built with `-DPLAGUE_RATS_MPI=ON`. NCC's
-  Seed-offset config pinned `86135d4`; `e0487ee` only adds the `rat_seed:` block and `burn_in`, and the
-  Seed-offset templates have no `rat_seed:` block, so behaviour is the same. Record the pin change in the README.
+- **Rats**: latest master, `e0487ee` (checked out 2026-12-14), built with `-DPLAGUE_RATS_MPI=ON`: the same
+  commit NCC's `build-mpi/` was rebuilt from for the Zoonotic Fit (`c1fc0c4`).
 - **Rat states**: copied from NCC (by the user), not regenerated; sha256s checked against
   `projects/plague/data/rat-network/README.md` (plague-free `897616a3…`, seasonal `c8de3831…`).
 - **Trial roots**: `/nobackup/klcn31/plague_fit/trials_seed_offset` and
