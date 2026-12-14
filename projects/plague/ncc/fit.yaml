@@ -77,6 +77,9 @@ execution:
   slurm:
     partition: cpu
     time: '06:00:00'
+    # One node: mpiexec (system OpenMPI) cannot start its daemon on a second node, so a Trial split over
+    # two nodes fails in 1 s (14 Dec, jobs 1225385-96: "ORTE daemon has unexpectedly failed").
+    nodes: 1
     ntasks: 8
     cpus_per_task: 1
     mem: 32G
