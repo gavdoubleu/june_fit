@@ -56,7 +56,9 @@ Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset` and 
 
 ## SLURM
 
-Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h per Trial, 16 Trials at once. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study. `time` is set to about twice the check Trial's wall time once it has run.
+Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time), 16 Trials at once. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
+
+Check Trial (2026-12-14, job 19745552 on cn043, initial values so `seed_offset` 0): Render → Run → Evaluate → Cleanup all exited 0, loss 258922. The 200 seeded people were infected on day 0 and the epidemic took off: 2.59M ever infected and 2.00M deaths of 3.37M (morbidity 0.77, mortality 0.59), peaking at 217k active infections. Wall time was 65 min for 638 days, about 6 s/day; the pace barely changed between the seed and the peak. Each rank used about 2.1 GB, and the job's MaxRSS was 21 GB of the 32G. `run/` reached 1.3 GB by day 188; Cleanup left 17 MB.
 
 Probe (2026-12-14, job 19745304, `/nobackup/klcn31/plague_fit_probe/probe.sh`): with these flags and no `-A`/`--qos`, the env's `mpiexec -n 8` started inside the one-node allocation and bound each rank to its own core. The `shared` QoS caps a user at 5077 CPUs, far above 16 × 8. Partition MaxTime is 3 days.
 

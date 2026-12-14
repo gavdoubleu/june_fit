@@ -71,7 +71,7 @@ cleanup: >-
   {evaluator_python} ../cleanup.py --trial-dir {trial_dir} --run-id run
 
 # 8 ranks per Trial. On NCC (Study 1 of ../fit.yaml, 8 ranks): 25-56 min, median 40. Each rank also holds the whole
-# rat model (~0.6 GB), so 32G per Trial. time: revisit after the check Trial (about twice its wall time).
+# rat model (~0.6 GB), so 32G per Trial. time: twice the check Trial's 65 min wall time.
 # execution is outside the spec hash, so max_concurrent and time can change mid-Study.
 execution:
   backend: slurm
@@ -81,7 +81,7 @@ execution:
   smoke_run_alone: false
   slurm:
     partition: shared
-    time: '02:00:00'
+    time: '02:10:00'
     # One node per Trial: mpiexec starts all 8 ranks inside one allocation, as on NCC.
     nodes: 1
     ntasks: 8
