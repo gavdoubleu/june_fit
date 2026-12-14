@@ -65,9 +65,9 @@ cleanup: >-
   {evaluator_python} ../cleanup.py --trial-dir {trial_dir} --run-id run
 
 # 8 ranks per Trial. One-rank check Trial (13 Dec, initial params, epidemic did not take off): ~4.7 h, 8.9 GB peak RSS;
-# at 8 ranks expect ~1 h if it scales (~4.7 s/day). Memory: each rank also holds the whole rat model (~0.6 GB),
-# so 32G per Trial. 6 h leaves room for imbalance and take-off Trials. 14 Dec: ~340 cpu cores idle on cpu7-10,
-# so 32 Trials x 8 cores = 256.
+# Study 1 at 8 ranks (14 Dec, 300 Trials): 25-56 min, median 40. Memory: each rank also holds the whole rat model
+# (~0.6 GB), so 32G per Trial. 2 h is ~2x the longest Trial, room for bigger epidemics in the widened bounds.
+# 14 Dec: ~340 cpu cores idle on cpu7-10, so 32 Trials x 8 cores = 256.
 execution:
   backend: slurm
   max_concurrent: 32
@@ -76,7 +76,7 @@ execution:
   smoke_run_alone: false
   slurm:
     partition: cpu
-    time: '06:00:00'
+    time: '02:00:00'
     # One node: mpiexec (system OpenMPI) cannot start its daemon on a second node, so a Trial split over
     # two nodes fails in 1 s (14 Dec, jobs 1225385-96: "ORTE daemon has unexpectedly failed").
     nodes: 1
@@ -84,8 +84,9 @@ execution:
     cpus_per_task: 1
     mem: 32G
 
-# ~770 Trials/day at 32 x ~1 h if 8 ranks scale; n_trials is the stopping rule; max_hours a backstop (per fitter run).
+# n_trials is the stopping rule and counts only the current Study's own Trials, not seeds; max_hours a backstop
+# (per fitter run). Study 1: 300 Trials in 6.6 h. Study 2 (widened bounds, seeded from fit_study1.yaml): 100 more.
 minimiser:
   sampler: GPSampler
-  n_trials: 300
+  n_trials: 100
   max_hours: 96

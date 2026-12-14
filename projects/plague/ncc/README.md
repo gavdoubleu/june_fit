@@ -23,3 +23,13 @@ tail -f ~/Work/plague_fit_fitter.log
 ```
 
 Re-running the launch command resumes the same Study.
+
+## Study 2: widened bounds, seeded from Study 1
+
+Study 1 (14 Dec, 300 Trials) ran the spec kept in `fit_study1.yaml`. `fit.yaml` has wider bounds since, so plain `fit` refuses to resume. Study 2 was started once with:
+
+```bash
+tmux new -d -s plague-fit "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit.yaml --new-study --seed-from fit_study1.yaml 2>&1 | tee ~/Work/plague_fit_study2_fitter.log"
+```
+
+After that, the plain launch command resumes Study 2. Don't repeat `--new-study`: it would start a Study 3.
