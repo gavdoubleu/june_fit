@@ -36,6 +36,10 @@ _Avoid_: target type, dataset
 The fraction of the total loss a **Data source** is given; shares sum to 1 and are set per fit.
 _Avoid_: weight (a weight is the raw multiplier a share is turned into)
 
+**Fit**:
+One fitting problem: a fit spec (its **Fit parameters**, templates, run command and run_vars) and the **Trial database** it owns. A **Project** may have several **Fits**, e.g. differing in which model inputs are fitted and which are fixed; each holds one or more **Studies**.
+_Avoid_: study (a **Study** lives inside a **Fit**), experiment, run
+
 **Trial**:
 One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own **Trial dir**.
 _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sample
@@ -121,4 +125,5 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - "Target" meant only a daily series — resolved: a **Target** can also be a set of dated events, a windowed count or a rate, so the plague **Project**'s data fit without binning.
 - "Timeout failure" covered only the time limit; an out-of-memory kill has the same either-cause character — resolved: widened to **Resource-limit failure**.
 - "failure streak" could mean consecutive failed **Trials** or consecutive failed sacct/squeue calls — resolved: the former keeps the name, the latter is a **Command outage**.
+- "second study" for a different fitting problem (other **Fit parameters**, other fixed inputs) clashed with the minimiser's **Study** — resolved: that is a separate **Fit** with its own **Trial database**; a **Study** only differs from the previous one in bounds or not at all.
 - "study" for one application of the fitter clashed with the minimiser's **Study** — resolved: **Project**.

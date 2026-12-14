@@ -33,3 +33,16 @@ tmux new -d -s plague-fit "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit
 ```
 
 After that, the plain launch command resumes Study 2. Don't repeat `--new-study`: it would start a Study 3.
+
+## Zoonotic fit
+
+`fit_zoonotic.yaml` is a separate Fit (see `../CONTEXT.md`, Zoonotic fit): `fit.yaml` with `animal_bite_transmissibility` and `respiratory_transmissibility` fixed at 0 as run_vars, so only `rat_to_human_transmissibility` and `human_to_rat_deposition` are fitted. Its own Trial database (`~/Work/plague_fit/trials_zoonotic`); nothing it does touches `fit.yaml`'s. Same Evaluator, so losses compare directly with `fit.yaml`'s. `fit_zoonotic_check.yaml` is the same spec with one Trial and its own `trial_root`.
+
+Check first, then the fit, each in its own tmux session and log:
+
+```bash
+tmux new -d -s plague-zoonotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic_check.yaml 2>&1 | tee ~/Work/plague_zoonotic_check_fitter.log"
+tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml 2>&1 | tee ~/Work/plague_zoonotic_fitter.log"
+```
+
+Watch with `status`/`best fit_zoonotic.yaml`: commands on bare `fit.yaml` show the other Fit.

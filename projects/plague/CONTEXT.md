@@ -44,6 +44,10 @@ _Avoid_: attack rate, infection rate
 The two-way link between the rat/flea compartmental model and the human agent model; its internal rat/flea dynamics are fixed, only its coupling strengths may be **Fit parameters**.
 _Avoid_: rat model, vector plugin
 
+**Zoonotic fit**:
+A plague **Fit** with human-to-human transmission (respiratory and human-ectoparasite) fixed at zero, so humans are infected only by rat fleas; infected humans still deposit plague into the rats. Otherwise the same model, seeds and **Evaluator** as the main plague **Fit**.
+_Avoid_: rat-only fit, no-H2H study (it is a **Fit**, not a **Study**)
+
 **Rat node**:
 One place in the rat/flea network of the **Rat-flea coupling**, holding at most one venue of the **Medieval world**; nodes with no venue (open land) reach people only through dispersal to neighbouring nodes. However a run is split across cores, there is one rat network, and each **Rat node** with a venue is coupled to the people at that venue.
 _Avoid_: cell, rat patch, compartmental node (JUNE2's code name)
