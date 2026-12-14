@@ -2,7 +2,7 @@
 # Differs from ../fit.yaml only in run_vars, trial_root, execution, minimiser, the OMP_NUM_THREADS prefix on run,
 # and ../ on the project-relative paths. Decided in issue 69; launch steps in README.md here.
 # JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 02:50: coordinated-encounters-plan 51520aa).
-# Rats pin: master 86135d4 (plugin-round-down 8ee6d75 + MPI plugin),
+# Rats pin: master e0487ee (86135d4's MPI plugin + Rat seed and Burn-in),
 # built against the same HDF5 and yaml-cpp as disease_sim. See ../smoke/ncc/README.md.
 name: plague_lay_subsidies
 templates: ../templates
@@ -31,7 +31,7 @@ run_vars:
   # Rat graph and initial state: a pair, see ../data/rat-network/README.md for sha256s
   rat_graph: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5
   rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seeded.h5
-  # Rats 86135d4 with -DPLAGUE_RATS_MPI=ON, built 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
+  # Rats e0487ee with -DPLAGUE_RATS_MPI=ON, rebuilt (make -B) 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
   # and system OpenMPI (as disease_sim). build-round-down/ is the one-rank build of 8ee6d75.
   rats_plugin_so: /home3/klcn31/Work/Rats/Rats/Simulation/cpp/build-mpi/libplague_rats_june_plugin.so
   # Interpreter for evaluate.py: needs numpy, scipy, h5py, pyyaml and june_fit
