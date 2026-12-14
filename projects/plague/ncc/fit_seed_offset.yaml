@@ -1,8 +1,9 @@
 # Seed-offset fit (see ../CONTEXT.md, Seed offset) of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin,
 # scored on Priest deaths and Court rolls. Differs from fit.yaml in: name, trial_root, n_trials; a fifth Fit parameter,
 # seed_offset; templates_seed_offset/ (../templates/ symlinked, but for a rendered bulk_seeds_plague.csv: 200 exposed at
-# Weymouth S006617 on 1348-06-01 08:00 + seed_offset, not 100 on 06-02); the rats starting plague-free; and no Day-0
-# shift in the Evaluator (--shift-min/max 0), with the Data cut-off on the last simulated day, 1350-02-28.
+# Weymouth S006617 on 1348-06-01 08:00 + seed_offset, not 100 on 06-02); the rats starting plague-free, on their seasonal
+# orbit for 1 June; and no Day-0 shift in the Evaluator (--shift-min/max 0), with the Data cut-off on the last
+# simulated day, 1350-02-28.
 # The run still starts on 1348-06-01 and ends on 1350-03-01, so the rats' seasons and the Evaluator's scoring window
 # are the same for every Trial. Its own Fit and Trial database: fit.yaml's Trials can't seed it, and its losses
 # (other Evaluator id, 30 more days scored) don't compare directly with fit.yaml's.
@@ -42,8 +43,9 @@ run_vars:
   domain_decomposition_dir: /home3/klcn31/Work/JUNE2/JUNE2/data/domain_decomposition/plague
   # Rat graph and initial state: a pair, see ../data/rat-network/README.md for sha256s
   rat_graph: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5
-  # Plague-free: the seeded state with node 360638 reset (../data/rat-network/make_plague_free_state.py)
-  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_plague_free.h5
+  # Seasonal disease-free state for 1 June: the plague-free state run 4 years by Rats burn_in with the ode_params,
+  # phases, dt and round-down of templates_seed_offset/rats_plugin.yaml; changing any of them needs a new Burn-in
+  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seasonal.h5
   # Rats 86135d4 with -DPLAGUE_RATS_MPI=ON, built 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
   # and system OpenMPI (as disease_sim). build-round-down/ is the one-rank build of 8ee6d75.
   rats_plugin_so: /home3/klcn31/Work/Rats/Rats/Simulation/cpp/build-mpi/libplague_rats_june_plugin.so
