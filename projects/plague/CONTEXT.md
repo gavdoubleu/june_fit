@@ -44,6 +44,10 @@ _Avoid_: attack rate, infection rate
 The two-way link between the rat/flea compartmental model and the human agent model; its internal rat/flea dynamics are fixed, only its coupling strengths may be **Fit parameters**.
 _Avoid_: rat model, vector plugin
 
+**Rat node**:
+One place in the rat/flea network of the **Rat-flea coupling**, holding at most one venue of the **Medieval world**; nodes with no venue (open land) reach people only through dispersal to neighbouring nodes. However a run is split across cores, there is one rat network, and each **Rat node** with a venue is coupled to the people at that venue.
+_Avoid_: cell, rat patch, compartmental node (JUNE2's code name)
+
 **Day-0 shift**:
 Whole days added to simulated times to place them on the calendar, chosen by the **Evaluator** per **Trial** to minimise its loss; not a **Fit parameter**, and the simulated seed date never moves.
 _Avoid_: Ignition offset (the core's fitted, re-run alternative), day0 offset
