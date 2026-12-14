@@ -11,6 +11,7 @@ Not in git; in `JUNE2/data/data_plague/` (also untracked there).
 | `rat_network_sparse_lay_subsidies.h5` | 41 MB | `01032a619f95cd166d67658c4af322899244a833ac856dbce859e460b3906326` |
 | `initial_state_sparse_lay_subsidies_seeded.h5` | 69 MB | `5933c40e85a021c132529586fcbba06d8ea191b88d00b7e60d68aa5985a2a07d` |
 | `initial_state_sparse_lay_subsidies_plague_free.h5` (14 Dec) | 69 MB | `897616a303498cf39c2d844ebf16b3dae606e91003b9e6a6d86c26b0ebe83ac3` |
+| `initial_state_sparse_lay_subsidies_seasonal.h5` (14 Dec) | 69 MB | `c8de3831660ba40eff6c06a18248c3d850a6f38c394b8e8abfb5f71a381c61ef` |
 | world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (12 Dec; built from, now replaced) | 1.1 GB | `034fd8f7c7290c54661a7c70e3d3db759193bb9c9323626a4a81e010282919a6` |
 | world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (13 Dec, lodging fallback; in use) | 1.1 GB | `77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2` |
 
@@ -57,6 +58,19 @@ The world has fewer venues, so there are fewer venue nodes and edges, and the la
 **Seed.** Node **360638**, a `land` venue (as the old seed was) in settlement `S006617` (50.6203, −2.4510), 715 m from the old seed. `S006617` is Weymouth: the world builder's `port_manor_map.csv` names it so, and its `temp_to_s_lookup.csv` maps the old seed settlement `TEMP005602` to it. Settlement names changed (`TEMPnnnnnn` → `Snnnnnn`/`Rnnnnnn`), so `TEMP005602` is not in this world. The node is the nearest `land` node to the old seed. It is the only node of the initial state that differs from the disease-free state (RS 11.9, RI 10, HII 1, FI 10).
 
 **Plague-free state.** `initial_state_sparse_lay_subsidies_plague_free.h5` is the seeded state with node 360638's row reset to the disease-free row that every other node has, so every node is equal (`make_plague_free_state.py`, which refuses if any other row differs). It pairs with the same rat network. The Seed-offset Fit (`../../ncc/fit_seed_offset.yaml`) uses it: there plague enters only through people at Weymouth, on the Seed offset date.
+
+**Seasonal state.** `initial_state_sparse_lay_subsidies_seasonal.h5` is the **Seasonal disease-free state** (Rats glossary) for t = 0 of a run starting on 1 June 1348: the plague-free state run forward whole years by the Rats `burn_in` tool until it is on its yearly orbit. Pairs with the same rat network. Plan: `../../../../plans/rat-seed-and-burn-in.md`, Phase 5.
+
+- Tool: Rats `e0487ee`, `Simulation/cpp/build-seed/burn_in`, one rank on NCC (`-p cpu`, 8 cores), 14 Dec.
+- Start: `initial_state_sparse_lay_subsidies_plague_free.h5` (sha256 above).
+- Config: `../../templates_seed_offset/rats_plugin.yaml` with the graph and start paths filled in (its `rng_seed` and `stochastic_flea_infection` are ignored: the Burn-in is deterministic). So: Euler, dt 0.2, round-down on (threshold 0.5), the template's `ode_params` and seasonality phases, no human pressure. Rendered copy and log: `~/Work/plague_ncc_smoke/seasonal_burn_in/` on NCC (not in git).
+- Command: `burn_in rats.yaml --start <plague-free> --out <seasonal> --min-years 3 --max-years 20 --tolerance 1e-4 --floor 1`.
+- Year-on-year change (max over nodes and compartments of |Δ| / max(|previous|, 1)): year 1 169.6, year 2 5.4e-3, year 3 4.6e-4, **year 4 3.9e-5**: converged in 4 years. About 78 s a year.
+- Per node, against the one-node orbit (RS 30.1, hosted susceptible fleas 15.7, about 0.5 per rat, free fleas 82, larvae 60): RS 30.08 at every node; hosted susceptible fleas mean 17.2 (1–99 %: 12.4–23.0), 0.57 per rat; free fleas mean 80.6 (62.4–102.7); larvae mean 59.4 (46.8–73.3); juveniles 3.28. Fleas vary between nodes because they cross edges, so they depend on a node's neighbours; rats do not move. No infection, NaN or negative value; no node has RS = 0.
+
+**Any change to the ODE parameters, seasonality phases, dt, round-down or the run start date (1 June) needs a new Burn-in**: the file is on the orbit of those settings only. `fit.yaml` still starts on the seeded, off-orbit state (`initial_state_sparse_lay_subsidies_seeded.h5`: 4 fleas per rat, no free fleas), on purpose, so its Trials stay comparable.
+
+**Seed data check** (14 Dec). The Rat seed's semantics reproduce the old seeded state: the plague-free state plus a day-0 seed at 360638 of 10 infected rats, 1 hosted and 10 free infectious fleas (Rats `apply_rat_seed`) equals `initial_state_sparse_lay_subsidies_seeded.h5` plus 10 RS and 40 HSS at that node, exactly (error 0), with no other node or compartment differing. The 10 RS and 40 HSS are the rats the old seed took from RS (and their 4 fleas each); the seed adds instead. HSI is 40 in both. Check program: `~/Work/plague_ncc_smoke/seasonal_burn_in/seed_check.cpp`. On the seasonal state the same seed adds only about 5.7 HSI (0.57 fleas per rat), not 40.
 
 **Takeoff.** Rats-only, round-down on (0.5), 638 days, seasonality on, no human pressure. The seed node's cluster (40 Weymouth venues, 3 land cells) is a separate component, so it was run alone, with `plague_rats_cpp`. The seeded excess over the disease-free state (RI, HII, FI) was scaled; RS keeps total adults.
 
