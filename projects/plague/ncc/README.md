@@ -18,6 +18,7 @@ For the check, swap `fit_check.yaml`, session `plague-fit-check` and log `~/Work
 ```bash
 ../../../.venv/bin/june-fit status fit.yaml
 ../../../.venv/bin/june-fit best fit.yaml
+../../../.venv/bin/june-fit landscape fit.yaml --out ~/Work/plague_landscape.html   # loss landscape plots
 squeue -u $USER
 tail -f ~/Work/plague_fit_fitter.log
 ```

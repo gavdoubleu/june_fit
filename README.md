@@ -20,6 +20,8 @@ june-fit render fit.yaml --out DIR  # render the templates with the initial valu
 
 `june-fit fit fit.yaml --new-study` starts a new Study in the same Trial database, seeded with every complete Trial that has the current spec hash and a score by the current evaluator; plain `fit` then resumes it. Use it after a spec change (plain `fit` refuses; nothing is seeded) or after `rescore` under a changed evaluator (rescored Trials are seeded). Add `--seed-from EARLIER_FIT_YAML` after widening or narrowing parameter bounds: the earlier spec's Trials are seeded too, minus any outside the current bounds. It is refused if the two specs differ in anything but bounds. Keep the earlier spec beside the current one so its relative paths resolve the same. Refused while any Trial is still running: run plain `fit` to collect them first. `status`, `best` and `rescore` still cover every Trial.
 
+`june-fit landscape fit.yaml [--out landscape.html] [--log-loss]` writes one self-contained HTML page of Optuna's plots of loss against the Fit parameters: a slice plot per parameter, rank and contour plots per pair, a parallel-coordinate plot and parameter importances. It draws from the Trial database, not the Study: every Study's complete Trials scored by the current evaluator (or `--evaluator-id`), minus any outside the current bounds. It reads the status snapshot, so it works while a fitter runs. The contour plot interpolates, so where Trials are sparse, trust the slice and rank plots, which show only Trials that ran.
+
 `render --out DIR` treats DIR as the config dir: `{{ config_dir }}` and `{{ trial_dir }}` both resolve to DIR and `trial_id` is `render`. DIR must be absent or empty.
 
 ## fit.yaml

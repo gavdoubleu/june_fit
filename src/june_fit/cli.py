@@ -10,7 +10,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from june_fit import fit_loop, fit_spec, fit_status, minimiser, renderer, rescore, trial_frame, trial_store
+from june_fit import fit_loop, fit_spec, fit_status, landscape, minimiser, renderer, rescore, trial_frame, trial_store
 from june_fit.backends import SlurmUnreachable, sbatch_flags
 from june_fit.evaluator import Evaluator
 
@@ -138,6 +138,22 @@ def apply_best(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def plot_landscape(arguments: argparse.Namespace) -> int:
+    spec = fit_spec.load(arguments.fit_path)
+    view = fit_status.load_view(spec)
+    evaluator, _ = chosen_evaluator(spec, arguments)
+    plots = landscape.build(spec, view, evaluator, log_loss=arguments.log_loss)
+    if plots.plotted == 0:
+        print(no_best_message("landscape", fit_status.best_summary(view, evaluator)), file=sys.stderr)
+        return 1
+    out = arguments.out.resolve()
+    landscape.write_html(spec, plots, evaluator, out)
+    print(f"plotted {plots.plotted} Trial(s) into {out}")
+    if plots.out_of_bounds:
+        print(f"left out {len(plots.out_of_bounds)} Trial(s) outside the current bounds or Fit parameters")
+    return 0
+
+
 def rescore_trials(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
     try:
@@ -221,6 +237,14 @@ def build_parser() -> argparse.ArgumentParser:
     apply_best_parser.add_argument("--out", type=Path, required=True, help="empty or absent dir to write configs into, as config_dir")
     add_evaluator_option(apply_best_parser)
     apply_best_parser.set_defaults(handler=apply_best)
+    landscape_parser = subcommands.add_parser(
+        "landscape", help="write an HTML page of Optuna's plots of loss against the Fit parameters"
+    )
+    landscape_parser.add_argument("fit_path", type=Path)
+    landscape_parser.add_argument("--out", type=Path, default=Path("landscape.html"), help="HTML file to write")
+    landscape_parser.add_argument("--log-loss", action="store_true", help="plot log10 of the loss")
+    add_evaluator_option(landscape_parser)
+    landscape_parser.set_defaults(handler=plot_landscape)
     rescore_parser = subcommands.add_parser(
         "rescore", help="score complete Trials with the current evaluate command, without rerunning the model"
     )
