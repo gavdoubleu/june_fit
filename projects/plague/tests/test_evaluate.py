@@ -414,6 +414,28 @@ def test_fixture_rates_are_simulated_counts_over_population(tmp_path):
     assert 0 < diagnostics["simulated_mortality_rate"] <= diagnostics["simulated_morbidity_rate"] <= 1
 
 
+def test_run_without_deaths_scores_every_priest_death_on_background(tmp_path, trial_copy):
+    # JUNE2 writes an event dataset only if some rank recorded such an event: no deaths, no /events/deaths.
+    with h5py.File(trial_copy / "run" / "simulation_events.h5", "a") as events:
+        del events["events/deaths"]
+    exit_code, result = run_evaluator(trial_copy, tmp_path / "result.json")
+    assert exit_code == 0 and result["status"] == "ok" and math.isfinite(result["loss"])
+    diagnostics = result["diagnostics"]
+    assert diagnostics["simulated_deaths"] == 0 and diagnostics["simulated_mortality_rate"] == 0
+    assert diagnostics["priest_death_regions_without_deaths"] == diagnostics["priest_death_regions"]
+    assert diagnostics["priest_deaths_at_floor"] == diagnostics["priest_deaths_scored"]
+    _, with_deaths = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "with_deaths.json")
+    assert result["loss"] > with_deaths["loss"]
+
+
+def test_run_without_infections_or_deaths_is_scored(tmp_path, trial_copy):
+    with h5py.File(trial_copy / "run" / "simulation_events.h5", "a") as events:
+        del events["events/deaths"], events["events/infections"]
+    exit_code, result = run_evaluator(trial_copy, tmp_path / "result.json")
+    assert exit_code == 0 and result["status"] == "ok" and math.isfinite(result["loss"])
+    assert result["diagnostics"]["ever_infected"] == 0 and result["diagnostics"]["simulated_deaths"] == 0
+
+
 def test_rate_settings_reach_the_loss(tmp_path):
     _, result = run_evaluator(
         FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json",
@@ -456,10 +478,16 @@ def test_truncated_output_fails(tmp_path, trial_copy):
     assert_failed(*run_evaluator(trial_copy, tmp_path / "result.json"), "HDF5")
 
 
-def test_output_missing_a_dataset_fails(tmp_path, trial_copy):
+def test_output_missing_a_lookup_fails(tmp_path, trial_copy):
     with h5py.File(trial_copy / "run" / "simulation_events.h5", "a") as events:
-        del events["events/infections"]
-    assert_failed(*run_evaluator(trial_copy, tmp_path / "result.json"), "events/infections")
+        del events["lookups/people"]
+    assert_failed(*run_evaluator(trial_copy, tmp_path / "result.json"), "lookups/people")
+
+
+def test_output_missing_the_events_group_fails(tmp_path, trial_copy):
+    with h5py.File(trial_copy / "run" / "simulation_events.h5", "a") as events:
+        del events["events"]
+    assert_failed(*run_evaluator(trial_copy, tmp_path / "result.json"), "/events")
 
 
 def test_death_of_unknown_person_fails(tmp_path, trial_copy):

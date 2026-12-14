@@ -99,6 +99,17 @@ def read_fields(events, path, fields):
         raise OutputError(f"{EVENTS_FILE}: cannot read {fields} from /{path} ({error})") from None
 
 
+def read_event_fields(events, name, fields):
+    """Fields of /events/<name>; no rows if the dataset is absent, as JUNE2 writes one only when some rank
+    recorded such an event. A file without the /events group is malformed."""
+    if "events" not in events:
+        raise OutputError(f"{EVENTS_FILE}: no /events group")
+    if name not in events["events"]:
+        dtype = np.dtype([(field, np.float64 if field == "time" else np.int64) for field in fields])
+        return np.empty(0, dtype=dtype)
+    return read_fields(events, f"events/{name}", fields)
+
+
 def home_geo_unit_ids(person_ids, people):
     """Home geo unit id of each person, from /lookups/people (not is_dead or death_time: stale, E 11)."""
     if person_ids.size == 0:
@@ -134,8 +145,8 @@ def read_events(run_dir):
     except OSError as error:
         raise OutputError(f"{events_path}: not a readable HDF5 file ({error})") from None
     with events:
-        deaths = read_fields(events, "events/deaths", ["person_id", "time"])
-        infected_ids = read_fields(events, "events/infections", ["person_id"])
+        deaths = read_event_fields(events, "deaths", ["person_id", "time"])
+        infected_ids = read_event_fields(events, "infections", ["person_id"])
         people = read_fields(events, "lookups/people", ["person_id", "geo_unit_id"])
         population = read_fields(events, "lookups/population_summary", ["person_id"]).size
     if population == 0:
