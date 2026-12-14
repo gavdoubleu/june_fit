@@ -1,7 +1,8 @@
 # Plague fit of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin, scored on Priest deaths and Court rolls.
 # Differs from ../fit.yaml only in run_vars, trial_root, execution, minimiser, the OMP_NUM_THREADS prefix on run,
 # and ../ on the project-relative paths. Decided in issue 69; launch steps in README.md here.
-# Model pins: JUNE2 sticky-venues-port a5fe82d; rats master 86135d4 (plugin-round-down 8ee6d75 + MPI plugin),
+# JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 02:50: coordinated-encounters-plan 51520aa).
+# Rats pin: master 86135d4 (plugin-round-down 8ee6d75 + MPI plugin),
 # built against the same HDF5 and yaml-cpp as disease_sim. See ../smoke/ncc/README.md.
 name: plague_lay_subsidies
 templates: ../templates
