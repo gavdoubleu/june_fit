@@ -15,9 +15,9 @@ trial_root: /home3/klcn31/Work/plague_fit_check/trials
 
 params:
   animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.03}
-  respiratory_transmissibility: {bounds: [3.0e-3, 0.3], scale: log, initial: 0.035}
-  rat_to_human_transmissibility: {bounds: [0.15, 15.0], scale: log, initial: 4.0}
-  human_to_rat_deposition: {bounds: [5.0e-3, 5.0], scale: log, initial: 0.4}
+  respiratory_transmissibility: {bounds: [3.0e-4, 0.3], scale: log, initial: 0.035}
+  rat_to_human_transmissibility: {bounds: [0.015, 15.0], scale: log, initial: 4.0}
+  human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 0.4}
 
 run_vars:
   disease_sim: /home3/klcn31/Work/JUNE2/JUNE2/build/disease_sim
