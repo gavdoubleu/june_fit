@@ -65,7 +65,7 @@ The minimiser's memory of past **Trials**, used only to propose new ones; rebuil
 _Avoid_: trial database, fit history
 
 **Seeded Trial**:
-A complete **Trial** of an earlier **Study**, with the current spec hash and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
+A complete **Trial** of an earlier **Study**, with the current spec hash (or that of a `--seed-from` spec differing only in bounds, if within the current bounds) and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
 _Avoid_: warm start, prior Trial
 
 **Infrastructure failure**:

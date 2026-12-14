@@ -286,14 +286,17 @@ class FitLoop:
         return None
 
 
-def run_fit(spec: FitSpec, report: Callable[[str], None] = print, new_study: bool = False) -> FitSummary:
-    """Resume the current Study (or start the first); with new_study, start a new seeded Study first."""
+def run_fit(
+    spec: FitSpec, report: Callable[[str], None] = print, new_study: bool = False, seed_from: FitSpec | None = None
+) -> FitSummary:
+    """Resume the current Study (or start the first); with new_study, start a new seeded Study first,
+    also seeded from seed_from's Trials if given (see TrialLedger.open_new_study)."""
     if spec.minimiser.n_trials is None:
         raise FitLoopError("minimiser.n_trials must be set to run a fit")
     if spec.execution.slurm is not None:
         report(f"sbatch flags: {shlex.join(sbatch_flags(spec.execution.slurm))}")
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
-        ledger = TrialLedger.open_new_study(spec, store, report) if new_study else TrialLedger.open(spec, store)
+        ledger = TrialLedger.open_new_study(spec, store, report, seed_from) if new_study else TrialLedger.open(spec, store)
         interrupted = Interrupt()
         backend = make_backend(
             spec.execution, spec.paths.trial_root, ledger.reads.fit_token().created_at, interrupted.wait, report

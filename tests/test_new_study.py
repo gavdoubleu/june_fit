@@ -167,3 +167,59 @@ def test_new_study_is_refused_while_trials_are_still_running(tmp_path, capsys):
     assert "still running" in error and "resume" in error
     assert {trial.study_name for trial in trials_of(fit_path)} == {"toy"}
     time.sleep(2.0)  # let the detached jobs finish before tmp_path is removed
+
+
+def copy_spec(fit_path, name):
+    """A copy of fit.yaml beside it, so its relative paths resolve the same."""
+    copy = fit_path.parent / name
+    copy.write_text(fit_path.read_text())
+    return copy
+
+
+def test_seed_from_an_earlier_spec_that_differs_only_in_bounds_seeds_its_trials(rescored_fit, capsys):
+    fit_path = rescored_fit
+    old_spec = copy_spec(fit_path, "fit_old.yaml")
+    old_trials = trials_of(fit_path)
+    edit_fit(fit_path, lambda fit: fit["params"]["x"].update(bounds=[-1.0, 2.0]))
+
+    assert main(["fit", str(fit_path), "--new-study", "--seed-from", str(old_spec)]) == 0
+
+    assert "seeded 3 Trial(s)" in capsys.readouterr().out
+    new_study = load_study(fit_path, "toy-2")
+    assert [seed.params for seed in new_study.trials[:3]] == [trial.params for trial in old_trials]
+    assert [seed.value for seed in new_study.trials[:3]] == pytest.approx(
+        [expected_new_loss(trial.params) for trial in old_trials]
+    )
+    assert new_study.trials[3].distributions["x"].low == -1.0, "the new Study samples in the new bounds"
+    assert len(new_study.trials) == 3 + 2
+
+
+def test_seed_from_skips_trials_outside_the_new_bounds(rescored_fit, capsys):
+    fit_path = rescored_fit
+    old_spec = copy_spec(fit_path, "fit_old.yaml")
+    outside = [trial for trial in trials_of(fit_path) if not 0.0 <= trial.params["k"] <= 1]
+    assert outside, "the fixture needs a Trial with k > 1"
+    edit_fit(fit_path, lambda fit: fit["params"]["k"].update(bounds=[0, 1], initial=1))
+
+    assert main(["fit", str(fit_path), "--new-study", "--seed-from", str(old_spec)]) == 0
+
+    output = capsys.readouterr().out
+    assert f"seeded {3 - len(outside)} Trial(s)" in output
+    assert f"not seeded: {len(outside)} outside the current bounds" in output
+
+
+def test_seed_from_a_spec_that_differs_in_more_than_bounds_is_refused(rescored_fit, capsys):
+    fit_path = rescored_fit
+    old_spec = copy_spec(fit_path, "fit_old.yaml")
+    edit_fit(fit_path, lambda fit: fit.update(run=fit["run"] + " --verbose"))
+
+    assert main(["fit", str(fit_path), "--new-study", "--seed-from", str(old_spec)]) == 1
+
+    error = capsys.readouterr().err
+    assert "--seed-from" in error and "more than parameter bounds" in error
+    assert {trial.study_name for trial in trials_of(fit_path)} == {"toy"}, "no new Study is started"
+
+
+def test_seed_from_without_new_study_is_a_usage_error(rescored_fit):
+    with pytest.raises(SystemExit):
+        main(["fit", str(rescored_fit), "--seed-from", str(rescored_fit)])

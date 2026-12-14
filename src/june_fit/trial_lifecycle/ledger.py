@@ -26,6 +26,10 @@ class TrialsStillRunning(TrialStoreError):
     """A new Study was asked for while the current one still has Trials rendered or submitted."""
 
 
+class SeedSpecMismatch(TrialStoreError):
+    """--seed-from named a spec that differs from the current one in more than parameter bounds."""
+
+
 class TrialLedger:
     def __init__(self, store: TrialStore, study: minimiser.Minimiser, study_name: str, spec_hash: str):
         self._store = store
@@ -42,9 +46,13 @@ class TrialLedger:
         return cls(store, minimiser.Minimiser(spec, study_name), study_name, spec_hash)
 
     @classmethod
-    def open_new_study(cls, spec: FitSpec, store: TrialStore, report: Callable[[str], None]) -> TrialLedger:
+    def open_new_study(
+        cls, spec: FitSpec, store: TrialStore, report: Callable[[str], None], seed_from: FitSpec | None = None
+    ) -> TrialLedger:
         """Start a new Study seeded with this spec's complete Trials scored by its Evaluator; it becomes current.
 
+        seed_from, an earlier spec that differs from spec only in parameter bounds, also seeds its Trials;
+        any Trial outside spec's bounds is not seeded. Refused if seed_from differs in more than bounds.
         With no Study yet, the first is opened as by open. Refused while any Trial is still running.
         The studies row is written last: a crash before it leaves the old Study current, and the
         half-made Optuna study is discarded on the next try.
@@ -58,23 +66,35 @@ class TrialLedger:
                 "to collect them before starting a new Study"
             )
         spec_hash = spec.spec_hash()
+        seeding_hashes = {spec_hash}
+        if seed_from is not None:
+            if seed_from.spec_hash_without_bounds() != spec.spec_hash_without_bounds():
+                raise SeedSpecMismatch(
+                    f"--seed-from {seed_from.path} differs from {spec.path} in more than parameter bounds "
+                    "(parameter names, scale or type, templates, render_glob, run, run_vars, seed or seed_policy), "
+                    "so its Trials' losses do not carry over"
+                )
+            seeding_hashes.add(seed_from.spec_hash())
         evaluator_id = Evaluator.of(spec).id
         study_name = next_study_name(spec.name, store.study_names())
         losses = store.scored_by(evaluator_id)
         complete = [trial for trial in store.trials() if trial.state == "complete"]
-        this_spec = [trial for trial in complete if trial.spec_hash == spec_hash]
-        seeds = [(trial.params, losses[trial.id]) for trial in this_spec if trial.id in losses]
+        this_spec = [trial for trial in complete if trial.spec_hash in seeding_hashes]
+        in_bounds = [trial for trial in this_spec if spec.contains(trial.params)]
+        seeds = [(trial.params, losses[trial.id]) for trial in in_bounds if trial.id in losses]
         if minimiser.discard_study(spec, study_name):
             report(f"new Study: discarded '{study_name}', left half-made by an earlier crash")
         study = minimiser.Minimiser(spec, study_name)
         study.seed(seeds)
         store.add_study(study_name, spec_hash)
         other_spec = len(complete) - len(this_spec)
+        outside = len(this_spec) - len(in_bounds)
         report(
             f"new Study '{study_name}': seeded {len(seeds)} Trial(s) scored by evaluator {evaluator_id}"
             + (f"; not seeded: {other_spec} with another spec hash" if other_spec else "")
+            + (f"; not seeded: {outside} outside the current bounds" if outside else "")
         )
-        if unscored := len(this_spec) - len(seeds):
+        if unscored := len(in_bounds) - len(seeds):
             report(
                 f"new Study: {unscored} complete Trial(s) with this spec are unscored by evaluator {evaluator_id}; "
                 "run rescore first to seed them"

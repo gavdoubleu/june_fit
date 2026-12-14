@@ -149,9 +149,24 @@ class FitSpec:
         run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator, cleanup or model
         version: cleanup changes what a Trial keeps, not its loss (ADR-0003).
         """
+        return self._problem_hash(with_bounds=True)
+
+    def spec_hash_without_bounds(self) -> str:
+        """As spec_hash, without parameter bounds: equal for two specs whose Trials compute the same loss
+        for the same params, so one's Trials can seed a Study of the other (fit --new-study --seed-from).
+        """
+        return self._problem_hash(with_bounds=False)
+
+    def contains(self, params: dict[str, Any]) -> bool:
+        """Whether params name exactly this spec's Fit parameters, each within its bounds."""
+        return set(params) == set(self.parameters) and all(
+            parameter.lower <= params[name] <= parameter.upper for name, parameter in self.parameters.items()
+        )
+
+    def _problem_hash(self, with_bounds: bool) -> str:
         problem = {
             "params": {
-                name: [parameter.lower, parameter.upper, parameter.scale, parameter.type]
+                name: ([parameter.lower, parameter.upper] if with_bounds else []) + [parameter.scale, parameter.type]
                 for name, parameter in sorted(self.parameters.items())
             },
             "render_glob": list(self.render_glob),

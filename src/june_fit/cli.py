@@ -64,8 +64,11 @@ def render(arguments: argparse.Namespace) -> int:
 
 def fit(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
+    if arguments.seed_from is not None and not arguments.new_study:
+        build_parser().error("--seed-from needs --new-study")
+    seed_from = None if arguments.seed_from is None else fit_spec.load(arguments.seed_from)
     try:
-        summary = fit_loop.run_fit(spec, new_study=arguments.new_study)
+        summary = fit_loop.run_fit(spec, new_study=arguments.new_study, seed_from=seed_from)
     except fit_loop.Detached as detached:
         print(f"june-fit fit: {detached}", file=sys.stderr)
         return 130
@@ -195,6 +198,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--new-study",
         action="store_true",
         help="start a new Study, seeded with this spec's complete Trials scored by the current evaluator",
+    )
+    fit_parser.add_argument(
+        "--seed-from",
+        type=Path,
+        metavar="EARLIER_FIT_YAML",
+        help="with --new-study: also seed the Trials of this earlier spec, which may differ only in parameter "
+        "bounds; Trials outside the current bounds are not seeded",
     )
     fit_parser.set_defaults(handler=fit)
     status_parser = subcommands.add_parser(
