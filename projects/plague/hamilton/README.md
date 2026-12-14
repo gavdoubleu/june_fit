@@ -1,8 +1,10 @@
 # Plague fit on Hamilton
 
-Hamilton runs the Seed-offset Fit (see `../CONTEXT.md`, Seed offset; described in `../ncc/README.md`, Seed-offset fit). NCC's copy was never started; this is a fresh Study with its own Trial database.
+Hamilton runs the Seed-offset Fit (see `../CONTEXT.md`, Seed offset; described in `../ncc/README.md`, Seed-offset fit) and the Anthroponotic Fit (see `../CONTEXT.md`, Anthroponotic fit; `../ncc/README.md`, Anthroponotic fit). NCC's copies are not started; each is a fresh Study here with its own Trial database.
 
 `fit_seed_offset.yaml` is the Fit; `fit_seed_offset_check.yaml` is the same spec with one Trial (initial values, so `seed_offset` 0) and its own `trial_root`, used to check Render → Run → Evaluate → Cleanup end to end before the launch. Both differ from `../ncc/`'s files only in `run_vars`, `trial_root`, `execution` and the `run` line's `mpiexec`. Templates are the shared `../templates_seed_offset/`.
+
+`fit_anthroponotic.yaml` is `fit_seed_offset.yaml` with `rat_to_human_transmissibility` and `human_to_rat_deposition` fixed at 0 as run_vars, the same templates and Evaluator. It differs from `../ncc/fit_anthroponotic.yaml` in the same four places, and in the upper bounds of `animal_bite_transmissibility` and `respiratory_transmissibility`: 1.0 each, not 0.15 and 0.3. It has no Hamilton check spec: NCC's check Trial (job 1226459) showed the epidemic takes off between people alone and nothing is infected through `rat_flea_bite`, and the Seed-offset Fit has run the Hamilton pipeline. Its first Trial is at the initial values (`seed_offset` 0), as that check was: once it is scored, check its `rat_flea_bite` infections are 0.
 
 ## Launch
 
@@ -14,9 +16,17 @@ tmux new -d -s plague-seed-offset-check "OMP_NUM_THREADS=1 ../../../.venv/bin/ju
 tmux new -d -s plague-seed-offset "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_fitter.log"
 ```
 
+The Anthroponotic Fit, no check first:
+
+```bash
+tmux new -d -s plague-anthroponotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_fitter.log"
+```
+
 Re-running a launch command resumes the same Study.
 
 ## Watch
+
+The same commands with `fit_anthroponotic.yaml` (and its own log and landscape file) for the Anthroponotic Fit.
 
 ```bash
 ../../../.venv/bin/june-fit status fit_seed_offset.yaml
@@ -52,11 +62,11 @@ The `june2` micromamba env, `/nobackup/klcn31/micromamba/envs/june2`: its `c++`/
 
 ## Storage
 
-Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset` and `/nobackup/klcn31/plague_fit_check/trials_seed_offset` (`/home` is NFS).
+Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset`, `/nobackup/klcn31/plague_fit_check/trials_seed_offset` and `/nobackup/klcn31/plague_fit/trials_anthroponotic` (`/home` is NFS).
 
 ## SLURM
 
-Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time), 16 Trials at once. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
+Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time); 16 Trials at once for the Seed-offset Fit and 32 for the Anthroponotic Fit, 384 cores in all. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
 
 Check Trial (2026-12-14, job 19745552 on cn043, initial values so `seed_offset` 0): Render → Run → Evaluate → Cleanup all exited 0, loss 258922. The 200 seeded people were infected on day 0 and the epidemic took off: 2.59M ever infected and 2.00M deaths of 3.37M (morbidity 0.77, mortality 0.59), peaking at 217k active infections. Wall time was 65 min for 638 days, about 6 s/day; the pace barely changed between the seed and the peak. Each rank used about 2.1 GB, and the job's MaxRSS was 21 GB of the 32G. `run/` reached 1.3 GB by day 188; Cleanup left 17 MB.
 

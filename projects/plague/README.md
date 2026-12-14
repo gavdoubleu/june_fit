@@ -9,7 +9,7 @@ Fits four transmission params of JUNE2 + rats plugin to Priest deaths and Court 
 | `fit.yaml` | Fit spec: params, machine paths (`run_vars`), run and evaluate commands. Moving machine: edit `run_vars` only |
 | `templates/` | JUNE2 + rats configs, rendered per Trial |
 | `ncc/` | NCC Fit specs and launch steps: the main Fit (Studies 1–2) and the Zoonotic Fit |
-| `hamilton/` | Hamilton Fit spec and launch steps: the Seed-offset Fit, with its build record and input sha256s |
+| `hamilton/` | Hamilton Fit specs and launch steps: the Seed-offset and Anthroponotic Fits, with their build record and input sha256s |
 | `evaluate.py` | Evaluator. Single file on purpose: Evaluator id hashes command + this file |
 | `cleanup.py` | Cleanup: writes `run/trial_summary.h5`, deletes `run/simulation_events.h5` (not in the Evaluator id) |
 | `data/*-targets.csv`, `target-regions.csv` | Targets, matched to the world by `match_targets.py` |
