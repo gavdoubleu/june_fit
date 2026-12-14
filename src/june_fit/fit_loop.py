@@ -2,8 +2,8 @@
 
 TrialLifecycle starts, polls and recovers each Trial; FitLoop decides when to poll the running
 ones and stops on a budget or a fatal failure. Budgets count the current Study's Trials only. The
-Study's first Trial (the smoke run of the initial values) runs alone; once
-one Trial is complete, a slot is refilled as soon as any Trial finishes. A failed Trial is told
+Study's first Trial (the smoke run of the initial values) runs alone, unless
+execution.smoke_run_alone is false; once one Trial is complete, a slot is refilled as soon as any Trial finishes. A failed Trial is told
 FAIL; trial_lifecycle.policy decides whether it is retried, as a new row with the same params
 and retry_of set. A Trial whose configs fail to render for its values is a Model failure with
 no job or trial dir. No Trial is submitted beyond the budget: complete plus running never exceeds
@@ -184,8 +184,14 @@ class FitLoop:
             self.submit_failed(failed.error)
 
     def slots(self) -> int:
-        """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent."""
-        return self.spec.execution.max_concurrent if self.ledger.study_complete_count() else 1
+        """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent.
+
+        With execution.smoke_run_alone false, max_concurrent from the start: a broken setup still stops the
+        fit when the first Trial fails, but the Trials submitted alongside it run to the end first.
+        """
+        execution = self.spec.execution
+        alone = execution.smoke_run_alone and not self.ledger.study_complete_count()
+        return 1 if alone else execution.max_concurrent
 
     def may_submit(self) -> bool:
         return (

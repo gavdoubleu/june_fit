@@ -148,12 +148,13 @@ def make_fit(fit_dir):
         jobs=None,
         render_fails=(),
         interrupt=(),
+        smoke_run_alone=True,
     ) -> Fit:
         minimiser = {"n_trials": n_trials} | ({"max_hours": max_hours} if max_hours else {})
         fit_dir.edit_fit(
             lambda fit: fit.update(
                 minimiser=minimiser,
-                execution={"max_concurrent": max_concurrent, "poll_interval": poll_interval},
+                execution={"max_concurrent": max_concurrent, "poll_interval": poll_interval, "smoke_run_alone": smoke_run_alone},
                 circuit_breaker=circuit_breaker,
             )
         )
@@ -181,6 +182,20 @@ def test_trial_1_runs_alone_then_slots_fill_to_max_concurrent(make_fit):
     fit.run()
     assert fit.backend.running_at_submit[:2] == [1, 1], "nothing is submitted while Trial 1 runs"
     assert max(fit.backend.running_at_submit) == 3
+
+
+def test_without_smoke_run_alone_slots_fill_to_max_concurrent_at_once(make_fit):
+    fit = make_fit(n_trials=6, max_concurrent=3, smoke_run_alone=False, jobs={1: (JobState.SUCCEEDED, 3)})
+    assert fit.run() == FitSummary(complete=6, failed=0)
+    assert fit.backend.running_at_submit[:3] == [1, 2, 3], "Trials 2 and 3 are submitted alongside Trial 1"
+
+
+def test_without_smoke_run_alone_a_failed_first_trial_still_stops_the_fit_and_drains(make_fit):
+    fit = make_fit(n_trials=6, max_concurrent=3, smoke_run_alone=False, jobs={1: (JobState.FAILED, 1), 2: (JobState.SUCCEEDED, 3)})
+    with pytest.raises(FirstTrialFailed):
+        fit.run()
+    assert len(fit.backend.submissions) == 3, "nothing is submitted after the first Trial fails"
+    assert fit.states()[1:] == ["complete", "complete"], "the Trials running alongside it are drained"
 
 
 def test_max_hours_stops_submission_and_drains_running_trials(make_fit):

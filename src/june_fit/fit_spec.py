@@ -78,6 +78,7 @@ class Execution:
     max_concurrent: int = 1
     poll_interval: float = 30.0
     slurm: SlurmSettings | None = None
+    smoke_run_alone: bool = True
 
 
 @dataclass(frozen=True)
@@ -341,24 +342,27 @@ def check_execution(block: Any, label: str = "execution") -> tuple[Execution, li
     """An execution block (or rescore_execution, which has the same schema); problems are named by label."""
     if not isinstance(block, dict):
         return Execution(), [f"{label} must be a mapping"]
-    known = {"backend", "max_concurrent", "poll_interval", "slurm"}
+    known = {"backend", "max_concurrent", "poll_interval", "slurm"} | ({"smoke_run_alone"} if label == "execution" else set())
     problems = [f"{label}: unknown field '{key}'" for key in sorted(set(block) - known)]
     backend = block.get("backend", "local")
     max_concurrent = block.get("max_concurrent", 1)
     poll_interval = block.get("poll_interval", 30.0)
+    smoke_run_alone = block.get("smoke_run_alone", True)
     if backend not in BACKENDS:
         problems.append(f"{label}.backend must be one of {list(BACKENDS)}, got {backend!r}")
     if not (is_integer(max_concurrent) and max_concurrent >= 1):
         problems.append(f"{label}.max_concurrent must be a positive integer, got {max_concurrent!r}")
     if not (is_number(poll_interval) and poll_interval > 0):
         problems.append(f"{label}.poll_interval must be a positive number of seconds, got {poll_interval!r}")
+    if not isinstance(smoke_run_alone, bool):
+        problems.append(f"{label}.smoke_run_alone must be true or false, got {smoke_run_alone!r}")
     slurm = None
     if backend == "slurm":
         slurm, slurm_problems = check_slurm(block.get("slurm") or {}, label)
         problems += slurm_problems
     elif "slurm" in block:
         problems.append(f"{label}.slurm is only allowed when {label}.backend is slurm")
-    return Execution(backend, max_concurrent, poll_interval, slurm), problems
+    return Execution(backend, max_concurrent, poll_interval, slurm, smoke_run_alone), problems
 
 
 def check_slurm(block: Any, label: str = "execution") -> tuple[SlurmSettings | None, list[str]]:

@@ -69,6 +69,7 @@ execution:
   backend: slurm                  # local (default) or slurm
   max_concurrent: 3               # Trials running at once
   poll_interval: 30               # seconds between polls of every running job
+  smoke_run_alone: true           # default; false submits up to max_concurrent from the first Trial
   slurm:                          # only with backend: slurm
     time: "04:00:00"              # required; quote it (YAML reads an unquoted 04:00:00 as a number)
     partition: cpu                # -p
@@ -83,6 +84,8 @@ execution:
 
 On `slurm`, each Trial's `job.sh` is submitted with `sbatch --parsable -o <trial dir stdout> -e <trial dir stderr> -J jf-<name>-<fit token>-<n>` plus the flags above. The settings are passed only as `sbatch` flags, so `job.sh` and the Trial dir are the same on both backends; `fit` and `validate` print the resolved flags. All running jobs are polled with one `sacct` call per `poll_interval`. SLURM's verdict decides time and memory kills (Resource-limit failures) and node failures and preemption (Infrastructure failures); otherwise the job script's exit codes decide, as on `local`. None of these settings are in the spec hash, so you can raise `time` or `mem` and resume.
 
+A Study's first Trial (its smoke run of the initial values) normally runs alone, so a broken setup costs one run. With `smoke_run_alone: false`, `fit` submits up to `max_concurrent` Trials at once from the start. A broken setup still stops the fit when the first Trial fails, but the Trials started alongside it run to the end first. It is not in the spec hash, so you can change it and resume.
+
 Resume works as on `local`. Ctrl-C detaches and exits 130, leaving the SLURM jobs running. A restarted `fit` collects every job it recorded, including any that finished while it was down. A job submitted just before the fitter died, before its id was recorded, is found by its name with `sacct --name`. The fit token in the name means a job of another fit with the same `name` (another `trial_root`, or a wiped database) is never adopted.
 
 Let the run command learn its rank count from SLURM, so `ntasks` is written once:
@@ -93,7 +96,7 @@ run: mpirun -n "${SLURM_NTASKS:-4}" disease_sim --config {config_dir}/simulation
 
 `${SLURM_NTASKS:-4}` is expanded by the job's shell, not by june-fit; the `:-4` is the count used on `local`. Keep `trial_root` and `workdir` on a filesystem every node sees (not `/tmp`). Jobs inherit the fitter's environment (`sbatch` exports it), so run `fit` with the venv that has your evaluator's dependencies activated.
 
-`rescore_execution` takes the same fields as `execution` and, if present, is used by `rescore` in place of it (never merged), e.g. a shorter `time` since rescores only evaluate. `examples/seir/fit_slurm.yaml` is a working NCC configuration with both blocks.
+`rescore_execution` takes the same fields as `execution` except `smoke_run_alone` and, if present, is used by `rescore` in place of it (never merged), e.g. a shorter `time` since rescores only evaluate. `examples/seir/fit_slurm.yaml` is a working NCC configuration with both blocks.
 
 ## Templates
 

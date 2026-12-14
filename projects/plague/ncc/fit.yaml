@@ -64,6 +64,8 @@ execution:
   backend: slurm
   max_concurrent: 32
   poll_interval: 60
+  # The check Trial already ran the setup end to end (13 Dec), so fill all 32 slots at once.
+  smoke_run_alone: false
   slurm:
     partition: cpu
     time: '12:00:00'
