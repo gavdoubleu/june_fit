@@ -64,3 +64,18 @@ tmux new -d -s plague-seed-offset "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit
 ```
 
 Watch with `status`/`best fit_seed_offset.yaml`.
+
+## Anthroponotic fit
+
+`fit_anthroponotic.yaml` is a separate Fit (see `../CONTEXT.md`, Anthroponotic fit): `fit_seed_offset.yaml` with `rat_to_human_transmissibility` and `human_to_rat_deposition` fixed at 0 as run_vars, so plague spreads only between people (respiratory and human-ectoparasite, `animal_bite`). It fits `animal_bite_transmissibility`, `respiratory_transmissibility` and `seed_offset`, at the Seed-offset Fit's bounds and initial values. The rats plugin still runs (about 5% of a Trial), so the model is the Seed-offset Fit's with two numbers set to zero. It uses the Seed-offset Fit's templates (`../templates_seed_offset/`, unchanged) and Evaluator, so its losses compare directly with the Seed-offset and Zoonotic Fits'. Its own Trial database (`~/Work/plague_fit/trials_anthroponotic`).
+
+`fit_anthroponotic_check.yaml` is the same spec with one Trial (seed_offset 0) and its own `trial_root`. It checks that the epidemic takes off between people alone at the initial values. If it dies out, raise the initial values and upper bounds before the fit, as for the Zoonotic fit. It also checks that zero coupling means zero: the rats stay plague-free and nobody is infected through `rat_flea_bite`.
+
+Check first, then the fit, each in its own tmux session and log. max_concurrent is 32, beside the Zoonotic fit's 32: SLURM queues what doesn't fit.
+
+```bash
+tmux new -d -s plague-anthroponotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic_check.yaml 2>&1 | tee ~/Work/plague_anthroponotic_check_fitter.log"
+tmux new -d -s plague-anthroponotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_fitter.log"
+```
+
+Watch with `status`/`best fit_anthroponotic.yaml`.

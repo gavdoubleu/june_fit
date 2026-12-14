@@ -1,0 +1,113 @@
+# One-Trial check of fit_anthroponotic.yaml (initial values, so seed_offset 0), identical but for name, trial_root and n_trials.
+# Checks the epidemic takes off between people alone at the initial values, and that zero coupling means zero: the rats
+# stay plague-free and nobody is infected through rat_flea_bite.
+# Anthroponotic fit (see ../CONTEXT.md) of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin, scored on
+# Priest deaths and Court rolls. The Seed-offset Fit (fit_seed_offset.yaml) with rat_to_human_transmissibility and
+# human_to_rat_deposition fixed at 0 as run_vars (same template placeholders), so plague spreads only between people
+# (respiratory and human-ectoparasite) and the rats, still stepped by the plugin, play no part. Fitted:
+# animal_bite_transmissibility, respiratory_transmissibility and seed_offset, at the Seed-offset Fit's bounds and
+# initial values. Same templates (../templates_seed_offset/: 200 exposed at Weymouth S006617 on 1348-06-01 08:00 +
+# seed_offset), rats starting plague-free on their seasonal orbit for 1 June, and the same Evaluator (no Day-0 shift,
+# Data cut-off 1350-02-28), so its losses compare directly with the Seed-offset and Zoonotic Fits'.
+# The run still starts on 1348-06-01 and ends on 1350-03-01. Its own Fit and Trial database.
+# fit.yaml's header, kept for the shared settings:
+# Plague fit of the Medieval lay-subsidies world on NCC: JUNE2 + rats plugin, scored on Priest deaths and Court rolls.
+# Differs from ../fit.yaml only in run_vars, trial_root, execution, minimiser, the OMP_NUM_THREADS prefix on run,
+# and ../ on the project-relative paths. Decided in issue 69; launch steps in README.md here.
+# JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 02:50: coordinated-encounters-plan 51520aa).
+# Rats pin: master e0487ee (86135d4's MPI plugin + Rat seed and Burn-in),
+# built against the same HDF5 and yaml-cpp as disease_sim. See ../smoke/ncc/README.md.
+name: plague_anthroponotic_check
+# The Seed-offset Fit's templates, unchanged: the human seed on day seed_offset
+templates: ../templates_seed_offset
+render_glob: ["*.yaml", "bulk_seeds_plague.csv"]
+seed: 1348
+seed_policy: per_trial
+# Outside the git checkout. /home3 is NFS with ~10x transparent compression and no scratch filesystem exists.
+# ~1.2 GB apparent per running Trial, ~15 MB after Cleanup; failed Trials keep full output.
+# trials_8rank/ holds fit.yaml's Trial database; this Fit has its own.
+trial_root: /home3/klcn31/Work/plague_fit_check/trials_anthroponotic
+
+params:
+  animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.03}
+  respiratory_transmissibility: {bounds: [3.0e-4, 0.3], scale: log, initial: 0.035}
+  # Days after 1348-06-01 of the human seed at Weymouth (bulk_seeds_plague.csv); 0 is day 0 of the run, at 08:00
+  seed_offset: {bounds: [0, 150], type: int, initial: 0}
+
+run_vars:
+  # Anthroponotic fit: no Rat-flea coupling either way. Fit parameters in fit.yaml; here fixed, filling the same
+  # template placeholders.
+  rat_to_human_transmissibility: 0.0
+  human_to_rat_deposition: 0.0
+  # Built with -DENABLE_PROFILING=OFF (no cpu_profile.prof per Trial); build/ keeps the profiling build for smoke runs
+  disease_sim: /home3/klcn31/Work/JUNE2/JUNE2/build-noprof/disease_sim
+  # World 13 Dec build, sha256 77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2
+  world: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5
+  calendar_events: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/calendar_events.csv
+  calendar_catchment_rules: /home3/klcn31/Work/MAY/MAY/output/Medieval_lay_subsidies/calendar_event_catchment_rules.csv
+  domain_decomposition_dir: /home3/klcn31/Work/JUNE2/JUNE2/data/domain_decomposition/plague
+  # Rat graph and initial state: a pair, see ../data/rat-network/README.md for sha256s
+  rat_graph: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/rat_network_sparse_lay_subsidies.h5
+  # Seasonal disease-free state for 1 June: the plague-free state run 4 years by Rats burn_in with the ode_params,
+  # phases, dt and round-down of templates_seed_offset/rats_plugin.yaml; changing any of them needs a new Burn-in
+  rat_initial_state: /home3/klcn31/Work/JUNE2/JUNE2/data/data_plague/initial_state_sparse_lay_subsidies_seasonal.h5
+  # Rats e0487ee with -DPLAGUE_RATS_MPI=ON, rebuilt (make -B) 14 Dec on cpu7 against system HDF5 1.10, ~/.local yaml-cpp 0.6
+  # and system OpenMPI (as disease_sim). build-round-down/ is the one-rank build of 8ee6d75.
+  rats_plugin_so: /home3/klcn31/Work/Rats/Rats/Simulation/cpp/build-mpi/libplague_rats_june_plugin.so
+  # Interpreter for evaluate.py: needs numpy, scipy, h5py, pyyaml and june_fit
+  evaluator_python: /home3/klcn31/Work/JUNE2/june_fit/june_fit/.venv/bin/python
+  data_dir: ../data
+
+# 8 MPI ranks, one thread each (JUNE2 has no OpenMP of its own). Every rank steps the whole rat network and
+# the plugin keeps the copies bit-identical (Rats README, "Running the JUNE2 plugin over several MPI ranks").
+# N = 8 chosen without scaling runs: the rats (~1.3 s/day) don't split, the human side (~27 s/day) does, and
+# County partitioning has only 43 counties. Check s/day in the first Trials' logs. Changing N changes the
+# spec hash: start a new Study.
+run: >-
+  OMP_NUM_THREADS=1 mpiexec -n 8 {disease_sim} --world {world} --config {config_dir}/simulation.yaml
+  --runs-dir {trial_dir} --run-id run --seed {seed}
+
+# Every scoring setting as a flag, at the decided values (docs/cost-method.md, project PRD US 11),
+# so changing one changes the Evaluator id. Kernel values: data/lag-kernel-parameters.json.
+# No Day-0 shift (seed_offset is fitted instead); the run start is fixed, so every Trial is scored on the same window.
+evaluate: >-
+  {evaluator_python} ../evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path} --run-id run
+  --share-priest-deaths 0.5 --share-court-rolls 0.5 --share-mortality-rate 0 --share-morbidity-rate 0
+  --background-floor 0.01
+  --institution-kernel-sigma 0.935 --institution-kernel-scale 23.05
+  --presentation-kernel-sigma 1.819 --presentation-kernel-scale 5.0
+  --death-kernel-sd 1.0
+  --tenant-fraction 0.2 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --mortality-target 0.5 --mortality-sd 0.1 --morbidity-target 0.7 --morbidity-sd 0.1
+  --shift-min 0 --shift-max 0 --data-cut-off 1350-02-28
+
+# After a scored Trial: keep run/trial_summary.h5 and delete run/simulation_events.h5. Issue 71.
+cleanup: >-
+  {evaluator_python} ../cleanup.py --trial-dir {trial_dir} --run-id run
+
+# 8 ranks per Trial. One-rank check Trial (13 Dec, initial params, epidemic did not take off): ~4.7 h, 8.9 GB peak RSS;
+# Study 1 at 8 ranks (14 Dec, 300 Trials): 25-56 min, median 40. Memory: each rank also holds the whole rat model
+# (~0.6 GB), so 32G per Trial. 2 h is ~2x the longest Trial, room for bigger epidemics in the widened bounds.
+# 14 Dec: ~340 cpu cores idle on cpu7-10, so 32 Trials x 8 cores = 256.
+execution:
+  backend: slurm
+  max_concurrent: 32
+  poll_interval: 60
+  # Fill all slots from the first Trial; a failed first Trial still stops submission.
+  smoke_run_alone: false
+  slurm:
+    partition: cpu
+    time: '02:00:00'
+    # One node: mpiexec (system OpenMPI) cannot start its daemon on a second node, so a Trial split over
+    # two nodes fails in 1 s (14 Dec, jobs 1225385-96: "ORTE daemon has unexpectedly failed").
+    nodes: 1
+    ntasks: 8
+    cpus_per_task: 1
+    mem: 32G
+
+# n_trials is the stopping rule and counts only the current Study's own Trials, not seeds; max_hours a backstop
+# (per fitter run). fit.yaml's Study 1: 300 Trials in 6.6 h. 300 here too: one more dimension.
+minimiser:
+  sampler: GPSampler
+  n_trials: 1
+  max_hours: 96

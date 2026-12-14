@@ -48,6 +48,10 @@ _Avoid_: rat model, vector plugin
 A plague **Fit** with human-to-human transmission (respiratory and human-ectoparasite) fixed at zero, so humans are infected only by rat fleas; infected humans still deposit plague into the rats. Plague enters only through a **Rat seed**, on a fitted **Rat seed day**; there is no human seed. Otherwise the same model as the main plague **Fit**, scored like a **Fit** with a **Seed offset**: no **Day-0 shift**.
 _Avoid_: rat-only fit, no-H2H study (it is a **Fit**, not a **Study**)
 
+**Anthroponotic fit**:
+A plague **Fit** with the **Rat-flea coupling** fixed at zero both ways, so plague spreads only between people (respiratory and human-ectoparasite) and the rats play no part. Plague enters as infected people at Weymouth on a fitted **Seed offset**; a **Rat seed** could not reach people. Otherwise the same model as the main plague **Fit**, scored like a **Fit** with a **Seed offset**: no **Day-0 shift**. The counterpart of the **Zoonotic fit**; the **Seed offset** **Fit** allows both routes.
+_Avoid_: human-only fit, no-rat study (it is a **Fit**, not a **Study**)
+
 **Rat node**:
 One place in the rat/flea network of the **Rat-flea coupling**, holding at most one venue of the **Medieval world**; nodes with no venue (open land) reach people only through dispersal to neighbouring nodes. However a run is split across cores, there is one rat network, and each **Rat node** with a venue is coupled to the people at that venue.
 _Avoid_: cell, rat patch, compartmental node (JUNE2's code name)
