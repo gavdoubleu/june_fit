@@ -13,7 +13,7 @@
 # fit.yaml's header, kept for the shared settings:
 # Differs from ../fit.yaml only in run_vars, trial_root, execution, minimiser, the OMP_NUM_THREADS prefix on run,
 # and ../ on the project-relative paths. Decided in issue 69; launch steps in README.md here.
-# JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 02:50: coordinated-encounters-plan 51520aa).
+# JUNE2 is not pinned: Trials run whatever build-noprof/ holds (14 Dec 21:31: coordinated-encounters-plan 0072654).
 # Rats pin: master e0487ee (86135d4's MPI plugin + Rat seed and Burn-in),
 # built against the same HDF5 and yaml-cpp as disease_sim. See ../smoke/ncc/README.md.
 name: plague_zoonotic
@@ -26,16 +26,20 @@ seed_policy: per_trial
 # Outside the git checkout. /home3 is NFS with ~10x transparent compression and no scratch filesystem exists.
 # ~1.2 GB apparent per running Trial, ~15 MB after Cleanup; failed Trials keep full output.
 # trials_8rank/ holds fit.yaml's Trial database; this Fit has its own.
-trial_root: /home3/klcn31/Work/plague_fit/trials_zoonotic
+# trials_zoonotic (Studies 1-2) ran JUNE2 51520aa, whose partitioner dropped 5 counties (203,552 people);
+# this root starts clean on 0072654, which simulates all 43.
+trial_root: /home3/klcn31/Work/plague_fit/trials_zoonotic_43
 
 params:
   # Initial values x10 fit.yaml's (14 Dec): at 4.0/0.4 the check Trial infected 1,619 people and died out by
   # November. rat_to_human upper bound raised a decade (15 -> 150) to hold 40.
-  rat_to_human_transmissibility: {bounds: [0.015, 150.0], scale: log, initial: 40.0}
-  human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 4.0}
+  # Study 2: upper bounds raised (rat_to_human 150 -> 250, human_to_rat_deposition 50 -> 500, rat_seed_day
+  # 150 -> 200), as Study 1's best Trials sat on them. Study 1's spec: fit_zoonotic_study1.yaml.
+  rat_to_human_transmissibility: {bounds: [0.015, 250.0], scale: log, initial: 40.0}
+  human_to_rat_deposition: {bounds: [5.0e-4, 500.0], scale: log, initial: 4.0}
   # Days after 1348-06-01 of the Rat seed (templates_zoonotic/rats_plugin.yaml, rat_seed.day); 0 is the run start.
-  # Same range as the Seed-offset Fit's seed_offset: 1 June to 29 October 1348.
-  rat_seed_day: {bounds: [0, 150], type: int, initial: 0}
+  # 1 June to 18 December 1348 (Study 1: to day 150, 29 October, the Seed-offset Fit's seed_offset range).
+  rat_seed_day: {bounds: [0, 200], type: int, initial: 0}
 
 run_vars:
   # Zoonotic fit: no human-to-human transmission. Fit parameters in fit.yaml; here fixed, filling the same

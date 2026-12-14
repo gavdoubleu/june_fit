@@ -37,18 +37,26 @@ After that, the plain launch command resumes Study 2. Don't repeat `--new-study`
 
 ## Zoonotic fit
 
-`fit_zoonotic.yaml` is a separate Fit (see `../CONTEXT.md`, Zoonotic fit): `fit.yaml` with `animal_bite_transmissibility` and `respiratory_transmissibility` fixed at 0 as run_vars, so humans catch plague only from rat fleas. It fits `rat_to_human_transmissibility`, `human_to_rat_deposition` and `rat_seed_day`. There is no human seed: plague enters through a Rat seed on day `rat_seed_day` (0–150 after 1348-06-01) at Weymouth node 360638 and its 3 nearest graph neighbours (10 infected rats, 1 hosted and 10 free infectious fleas at each; `../data/rat-network/README.md`, Zoonotic Rat seed). The rats start on the seasonal disease-free state (`initial_state_sparse_lay_subsidies_seasonal.h5`). It uses the Seed-offset Fit's Evaluator (no Day-0 shift, scored up to 1350-02-28), so its losses compare directly with that Fit's, not with `fit.yaml`'s. It needs the Rats MPI plugin from `e0487ee` or later (the `rat_seed:` block).
+`fit_zoonotic.yaml` is a separate Fit (see `../CONTEXT.md`, Zoonotic fit): `fit.yaml` with `animal_bite_transmissibility` and `respiratory_transmissibility` fixed at 0 as run_vars, so humans catch plague only from rat fleas. It fits `rat_to_human_transmissibility`, `human_to_rat_deposition` and `rat_seed_day`. There is no human seed: plague enters through a Rat seed on day `rat_seed_day` (0–200 after 1348-06-01) at Weymouth node 360638 and its 3 nearest graph neighbours (10 infected rats, 1 hosted and 10 free infectious fleas at each; `../data/rat-network/README.md`, Zoonotic Rat seed). The rats start on the seasonal disease-free state (`initial_state_sparse_lay_subsidies_seasonal.h5`). It uses the Seed-offset Fit's Evaluator (no Day-0 shift, scored up to 1350-02-28), so its losses compare directly with that Fit's, not with `fit.yaml`'s. It needs the Rats MPI plugin from `e0487ee` or later (the `rat_seed:` block).
 
-Its templates are `../templates_zoonotic/`: symlinks to `../templates/`, except `rats_plugin.yaml` (with the `rat_seed:` block) and `infection_seeds.yaml` (no `bulk_csv`, so no human seed). Its own Trial database (`~/Work/plague_fit/trials_zoonotic`); nothing it does touches `fit.yaml`'s. `fit_zoonotic_check.yaml` is the same spec with one Trial (`rat_seed_day` 0) and its own `trial_root`. That root holds a Trial of the earlier spec (seeded rats, Day-0 shift), so the check needs `--new-study`.
+Its templates are `../templates_zoonotic/`: symlinks to `../templates/`, except `rats_plugin.yaml` (with the `rat_seed:` block) and `infection_seeds.yaml` (no `bulk_csv`, so no human seed). Its own Trial database (`~/Work/plague_fit/trials_zoonotic_43`; see below for the older `trials_zoonotic`); nothing it does touches `fit.yaml`'s. `fit_zoonotic_check.yaml` is the same spec with one Trial (`rat_seed_day` 0) and its own `trial_root`. That root holds a Trial of the earlier spec (seeded rats, Day-0 shift), so the check needs `--new-study`.
 
 Check first, then the fit, each in its own tmux session and log:
 
 ```bash
 tmux new -d -s plague-zoonotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic_check.yaml --new-study 2>&1 | tee ~/Work/plague_zoonotic_check_fitter.log"
-tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml 2>&1 | tee ~/Work/plague_zoonotic_fitter.log"
+tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml 2>&1 | tee ~/Work/plague_zoonotic_43_fitter.log"
 ```
 
 Watch with `status`/`best fit_zoonotic.yaml`: commands on bare `fit.yaml` show the other Fit.
+
+### Zoonotic Studies 1–2: a world missing five counties, superseded
+
+Study 1 (14 Dec, 94 Trials) ran the spec kept in `fit_zoonotic_study1.yaml`. Its best Trials sat on three upper bounds, so `fit_zoonotic.yaml` now has `rat_to_human_transmissibility` up to 250 (was 150), `human_to_rat_deposition` up to 500 (was 50) and `rat_seed_day` up to 200, 18 December 1348 (was 150). Study 2 was started with `--new-study --seed-from fit_zoonotic_study1.yaml` and stopped after about 128 Trials.
+
+Both ran JUNE2 `51520aa`, whose partitioner silently dropped every county missing from the decomposition files: the three Yorkshire ridings, London and the Isle of Wight, 203,552 of the world's 3,570,780 people. JUNE2 `0072654` fixes the files and makes the partitioner throw on a missing unit. Their Trials stay in `~/Work/plague_fit/trials_zoonotic` for reference; don't seed from them.
+
+The spec hash doesn't cover the JUNE2 build, so `--new-study` in that root would have seeded the new Study with the old Trials. The Fit therefore moved to the empty `trials_zoonotic_43` and was started on 14 Dec, 21:40, with the plain launch command above, without `--seed-from`. Its first Trial's `job.out` reports 43 Countys and 3,570,780 people. The plain command resumes it.
 
 ## Seed-offset fit
 
