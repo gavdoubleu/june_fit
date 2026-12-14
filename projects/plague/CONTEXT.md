@@ -54,15 +54,23 @@ _Avoid_: cell, rat patch, compartmental node (JUNE2's code name)
 
 **Day-0 shift**:
 Whole days added to simulated times to place them on the calendar, chosen by the **Evaluator** per **Trial** to minimise its loss; not a **Fit parameter**, and the simulated seed date never moves.
-_Avoid_: Ignition offset (the core's fitted, re-run alternative), day0 offset
+_Avoid_: Seed offset (the fitted, re-run alternative), Ignition offset (COVID's), day0 offset, day_shift
+
+**Seed offset**:
+A **Fit parameter**: whole days after 1 June 1348 on which plague enters the **Medieval world**, as infected people at Weymouth; the rats then start plague-free and are infected only by people. The run itself still starts on 1 June, so the rats' seasons and starting numbers never move. It is the fitted, re-run alternative to the **Day-0 shift**; a **Fit** uses one or the other.
+_Avoid_: start offset, start date (the run's, which is fixed), Ignition offset (COVID's per-Region term), day shift
 
 **Background floor**:
 The small, uniform share of each **Region**'s death-time density that does not depend on the simulation, so that a **Priest death** far from any simulated death, or in a **Region** with none, costs a large but finite amount.
 _Avoid_: epsilon, contamination (in prose)
 
 **Data cut-off**:
-The last calendar date every **Day-0 shift** in range can cover (run end plus the most negative shift); **Priest deaths** and **Court roll** windows past it are left out of every score.
+The last calendar date scored, so that every **Trial** of a **Fit** covers it: in a **Fit** with a **Day-0 shift**, the run end plus the most negative shift; in one with a **Seed offset**, the last simulated day (the day before the run end, which is fixed). **Priest deaths** and **Court roll** windows past it are left out of every score.
 _Avoid_: end date (the run's), horizon
+
+**Scoring window**:
+The calendar dates whose **Priest deaths** and **Court roll** windows are scored, from its opening date to the **Data cut-off**, the same for every **Trial** of a **Fit**. In a **Fit** with a **Seed offset** it opens at the fixed run start, before the earliest seed, so a late seed pays for the deaths it misses rather than skipping them.
+_Avoid_: run window, scoring period
 
 **Evaluator input**:
 The bare part of one **Trial**'s model output that the **Evaluator** scores from: the run's start date, the population of the **Medieval world**, the number of persons ever infected, and each death's time and home **Region**. Drawn from the run's events file, or from the **Trial summary** once that file is gone.

@@ -10,6 +10,7 @@ Not in git; in `JUNE2/data/data_plague/` (also untracked there).
 |---|---|---|
 | `rat_network_sparse_lay_subsidies.h5` | 41 MB | `01032a619f95cd166d67658c4af322899244a833ac856dbce859e460b3906326` |
 | `initial_state_sparse_lay_subsidies_seeded.h5` | 69 MB | `5933c40e85a021c132529586fcbba06d8ea191b88d00b7e60d68aa5985a2a07d` |
+| `initial_state_sparse_lay_subsidies_plague_free.h5` (14 Dec) | 69 MB | `897616a303498cf39c2d844ebf16b3dae606e91003b9e6a6d86c26b0ebe83ac3` |
 | world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (12 Dec; built from, now replaced) | 1.1 GB | `034fd8f7c7290c54661a7c70e3d3db759193bb9c9323626a4a81e010282919a6` |
 | world: `Medieval_lay_subsidies/world_state_medieval_with_fairs_full.h5` (13 Dec, lodging fallback; in use) | 1.1 GB | `77d6ad233bc235ff7ecf9405119f18f09befc0779f498476248c4b07088ce2e2` |
 
@@ -54,6 +55,8 @@ cd ~/Documents/June_plus_plus/JUNE2                      # paths in rats_plugin.
 The world has fewer venues, so there are fewer venue nodes and edges, and the largest component is smaller.
 
 **Seed.** Node **360638**, a `land` venue (as the old seed was) in settlement `S006617` (50.6203, −2.4510), 715 m from the old seed. `S006617` is Weymouth: the world builder's `port_manor_map.csv` names it so, and its `temp_to_s_lookup.csv` maps the old seed settlement `TEMP005602` to it. Settlement names changed (`TEMPnnnnnn` → `Snnnnnn`/`Rnnnnnn`), so `TEMP005602` is not in this world. The node is the nearest `land` node to the old seed. It is the only node of the initial state that differs from the disease-free state (RS 11.9, RI 10, HII 1, FI 10).
+
+**Plague-free state.** `initial_state_sparse_lay_subsidies_plague_free.h5` is the seeded state with node 360638's row reset to the disease-free row that every other node has, so every node is equal (`make_plague_free_state.py`, which refuses if any other row differs). It pairs with the same rat network. The Seed-offset Fit (`../../ncc/fit_seed_offset.yaml`) uses it: there plague enters only through people at Weymouth, on the Seed offset date.
 
 **Takeoff.** Rats-only, round-down on (0.5), 638 days, seasonality on, no human pressure. The seed node's cluster (40 Weymouth venues, 3 land cells) is a separate component, so it was run alone, with `plague_rats_cpp`. The seeded excess over the disease-free state (RI, HII, FI) was scaled; RS keeps total adults.
 

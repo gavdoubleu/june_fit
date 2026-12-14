@@ -46,3 +46,18 @@ tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fi
 ```
 
 Watch with `status`/`best fit_zoonotic.yaml`: commands on bare `fit.yaml` show the other Fit.
+
+## Seed-offset fit
+
+`fit_seed_offset.yaml` is a separate Fit (see `../CONTEXT.md`, Seed offset): `fit.yaml`'s four Fit parameters plus `seed_offset`, the day (0-150 after 1348-06-01) on which 200 exposed people are seeded at Weymouth (`S006617`). The rats start plague-free (`initial_state_sparse_lay_subsidies_plague_free.h5`, see `../data/rat-network/README.md`) and are infected only by people. The run still starts on 1348-06-01 and ends on 1350-03-01. The Evaluator has no Day-0 shift (`--shift-min 0 --shift-max 0`) and scores up to 1350-02-28, so its losses don't compare directly with `fit.yaml`'s.
+
+Its templates are `../templates_seed_offset/`: symlinks to `../templates/`, except `bulk_seeds_plague.csv`, which is rendered. A change to a shared template changes both Fits' spec hashes. Its own Trial database (`~/Work/plague_fit/trials_seed_offset`). `fit_seed_offset_check.yaml` is the same spec with one Trial (seed_offset 0) and its own `trial_root`: it checks that a seed on the run's first day fires and that the epidemic takes off from people alone.
+
+Check first, then the fit, each in its own tmux session and log. max_concurrent is 32: if Study 2 of `fit.yaml` is still running, lower it to 16 until that finishes.
+
+```bash
+tmux new -d -s plague-seed-offset-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_fitter.log"
+tmux new -d -s plague-seed-offset "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_fitter.log"
+```
+
+Watch with `status`/`best fit_seed_offset.yaml`.
