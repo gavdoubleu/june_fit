@@ -24,6 +24,17 @@ tmux new -d -s plague-anthroponotic-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/ju
 
 Re-running a launch command resumes the same Study.
 
+### Study 2 of each: widened bounds, 2000 Trials (15 Dec)
+
+Study 1 of each Fit (Seed-offset 219 Trials, Anthroponotic 300) ran the spec kept in `fit_seed_offset_study1.yaml` / `fit_anthroponotic_study1.yaml`. Its best Trials sat on bounds, so the specs now have wider ones: `seed_offset` up to 250 (6 Feb 1349; was 150) and `respiratory_transmissibility` down to 1e-5 (was 3e-4) in both; in the Seed-offset Fit also `rat_to_human_transmissibility` up to 250 (was 15) and `human_to_rat_deposition` up to 500 (was 50), the Zoonotic Fit's. Plain `fit` refuses to resume Study 1. Each Study 2 was started once, seeded with all of Study 1's Trials:
+
+```bash
+tmux new -d -s plague-seed-offset-43c-s2 "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml --new-study --seed-from fit_seed_offset_study1.yaml 2>&1 | tee ~/Work/plague_seed_offset_43c_study2_fitter.log"
+tmux new -d -s plague-anthroponotic-43c-s2 "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml --new-study --seed-from fit_anthroponotic_study1.yaml 2>&1 | tee ~/Work/plague_anthroponotic_43c_study2_fitter.log"
+```
+
+After that, the plain launch commands resume Study 2. Don't repeat `--new-study`: it would start a Study 3. For exploration, `n_startup_trials` (seeds + 256: 475 and 556) has GPSampler draw each Study 2's first 256 Trials uniformly (log-uniform on log params) over the wider box before it models the losses.
+
 ## Watch
 
 The same commands with `fit_anthroponotic.yaml` (and its own log and landscape file) for the Anthroponotic Fit.
@@ -66,7 +77,7 @@ Trial roots are on Lustre: `/nobackup/klcn31/plague_fit/trials_seed_offset_43c`,
 
 ## SLURM
 
-Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time); 16 Trials at once for the Seed-offset Fit and 32 for the Anthroponotic Fit, 384 cores in all. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
+Partition `shared`, one node, 8 tasks × 1 CPU, 32G, 2 h 10 min per Trial (about twice the check Trial's wall time); 32 Trials at once for each Fit (Seed-offset Study 1: 16), 512 cores in all. `execution` is outside the spec hash, so `max_concurrent` and `time` can change mid-Study.
 
 Check Trial (2026-12-14, job 19745552 on cn043, initial values so `seed_offset` 0): Render → Run → Evaluate → Cleanup all exited 0, loss 258922. The 200 seeded people were infected on day 0 and the epidemic took off: 2.59M ever infected and 2.00M deaths of 3.37M (morbidity 0.77, mortality 0.59), peaking at 217k active infections. Wall time was 65 min for 638 days, about 6 s/day; the pace barely changed between the seed and the peak. Each rank used about 2.1 GB, and the job's MaxRSS was 21 GB of the 32G. `run/` reached 1.3 GB by day 188; Cleanup left 17 MB.
 

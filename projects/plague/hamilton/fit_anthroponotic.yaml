@@ -26,9 +26,12 @@ params:
   # Upper bounds 1.0 (NCC: 0.15 and 0.3): with no rats, people-to-people spread carries the whole epidemic, so the
   # range reaches further up than the Seed-offset Fit's. Initial values as NCC's check Trial, which took off.
   animal_bite_transmissibility: {bounds: [1.0e-5, 1.0], scale: log, initial: 0.03}
-  respiratory_transmissibility: {bounds: [3.0e-4, 1.0], scale: log, initial: 0.035}
+  # Lower bound 1e-5 from Study 2 (Study 1, fit_anthroponotic_study1.yaml: 3e-4, where its best Trial sat).
+  respiratory_transmissibility: {bounds: [1.0e-5, 1.0], scale: log, initial: 0.035}
   # Days after 1348-06-01 of the human seed at Weymouth (bulk_seeds_plague.csv); 0 is day 0 of the run, at 08:00
-  seed_offset: {bounds: [0, 150], type: int, initial: 0}
+  # Up to 250, 6 February 1349, from Study 2 (Study 1: 150, where 28% of its last 100 Trials sat). A late seed still
+  # pays for the deaths it misses (Scoring window).
+  seed_offset: {bounds: [0, 250], type: int, initial: 0}
 
 run_vars:
   # Anthroponotic fit: no Rat-flea coupling either way. Fit parameters in fit_seed_offset.yaml; here fixed, filling
@@ -87,7 +90,7 @@ cleanup: >-
 # execution is outside the spec hash, so max_concurrent and time can change mid-Study.
 execution:
   backend: slurm
-  # 32, beside the Seed-offset Fit's 16: 384 cores on shared, far under the QoS's 5077 per user.
+  # 32, beside the Seed-offset Fit's 16: 384 cores on shared, far under the QoS's 5077 per user (512 with the Seed-offset Fit at 32 too).
   max_concurrent: 32
   poll_interval: 60
   # Fill all slots from the first Trial; a failed first Trial still stops submission.
@@ -102,8 +105,12 @@ execution:
     mem: 32G
 
 # n_trials is the stopping rule and counts only the current Study's own Trials, not seeds; max_hours a backstop
-# (per fitter run). As ../ncc/fit_anthroponotic.yaml: 300.
+# (per fitter run): 168 h, as 2000 Trials of about an hour at 32 at once take about 65 h of queue-free running.
+# Study 2: 2000 Trials. Its first 556 (complete, seeds included: 300 from Study 1) explore the widened box: GPSampler
+# samples them with its independent sampler (uniform; log-uniform on log params) until n_startup_trials complete
+# Trials exist, then models all of them. sampler and sampler_kwargs are outside the spec hash.
 minimiser:
   sampler: GPSampler
-  n_trials: 300
-  max_hours: 96
+  sampler_kwargs: {n_startup_trials: 556}
+  n_trials: 2000
+  max_hours: 168
