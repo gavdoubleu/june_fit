@@ -1,0 +1,62 @@
+time:
+    start_date : "2020-02-01"
+    end_date : "2020-07-31"
+
+config_paths:
+# Configuration paths
+  disease_file: {{ config_dir }}/disease.yaml
+  contact_matrices_file: {{ config_dir }}/contact_matrices.yaml
+  schedules_file: {{ config_dir }}/schedules.yaml
+  vaccines_file: {{ config_dir }}/vaccines.yaml
+  activity_preferences_file: {{ config_dir }}/activity_preferences.yaml
+  coordinated_encounters_file: {{ config_dir }}/coordinated_encounters.yaml
+  performance_file: {{ config_dir }}/performance.yaml
+  parallel_file: {{ config_dir }}/parallel.yaml
+  policies_file: {{ config_dir }}/policies.yaml
+  infection_seeds_file: {{ config_dir }}/infection_seeds.yaml
+  # Optional: calendar event CSVs produced by the MAY world-builder.
+  # Leave absent or empty to run without calendar events.
+  # calendar_events_file: "data/calendar_events.csv"
+  # calendar_event_catchment_rules_file: "data/calendar_event_catchment_rules.csv"
+
+#Random seeds for reproducibility
+random_seed: 12345
+
+output:
+    stats_interval_days: 1
+    flush_interval_days: 7
+    max_event_buffer_size: 100000
+    # Largest H5 dataset by far - tens of GB over a Wave window, and larger
+    # than the world file. Off, because nothing here reads it: the validation
+    # panels come from events/deaths and events/symptom_changes. On only for
+    # test_mpi_full_reproducibility.sh's coordinated_encounters check (E2),
+    # which needs a dataset to diff across rank counts, and is not run against
+    # this config.
+    save_coordinated_encounters: false
+
+# Partial-presence venues — venue types whose venues have ephemeral per-slot
+# rider sub-grouping (runtime bins). For each slot routing riders into one of
+# these types the RuntimeBinAllocator buckets riders into bins, and the FOI
+# loop drives sub-interval transmission from per-rider (t_board_min,
+# t_alight_min).
+#
+# target_group_size is the target rider count per bin (≈ vehicle occupancy:
+# tube/train carriages ~100, bus ~50). num_bins at slot time emerges as
+# max(1, ceil(N_global_riders / target_group_size)), so the model self-scales
+# with demand: a tube line with 1000 riders gets 10 bins, with 50 gets 1.
+# No hard capacity / no overflow handling — everyone is bucketed. Starting
+# values are guesses, calibrate alongside contact_matrices.yaml betas.
+# Empty map / missing block = feature off, zero overhead.
+partial_presence:
+    enabled_venue_types:
+        train_line: { target_group_size: 100 }
+        tube_line:  { target_group_size: 100 }
+        bus_line:   { target_group_size: 50 }
+
+#Checkpoint / restart (resume with: --restart-from runs/<id>/checkpoints/latest)
+checkpoint:
+    enabled: true
+    output_dir: checkpoints/
+    every_n_days: null          # ignored if on_dates is set
+    on_dates: ["2020-03-23", "2020-05-13", "2020-07-04"]           # lockdown, England Step 1, England reopening
+    keep_last: 3             # 0 = keep all

@@ -1,0 +1,344 @@
+# Contact matrices for the 2020 COVID first wave on the gb_2020 world.
+#
+# UNIT BETAS: every beta is 1.0 (written out, so it is plain), so no venue is weighted by a prior beta;
+# transmission is scaled by the Infectiousness in disease.yaml. Contacts are JUNE1's, as in
+# ../contact_matrices_june1.yaml (which keeps JUNE1's betas). Written by
+# scripts/build_contact_matrices.py --unit-beta; edit that, not this file.
+#
+# Every venue follows JUNE1's interaction (june/interaction/interaction.py, interactive.py), whose force
+# of infection per hour present is
+#     beta * C * (1 + (alpha - 1) * p) / tau
+# with beta the venue's transmission rate, C the survey contacts per characteristic time tau (hours),
+# p the proportion of those contacts that are physical, and alpha = 2 the weight of a physical contact.
+# Here that is split into JUNE2's two modes, with beta the same in both:
+#     respiratory      contacts = C * (1 - p) / tau
+#     physical_contact contacts = C * p / tau
+# so contacts are contacts per hour, unweighted. alpha is not in them: it is the Close-contact factor,
+# disease.yaml's physical_contact mode_transmissibility_multiplier (JUNE1: 2). Each venue's comment
+# gives the beta, tau, alpha, C and p it was built from.
+#
+# contacts is indexed [susceptible bin][infector bin]. Bins in a matrix with more than one bin must be
+# subset names of the world (JUNE2 refuses others); a one-bin matrix's name is only a label.
+#
+# disease.yaml's respiratory mode_transmissibility_multiplier must stay 1.0; the physical_contact one
+# is alpha, and must be 2.0 to reproduce JUNE1.
+#
+default_contacts_matrix:
+  # beta 1.0 (as in contact_matrices_june1.yaml; not applied here), tau 24.0 h, alpha 2.0, C 20, p 0.1
+  modes:
+    respiratory:
+      beta: 1.0
+      bins: [all]
+      contacts:
+      - [0.75]
+    physical_contact:
+      beta: 1.0
+      bins: [all]
+      contacts:
+      - [0.0833333]
+contact_matrices:
+  care_home:
+    # JUNE1 care_home (bins [workers, residents, visitors]) reordered to the world's subsets.
+    # my_june's copy had the physical off-diagonals transposed and no visitor bin.
+    # beta 0.28 (as in contact_matrices_june1.yaml; not applied here), tau 24.0 h, alpha 2.0, C [[4, 1.5, 1], [15, 15, 5], [20, 1, 0]], p [[0, 1, 0.1], [1, 0.05, 0], [0.1, 0, 0]]
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [resident, worker, visitor]
+        contacts:
+        - [0.166667, 0.0, 0.0375]
+        - [0.0, 0.59375, 0.208333]
+        - [0.75, 0.0416667, 0.0]
+      physical_contact:
+        beta: 1.0
+        bins: [resident, worker, visitor]
+        contacts:
+        - [0.0, 0.0625, 0.00416667]
+        - [0.625, 0.03125, 0.0]
+        - [0.0833333, 0.0, 0.0]
+  office:
+    # JUNE1 company, with 90% of its 4.8 contacts inside the office (the other 10% are in company).
+    # beta 0.371 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C 4.32, p 0.07
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [worker]
+        contacts:
+        - [0.5022]
+      physical_contact:
+        beta: 1.0
+        bins: [worker]
+        contacts:
+        - [0.0378]
+  uni_groups_by_year:
+    # JUNE1 university, same-year entry. my_june's copy had beta 1.0.
+    # beta 0.306 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C 2, p 0.25
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [student]
+        contacts:
+        - [0.1875]
+      physical_contact:
+        beta: 1.0
+        bins: [student]
+        contacts:
+        - [0.0625]
+  student_dorms:
+    # No JUNE1 analogue; origin unrecorded. my_june fixed only beta/tau = 1/60;
+    # tau 12 h (as household) is a choice, and beta/tau is unchanged.
+    # beta 0.2 (as in contact_matrices_june1.yaml; not applied here), tau 12.0 h, alpha 2.0, C 7.5, p 0.28
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [resident]
+        contacts:
+        - [0.45]
+      physical_contact:
+        beta: 1.0
+        bins: [resident]
+        contacts:
+        - [0.175]
+  boarding_school:
+    # No JUNE1 analogue; origin unrecorded. my_june fixed only beta/tau = 0.0157143;
+    # tau 12 h (as household) is a choice, and beta/tau is unchanged.
+    # beta 0.188571 (as in contact_matrices_june1.yaml; not applied here), tau 12.0 h, alpha 2.0, C 10, p 0.4
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [resident]
+        contacts:
+        - [0.5]
+      physical_contact:
+        beta: 1.0
+        bins: [resident]
+        contacts:
+        - [0.333333]
+  classroom:
+    # JUNE1 school (bins [teachers, students]) reordered. my_june's copy had beta 0.30 and
+    # C [[10, 2.5], [25, 6]] of unrecorded origin.
+    # beta 0.07 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C [[2.5, 0.75], [15, 5]], p [[0.15, 0.08], [0.08, 0.05]]
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [student, worker]
+        contacts:
+        - [0.265625, 0.08625]
+        - [1.725, 0.59375]
+      physical_contact:
+        beta: 1.0
+        bins: [student, worker]
+        contacts:
+        - [0.046875, 0.0075]
+        - [0.15, 0.03125]
+  household:
+    # JUNE1 household (bins [kids, young_adults, adults, old_adults]). my_june's copy had beta
+    # 0.808 and JUNE1's entries in shifted positions.
+    # beta 0.208 (as in contact_matrices_june1.yaml; not applied here), tau 12.0 h, alpha 2.0, C [[1.368, 1.297, 1.485, 1.485], [1.302, 2.477, 1.312, 1.312], [1.302, 0.928, 1.192, 1.192], [1.302, 0.928, 1.192, 1.305]], p [[0.79, 0.7, 0.7, 0.7], [0.7, 0.34, 0.4, 0.4], [0.7, 0.4, 0.62, 0.62], [0.7, 0.62, 0.62, 0.45]]
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [Kids, Young Adults, Adults, Old Adults]
+        contacts:
+        - [0.02394, 0.032425, 0.037125, 0.037125]
+        - [0.03255, 0.136235, 0.0656, 0.0656]
+        - [0.03255, 0.0464, 0.0377467, 0.0377467]
+        - [0.03255, 0.0293867, 0.0377467, 0.0598125]
+      physical_contact:
+        beta: 1.0
+        bins: [Kids, Young Adults, Adults, Old Adults]
+        contacts:
+        - [0.09006, 0.0756583, 0.086625, 0.086625]
+        - [0.07595, 0.0701817, 0.0437333, 0.0437333]
+        - [0.07595, 0.0309333, 0.0615867, 0.0615867]
+        - [0.07595, 0.0479467, 0.0615867, 0.0489375]
+  pub:
+    # JUNE1 pub.
+    # beta 0.42941 (as in contact_matrices_june1.yaml; not applied here), tau 3.0 h, alpha 2.0, C 3, p 0.12
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.88]
+      physical_contact:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.12]
+  gym:
+    # JUNE1 gym.
+    # beta 0.42941 (as in contact_matrices_june1.yaml; not applied here), tau 3.0 h, alpha 2.0, C 3, p 0.12
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.88]
+      physical_contact:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.12]
+  grocery:
+    # JUNE1 grocery.
+    # beta 0.04137 (as in contact_matrices_june1.yaml; not applied here), tau 3.0 h, alpha 2.0, C 1.5, p 0.12
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.44]
+      physical_contact:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.06]
+  cinema:
+    # JUNE1 cinema.
+    # beta 0.157461 (as in contact_matrices_june1.yaml; not applied here), tau 3.0 h, alpha 2.0, C 3, p 0.12
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.88]
+      physical_contact:
+        beta: 1.0
+        bins: [patron]
+        contacts:
+        - [0.12]
+  hospital:
+    # JUNE1 hospital without its icu_patients bin: the gb_2020 world has no ICU subset.
+    # beta 0.1168 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C [[5, 10], [1, 0]], p [[0.05, 1], [1, 0]]
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [worker, patient]
+        contacts:
+        - [0.59375, 0.0]
+        - [0.0, 0.0]
+      physical_contact:
+        beta: 1.0
+        bins: [worker, patient]
+        contacts:
+        - [0.03125, 1.25]
+        - [0.125, 0.0]
+  coordinated_encounter:
+    # Unused here: non-virtual encounters mix under the host venue's matrix.
+    # my_june's beta x contacts kept (respiratory 0, physical 7.2 per hour).
+    # beta 1.8 (as in contact_matrices_june1.yaml; not applied here), tau 1.0 h, alpha 1.0, C 4, p 1.0
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [participant]
+        contacts:
+        - [0.0]
+      physical_contact:
+        beta: 1.0
+        bins: [participant]
+        contacts:
+        - [4.0]
+  social_encounter:
+    # Unused here: non-virtual encounters mix under the host venue's matrix.
+    # my_june's beta x contacts kept (respiratory 0.75, physical 1.5 per hour).
+    # beta 0.25 (as in contact_matrices_june1.yaml; not applied here), tau 1.0 h, alpha 2.0, C 6, p 0.5
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [participant]
+        contacts:
+        - [3.0]
+      physical_contact:
+        beta: 1.0
+        bins: [participant]
+        contacts:
+        - [3.0]
+  company:
+    # Parent of office: mixing across a company's offices. JUNE1 had one undivided company with
+    # 4.8 contacts; 10% of them (0.48) are put between offices, the rest in office.
+    # beta 0.371 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C 0.48, p 0.07
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.0558]
+      physical_contact:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.0042]
+  school:
+    # Parent of classroom: mixing across a school's classrooms. JUNE1's cross-year student
+    # contacts, 2.5 * 0.3^|year difference| (june/groups/school.py, xi), summed over the other
+    # years and averaged over a 7-year school (1.71; a 5-year school gives 1.53). JUNE2 spreads
+    # them evenly over all other classrooms, and teachers get them too.
+    # beta 0.07 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C 1.71, p 0.15
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.181688]
+      physical_contact:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.0320625]
+  university:
+    # Parent of uni_groups_by_year: mixing across a university's year groups. JUNE1 university:
+    # 0.75 contacts with each of the 4 other years.
+    # beta 0.306 (as in contact_matrices_june1.yaml; not applied here), tau 8.0 h, alpha 2.0, C 3, p 0.25
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.28125]
+      physical_contact:
+        beta: 1.0
+        bins: [all]
+        contacts:
+        - [0.09375]
+  train_line:
+    # Commute venues: one per transport line; carriages are runtime subsets. Contacts are
+    # per-hour starting guesses (calibrate against transit attack-rate data); no physical contact.
+    # beta 0.04 (as in contact_matrices_june1.yaml; not applied here), tau 1.0 h, alpha 2.0, C 8, p 0.0
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [8.0]
+      physical_contact:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [0.0]
+  tube_line:
+    # beta 0.06 (as in contact_matrices_june1.yaml; not applied here), tau 1.0 h, alpha 2.0, C 12, p 0.0
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [12.0]
+      physical_contact:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [0.0]
+  bus_line:
+    # beta 0.05 (as in contact_matrices_june1.yaml; not applied here), tau 1.0 h, alpha 2.0, C 10, p 0.0
+    modes:
+      respiratory:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [10.0]
+      physical_contact:
+        beta: 1.0
+        bins: [rider]
+        contacts:
+        - [0.0]

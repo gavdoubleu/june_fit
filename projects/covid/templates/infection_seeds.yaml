@@ -1,0 +1,359 @@
+# Infection Seeding Configuration
+#
+# ---------------------------------------------------------------------------
+# WHAT AN IGNITION IS
+# ---------------------------------------------------------------------------
+# The single seeding event that starts the epidemic in one XLGU: a date and a
+# number of cases, drawn uniformly at random from everyone in that XLGU. There
+# are eleven, one per XLGU, all within February 2020, and nothing is seeded
+# after them — everything from 1 March on is the model's own transmission.
+#
+# The Ignitions were CLUSTERED into households until 2026-08-24, when the
+# clustered path was found to place all 547 cases in student dormitories, on
+# 18-year-olds, producing the pre-policy growth-rate decay. They are `exact`
+# until that path is repaired: docs/missions/mission_clustered_seed_assignment.md.
+# `exact` is a stopgap, not a decision that seeding should be unclustered —
+# household clustering is epidemiologically right and is meant to come back.
+#
+# An Ignition is an INITIAL CONDITION, NOT A TARGET. It is sized from the deaths
+# that followed it, but it is not expected to reproduce them on its own: every
+# seeded person also transmits, so a schedule sized to trace the implied
+# infection curve would overshoot without bound. What closes the gap between
+# these counts and the observed epidemic is transmissibility. See CONTEXT.md.
+#
+# Specified by docs/prd-february-2020-seeding-schedule.md. Derived by
+# scripts/build_ignition_schedule.py from two committed tables —
+# data/infection_seeds_evidence/deaths_by_xlgu.csv (deaths by date of
+# occurrence, involving COVID-19, primary series) and
+# data/infection_fatality_by_xlgu.csv (infections_per_death). Do not hand-edit a
+# date or a count: rerun `build`. `check` fails if you do, and the full working
+# is in data/ignition_schedule.csv.
+#
+# ---------------------------------------------------------------------------
+# HOW EACH IGNITION IS SIZED
+# ---------------------------------------------------------------------------
+# Each XLGU's March 2020 daily deaths are fitted log-linearly, converted to
+# infections by that XLGU's own infections_per_death, and shifted back by a
+# 16-day infection-to-death lag. The lag is one number, not a route-weighted
+# mixture: the fatal trajectory stage means in disease.yaml are 15.8 days at
+# home, 15.5 in hospital and 23.5 through ICU, and the long ICU route carries
+# the smallest share, so 16 days stands for all three.
+#
+# March is the anchor month because that same lag makes March deaths the last
+# ones driven wholly by pre-lockdown infection; April deaths cannot separate
+# seeding from policy. The infections present on a day are then
+#
+#     fitted_deaths(day + 16) * infections_per_death / growth_rate
+#
+# the division by growth_rate being the cumulative total under an exponential,
+# and that is the ignition count.
+#
+# ---------------------------------------------------------------------------
+# HOW EACH IGNITION IS DATED, AND WHY THAT WAY
+# ---------------------------------------------------------------------------
+# The ignition date is where the curve above reaches a common threshold of 63.7
+# infections. Two alternatives were computed for all eleven XLGUs and rejected
+# on the evidence, not on taste; the comparison is committed at
+# data/ignition_estimator_comparison.txt:
+#
+#   first death by occurrence, minus the lag — puts the South East on 14 January
+#   and the East of England on 17 January, outside the Wave window entirely, on
+#   the strength of the isolated imported deaths arrival_evidence.md warns
+#   against reading as established transmission.
+#
+#   first seven-day death total of seven, minus the lag — puts four XLGUs in
+#   March, breaching "seeding stops at the end of February", and dates Scotland
+#   13 days later than the Scottish Government does.
+#
+# The threshold is TUNED, not derived: it is set so Scotland ignites on 16
+# February, the Scottish Government's back-calculated date for the first
+# Scottish infections, and the only independent per-XLGU arrival estimate that
+# exists. It is the one tuned number in this file. The fit itself is
+# corroborated separately — it puts 1,100 infections in Scotland on 1 March
+# against that modelling's 890 (400-1,650), a check the threshold cannot move.
+#
+# Because the threshold is common, the eleven counts come out close together
+# (58-65). Date and size are one degree of freedom on an exponential, not two,
+# so the regional differentiation is carried by the DATES: London and the South
+# East ignite some twelve days before Yorkshire and the North East, which at a
+# three-day doubling time is a factor of ten. By 1 March the same fits put 37%
+# of the country's infections in London and 2% in the North East, which is the
+# weighting the phylogenetic evidence for heaviest London seeding asks for. Do
+# not read the counts as the regional weighting, and do not rework them into a
+# deaths-proportional split.
+#
+# ---------------------------------------------------------------------------
+# WHICH OUTCOME RATES THESE STAND ON
+# ---------------------------------------------------------------------------
+# The IFRs behind infections_per_death are the engine's realised ones. They were
+# read off a malformed outcome rates table — rows summing to 1.33, `severe`
+# negative above 80 — until 2026-08-25, the defect being
+# docs/negative_severe_outcome_rates.md. These counts are the regeneration
+# against the rebuilt table: data/data/infection_outcome_rates_covid19.csv,
+# generated from the databank by scripts/build_outcome_rates.py, on which
+# nominal and realised IFR agree. Re-source that table again and these need one
+# `build` rerun. Nothing downstream has been tuned against them.
+# ---------------------------------------------------------------------------
+
+global_parameters:
+  default_seed_strength: 1.0
+
+# >>> generated by scripts/build_ignition_schedule.py
+# Rerun `build` rather than editing a date or a count.
+#
+# Each Ignition splits its cases over the age bands of the importation
+# attack profile, in that XLGU's own proportions — an Ignition lands in
+# February, when that phase holds. The bands are disjoint and cover
+# 0-120, so a unit's budgets cannot contest each other's people.
+infection_seeds:
+  # South East. March deaths 596 by occurrence, involving COVID-19.
+  # Fitted growth 0.1807/day (doubling 3.84 d, R2 0.93,
+  # 21 days fitted). Lag 16 d: fitted deaths on 2020-02-24 are 0.1516/day.
+  # Effective IFR 0.005260 at importation rising to 0.013032 through
+  # March, 0.005806 on the ignition date itself. Infections present on
+  # 2020-02-08, summed day by day over the rising IFR: 162.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_south_east"
+    type: "exact"
+    date: "2020-02-08 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "South East": [8, 24, 29, 31, 32, 25, 10, 3]
+
+  # London. March deaths 1,667 by occurrence, involving COVID-19.
+  # Fitted growth 0.2322/day (doubling 2.99 d, R2 0.95,
+  # 25 days fitted). Lag 16 d: fitted deaths on 2020-02-25 are 0.1177/day.
+  # Effective IFR 0.003351 at importation rising to 0.007047 through
+  # March, 0.003632 on the ignition date itself. Infections present on
+  # 2020-02-09, summed day by day over the rising IFR: 159.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_london"
+    type: "exact"
+    date: "2020-02-09 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "London": [8, 24, 39, 34, 28, 19, 5, 2]
+
+  # East of England. March deaths 403 by occurrence, involving COVID-19.
+  # Fitted growth 0.1864/day (doubling 3.72 d, R2 0.84,
+  # 23 days fitted). Lag 16 d: fitted deaths on 2020-02-29 are 0.1667/day.
+  # Effective IFR 0.005311 at importation rising to 0.012588 through
+  # March, 0.006059 on the ignition date itself. Infections present on
+  # 2020-02-13, summed day by day over the rising IFR: 167.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_east_of_england"
+    type: "exact"
+    date: "2020-02-13 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "East of England": [8, 24, 31, 32, 33, 26, 10, 3]
+
+  # North West. March deaths 480 by occurrence, involving COVID-19.
+  # Fitted growth 0.2050/day (doubling 3.38 d, R2 0.97,
+  # 21 days fitted). Lag 16 d: fitted deaths on 2020-02-29 are 0.1566/day.
+  # Effective IFR 0.005073 at importation rising to 0.012531 through
+  # March, 0.005840 on the ignition date itself. Infections present on
+  # 2020-02-13, summed day by day over the rising IFR: 150.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_north_west"
+    type: "exact"
+    date: "2020-02-13 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "North West": [7, 23, 29, 27, 28, 24, 9, 3]
+
+  # West Midlands. March deaths 681 by occurrence, involving COVID-19.
+  # Fitted growth 0.2226/day (doubling 3.11 d, R2 0.97,
+  # 24 days fitted). Lag 16 d: fitted deaths on 2020-03-01 are 0.1828/day.
+  # Effective IFR 0.005088 at importation rising to 0.012164 through
+  # March, 0.005871 on the ignition date itself. Infections present on
+  # 2020-02-14, summed day by day over the rising IFR: 161.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_west_midlands"
+    type: "exact"
+    date: "2020-02-14 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "West Midlands": [8, 26, 30, 29, 31, 25, 9, 3]
+
+  # East Midlands. March deaths 245 by occurrence, involving COVID-19.
+  # Fitted growth 0.2013/day (doubling 3.44 d, R2 0.92,
+  # 19 days fitted). Lag 16 d: fitted deaths on 2020-03-03 are 0.1627/day.
+  # Effective IFR 0.005259 at importation rising to 0.012633 through
+  # March, 0.006204 on the ignition date itself. Infections present on
+  # 2020-02-16, summed day by day over the rising IFR: 150.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_east_midlands"
+    type: "exact"
+    date: "2020-02-16 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "East Midlands": [7, 24, 27, 27, 29, 24, 9, 3]
+
+  # Scotland. March deaths 297 by occurrence, involving COVID-19.
+  # Fitted growth 0.2035/day (doubling 3.41 d, R2 0.94,
+  # 19 days fitted). Lag 16 d: fitted deaths on 2020-03-03 are 0.1775/day.
+  # Effective IFR 0.005361 at importation rising to 0.012935 through
+  # March, 0.006332 on the ignition date itself. Infections present on
+  # 2020-02-16, summed day by day over the rising IFR: 158.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_scotland"
+    type: "exact"
+    date: "2020-02-16 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "Scotland": [7, 24, 29, 28, 30, 27, 10, 3]
+
+  # South West. March deaths 194 by occurrence, involving COVID-19.
+  # Fitted growth 0.1930/day (doubling 3.59 d, R2 0.94,
+  # 19 days fitted). Lag 16 d: fitted deaths on 2020-03-04 are 0.1848/day.
+  # Effective IFR 0.005949 at importation rising to 0.014691 through
+  # March, 0.007154 on the ignition date itself. Infections present on
+  # 2020-02-17, summed day by day over the rising IFR: 154.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_south_west"
+    type: "exact"
+    date: "2020-02-17 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "South West": [7, 23, 27, 27, 30, 26, 11, 3]
+
+  # Wales. March deaths 174 by occurrence, involving COVID-19.
+  # Fitted growth 0.1947/day (doubling 3.56 d, R2 0.88,
+  # 17 days fitted). Lag 16 d: fitted deaths on 2020-03-04 are 0.1685/day.
+  # Effective IFR 0.005722 at importation rising to 0.013245 through
+  # March, 0.006759 on the ignition date itself. Infections present on
+  # 2020-02-17, summed day by day over the rising IFR: 147.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_wales"
+    type: "exact"
+    date: "2020-02-17 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "Wales": [7, 23, 26, 25, 28, 25, 10, 3]
+
+  # North East. March deaths 132 by occurrence, involving COVID-19.
+  # Fitted growth 0.2051/day (doubling 3.38 d, R2 0.82,
+  # 13 days fitted). Lag 16 d: fitted deaths on 2020-03-08 are 0.2079/day.
+  # Effective IFR 0.005504 at importation rising to 0.013910 through
+  # March, 0.007038 on the ignition date itself. Infections present on
+  # 2020-02-21, summed day by day over the rising IFR: 168.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_north_east"
+    type: "exact"
+    date: "2020-02-21 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "North East": [8, 26, 30, 29, 32, 29, 11, 3]
+
+  # Yorkshire and The Humber. March deaths 203 by occurrence, involving COVID-19.
+  # Fitted growth 0.2335/day (doubling 2.97 d, R2 0.87,
+  # 17 days fitted). Lag 16 d: fitted deaths on 2020-03-09 are 0.2264/day.
+  # Effective IFR 0.005139 at importation rising to 0.012357 through
+  # March, 0.006548 on the ignition date itself. Infections present on
+  # 2020-02-22, summed day by day over the rising IFR: 174.
+  # Count derived; date set by the TUNED 158.3 threshold. Exact: each band's
+  # cases land on people of that age drawn uniformly at random across the XLGU.
+  - name: "ignition_yorkshire_and_the_humber"
+    type: "exact"
+    date: "2020-02-22 08:00"
+    geo_level: "XLGU"
+    parameters:
+      age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
+      units:
+        "Yorkshire and The Humber": [9, 28, 33, 31, 33, 27, 10, 3]
+# <<< end generated
+
+# bulk_csv: "config/bulk_seeds.csv"
+
+# infection_seeds:
+#   # 1. Uniform Seeding (Default)
+#   # introduce infections randomly across the entire population based on a rate.
+#   - name: "base_uniform_seeding"
+#     type: "uniform"
+#     date: "2024-01-01 08:00" # ISO datetime (Day 0)
+#     parameters:
+#       # Cases per capita = global_parameters.base_cases_per_capita * multiplier
+#       cases_per_capita_multiplier: 10.0
+#       seed_strength: 1.0 # Optional: Multiplier for total cases
+      
+#       # Optional: Restrict to specific people
+#       attribute_filters:
+#         properties.ethnicity: "W"
+#         sex: "female"
+
+#   # 2. Exact Seeding
+#   # introduce a specific number of cases in specific geographic units.
+#   - name: "targeted_exact_seeding"
+#     type: "exact"
+#     date: "2024-01-02 12:00"
+#     geo_level: "MGU" # Geographic level for 'units'
+#     parameters:
+#       # Filter for demographic groups (Target Groups)
+#       age_groups: ["0-17", "18-64", "65+"] 
+      
+#       # units: "unit_id": [cases_per_group_1, cases_per_group_2, ...]
+#       # Or "unit_id": total_cases (distributed across groups)
+#       units:
+#         "E02004292": [5, 10, 2] # 5 kids, 10 adults, 2 seniors
+#         "E02001234": 20        # 20 people total, matching any age group
+
+#   # 3. Clustered Seeding
+#   # Same as 'exact', but prioritizes infecting people within the same households.
+#   # BROKEN as of 2026-08-24 — DO NOT USE. With no age_groups declared the
+#   # household ordering degenerates to largest-residence-first, so every case
+#   # lands in a student dormitory. Declaring age_groups does not repair it,
+#   # it only masks it. See docs/missions/mission_clustered_seed_assignment.md.
+#   - name: "targeted_clustered_seeding"
+#     type: "clustered"
+#     date: "2024-01-03 18:00"
+#     geo_level: "SGU"
+#     parameters:
+#       age_groups: ["18-30"]
+#       units:
+#         "E01000001": 5 # Seed 5 cases in 18-30 year olds, clustered in households
+
+#   # 4. Attribute-only Seeding (Manual)
+#   # Direct selection of people by properties without specific geographic units.
+#   - name: "comorbidity_seeding"
+#     type: "uniform"
+#     date: "2024-01-04 09:00"
+#     parameters:
+#       cases_per_capita_multiplier: 1.0
+#       attribute_filters:
+#         properties.comorbidities: "diabetes"
+#         age: 60 # Direct numeric comparison supported
+
+#   # Note on CSV Bulk Seeding:
+#   # See 'bulk_csv' entry above. The CSV can contain all the above types 
+#   # in a single file, grouped by 'name', 'date', and 'type'.

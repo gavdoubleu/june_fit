@@ -11,6 +11,14 @@ _Avoid_: XLGU (outside JUNE2-specific talk)
 **Nation**:
 A grouping of **Regions** (England, Scotland, Wales); the coarser geographic unit a **Target** is reported at.
 
+**Infectiousness**:
+A **Fit parameter**: the typical peak infectiousness of an infected person. It scales transmission in every venue and mode alike.
+_Avoid_: transmissibility, beta
+
+**Close-contact factor**:
+A **Fit parameter**: how many times as infectious a physical contact is as an ordinary respiratory one. JUNE1 used 2.
+_Avoid_: alpha, physical transmissibility, close-contact transmissibility
+
 **Ignition offset**:
 A **Fit parameter**: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition.
 _Avoid_: start date, day-0 shift, time shift

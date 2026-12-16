@@ -1,0 +1,56 @@
+# COVID fit: GB 2020 first wave (setup only)
+
+Fits JUNE2 to the 2020 GB first wave, against deaths and hospital admissions. Terms are in [CONTEXT.md](CONTEXT.md).
+
+Status, 2026-12-16: this holds the model inputs and their sources only. There is no `fit.yaml`, Fit parameters, Targets or Evaluator yet.
+
+## Files
+
+| Path | What |
+|---|---|
+| `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
+| `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
+| `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
+| `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
+| `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) both files are written from |
+
+## Source: my_june
+
+The templates are a snapshot of `configs/config_2020_covid/` from [gavdoubleu/my_june](https://github.com/gavdoubleu/my_june), branch `covid-2020-policy-timeline` at `1b2a72b`. On Hamilton it is cloned at `~/Work/my_june`.
+
+Everything the configs were derived from stays in my_june and isn't copied here. Edit it there, then copy the change across:
+
+- Policy timeline: `docs/covid_uk_policy_timeline.txt` → `policies.yaml`. Nation handling: `docs/adr/0001`. What can't be expressed: `docs/inexpressible_measures.md`
+- Ignitions: `scripts/build_ignition_schedule.py`, `data/ignition_schedule.csv`, `docs/prd-february-2020-seeding-schedule.md` → `infection_seeds.yaml`
+- Outcome rates: `scripts/build_outcome_rates.py`, `data/infection_outcome_rates_evidence/` → `data/data/infection_outcome_rates_covid19.csv`
+- Regional away-from-work rates: `scripts/build_regional_adherence_evidence.py`, `data/regional_adherence_evidence/`
+- Case and death timeline (a candidate Target source): `docs/covid_uk_case_numbers_timeline.txt`, `data/infection_seeds_evidence/`
+- Glossary (Nation, XLGU, Measure, Policy, Ignition): my_june `CONTEXT.md`
+
+Changes from the snapshot:
+
+- `simulation.yaml`: config paths are `{{ config_dir }}/…`, as in plague
+- `parallel.yaml`: MGU decomposition files are `{{ domain_decomposition_dir }}/…`. `save_partition` is off, because its `output/partition.json` is relative to the working directory and every Trial would write the same file
+- `disease.yaml`: the outcome-rates CSV is next to it, not at `../../data/data/`
+- Not copied: `contact_matrices_new.yaml` (not loaded) and `simulation_multi.yaml` (points at `config_2021`)
+- `contact_matrices.yaml`: no longer from my_june; written by `scripts/build_contact_matrices.py` (#84). Against my_june's copy: hospital bins are the world's `[worker, patient]`; care home is JUNE1's matrix with a visitor bin (my_june's had its physical off-diagonals transposed); household, classroom and university groups are JUNE1's betas and contacts (my_june's household entries were shifted, and its betas 3-4x JUNE1's); the company, school and university parent matrices carry JUNE1's between-office (10% of 4.8), cross-year (xi = 0.3) and cross-year university contacts. Contacts are per hour and unweighted; JUNE1's alpha = 2 is the physical_contact mode multiplier in `disease.yaml` (the Close-contact factor), and in the template every beta is 1.0
+
+## External inputs (Hamilton)
+
+| Input | Path |
+|---|---|
+| World | `/nobackup/klcn31/covid_fit/gb_2020/world_state_gb_2020.h5` (24 GB, built 2026-12-04; `build_profile.json` beside it) |
+| World archive | `/nobackup/klcn31/covid_fit/world_download/gb_2020_world_state.tar.zst`, from https://www.ippp.dur.ac.uk/~gwoolman/ (fetched 2026-12-16) |
+| World-builder input | `/nobackup/klcn31/covid_fit/data_2020/`, from the same page's `data_2020/data_2020.tar.gz`. Not used by a run |
+| Domain decomposition | `~/Work/JUNE/JUNE2/data/domain_decomposition/2021/`, identical to my_june's `data/data/domain_decomposition/2021/` |
+| disease_sim | `~/Work/JUNE/JUNE2/build/disease_sim`, the plague build (see `../plague/hamilton/README.md`). Not yet run on these configs |
+
+World sha256: `ad9ff83ca2fe39a064e8ab777056a851d37dc2c307afe1e7e854740bb5991586`
+
+## Open before a Fit
+
+- Fit parameters: chosen (#84) as Infectiousness (`max_infectiousness` median in `disease.yaml`), Close-contact factor (`physical_contact` mode multiplier) and Ignition offset (`shift_days` filter); bounds are #79
+- Targets and Data sources: deaths and admissions by Nation or Region, and the Evaluator
+- A smoke run of these templates on this world with the Hamilton JUNE2 build
+- Checkpoints: `simulation.yaml` writes them on 3 dates. Whether a Fit wants them
+- Ignitions are `exact`, not clustered: a stopgap (`infection_seeds.yaml` header)
