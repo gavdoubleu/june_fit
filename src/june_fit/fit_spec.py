@@ -32,6 +32,7 @@ OPTIONAL_KEYS = (
     "allow_template_dir_refs",
     "model_version_command",
     "seed_policy",
+    "cleanup",
 )
 SEED_POLICIES = ("fixed", "per_trial")
 SCALES = ("linear", "log")
@@ -77,6 +78,7 @@ class Execution:
     max_concurrent: int = 1
     poll_interval: float = 30.0
     slurm: SlurmSettings | None = None
+    smoke_run_alone: bool = True
 
 
 @dataclass(frozen=True)
@@ -106,11 +108,13 @@ class FitSpec:
     max_retries: int = 2
     circuit_breaker: int = 3
     seed_policy: str = "fixed"
+    cleanup: str | None = None
     raw: dict[str, Any] = field(repr=False, default_factory=dict)
 
     def command_placeholders(self) -> set[str]:
-        """Names used as placeholders in the run and evaluate commands."""
-        return command_placeholders(self.run) | command_placeholders(self.evaluate)
+        """Names used as placeholders in the run, evaluate and cleanup commands."""
+        used = command_placeholders(self.run) | command_placeholders(self.evaluate)
+        return used if self.cleanup is None else used | command_placeholders(self.cleanup)
 
     def rescore_with(self) -> Execution:
         """How rescore runs its jobs: rescore_execution if fit.yaml has one, else execution. Never a merge of both."""
@@ -142,11 +146,27 @@ class FitSpec:
         """Identifies the fitting problem, so resume is refused if it changes.
 
         Covers Fit parameter names, bounds, scale and type; template dir contents; render_glob;
-        run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator or model version.
+        run command; run_vars; seed and seed_policy. Not initial values, budgets, evaluator, cleanup or model
+        version: cleanup changes what a Trial keeps, not its loss (ADR-0003).
         """
+        return self._problem_hash(with_bounds=True)
+
+    def spec_hash_without_bounds(self) -> str:
+        """As spec_hash, without parameter bounds: equal for two specs whose Trials compute the same loss
+        for the same params, so one's Trials can seed a Study of the other (fit --new-study --seed-from).
+        """
+        return self._problem_hash(with_bounds=False)
+
+    def contains(self, params: dict[str, Any]) -> bool:
+        """Whether params name exactly this spec's Fit parameters, each within its bounds."""
+        return set(params) == set(self.parameters) and all(
+            parameter.lower <= params[name] <= parameter.upper for name, parameter in self.parameters.items()
+        )
+
+    def _problem_hash(self, with_bounds: bool) -> str:
         problem = {
             "params": {
-                name: [parameter.lower, parameter.upper, parameter.scale, parameter.type]
+                name: ([parameter.lower, parameter.upper] if with_bounds else []) + [parameter.scale, parameter.type]
                 for name, parameter in sorted(self.parameters.items())
             },
             "render_glob": list(self.render_glob),
@@ -208,7 +228,7 @@ def load(path: str | Path) -> FitSpec:
     if not isinstance(allow_template_dir_refs, bool):
         problems.append(f"allow_template_dir_refs must be true or false, got {allow_template_dir_refs!r}")
 
-    for key in ("run", "evaluate"):
+    for key in ("run", "evaluate", "cleanup"):
         if key in raw:
             problems += check_command(key, raw[key], BUILT_INS | set(run_vars))
     problems += check_result_path(raw.get("evaluate"))
@@ -269,6 +289,7 @@ def load(path: str | Path) -> FitSpec:
         max_retries=max_retries,
         circuit_breaker=circuit_breaker,
         model_version_command=model_version_command,
+        cleanup=raw.get("cleanup"),
         raw=raw,
     )
 
@@ -336,24 +357,27 @@ def check_execution(block: Any, label: str = "execution") -> tuple[Execution, li
     """An execution block (or rescore_execution, which has the same schema); problems are named by label."""
     if not isinstance(block, dict):
         return Execution(), [f"{label} must be a mapping"]
-    known = {"backend", "max_concurrent", "poll_interval", "slurm"}
+    known = {"backend", "max_concurrent", "poll_interval", "slurm"} | ({"smoke_run_alone"} if label == "execution" else set())
     problems = [f"{label}: unknown field '{key}'" for key in sorted(set(block) - known)]
     backend = block.get("backend", "local")
     max_concurrent = block.get("max_concurrent", 1)
     poll_interval = block.get("poll_interval", 30.0)
+    smoke_run_alone = block.get("smoke_run_alone", True)
     if backend not in BACKENDS:
         problems.append(f"{label}.backend must be one of {list(BACKENDS)}, got {backend!r}")
     if not (is_integer(max_concurrent) and max_concurrent >= 1):
         problems.append(f"{label}.max_concurrent must be a positive integer, got {max_concurrent!r}")
     if not (is_number(poll_interval) and poll_interval > 0):
         problems.append(f"{label}.poll_interval must be a positive number of seconds, got {poll_interval!r}")
+    if not isinstance(smoke_run_alone, bool):
+        problems.append(f"{label}.smoke_run_alone must be true or false, got {smoke_run_alone!r}")
     slurm = None
     if backend == "slurm":
         slurm, slurm_problems = check_slurm(block.get("slurm") or {}, label)
         problems += slurm_problems
     elif "slurm" in block:
         problems.append(f"{label}.slurm is only allowed when {label}.backend is slurm")
-    return Execution(backend, max_concurrent, poll_interval, slurm), problems
+    return Execution(backend, max_concurrent, poll_interval, slurm, smoke_run_alone), problems
 
 
 def check_slurm(block: Any, label: str = "execution") -> tuple[SlurmSettings | None, list[str]]:
