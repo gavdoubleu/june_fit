@@ -472,7 +472,8 @@ def test_run_without_deaths_scores_every_priest_death_on_background(tmp_path, tr
 
 def test_run_without_infections_or_deaths_is_scored(tmp_path, trial_copy):
     with h5py.File(trial_copy / "run" / "simulation_events.h5", "a") as events:
-        del events["events/deaths"], events["events/infections"]
+        # Nobody in any event, so JUNE2 writes no /lookups/people either.
+        del events["events/deaths"], events["events/infections"], events["lookups/people"]
     exit_code, result = run_evaluator(trial_copy, tmp_path / "result.json")
     assert exit_code == 0 and result["status"] == "ok" and math.isfinite(result["loss"])
     assert result["diagnostics"]["ever_infected"] == 0 and result["diagnostics"]["simulated_deaths"] == 0

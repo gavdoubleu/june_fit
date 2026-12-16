@@ -113,7 +113,7 @@ def read_event_fields(events, name, fields):
 def home_geo_unit_ids(person_ids, people):
     """Home geo unit id of each person, from /lookups/people (not is_dead or death_time: stale, E 11)."""
     if person_ids.size == 0:
-        return np.empty(0, dtype=people["geo_unit_id"].dtype)
+        return np.empty(0, dtype=np.int32 if people is None else people["geo_unit_id"].dtype)
     order = np.argsort(people["person_id"], kind="stable")
     sorted_ids = people["person_id"][order]
     positions = np.minimum(np.searchsorted(sorted_ids, person_ids), max(len(sorted_ids) - 1, 0))
@@ -147,7 +147,8 @@ def read_events(run_dir):
     with events:
         deaths = read_event_fields(events, "deaths", ["person_id", "time"])
         infected_ids = read_event_fields(events, "infections", ["person_id"])
-        people = read_fields(events, "lookups/people", ["person_id", "geo_unit_id"])
+        # /lookups/people lists only people in some event, so JUNE2 leaves it out of a run with none.
+        people = read_fields(events, "lookups/people", ["person_id", "geo_unit_id"]) if deaths.size else None
         population = read_fields(events, "lookups/population_summary", ["person_id"]).size
     if population == 0:
         raise OutputError(f"{EVENTS_FILE}: /lookups/population_summary is empty")
