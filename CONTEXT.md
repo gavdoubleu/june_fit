@@ -29,7 +29,7 @@ Real-world data a model output is compared against in the loss: a daily series, 
 _Avoid_: observable, data series, objective
 
 **Data source**:
-A family of **Targets** from one kind of real-world data (e.g. deaths, hospital admissions), with its own likelihood, normalised before combining.
+A set of real-world data scored as one unit, with its own likelihood, normalised before combining and given a **Share**: one kind of data (e.g. deaths, hospital admissions), or one kind in one place (e.g. London deaths). It holds one or more **Targets**.
 _Avoid_: target type, dataset
 
 **Share**:
