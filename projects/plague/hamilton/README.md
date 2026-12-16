@@ -12,17 +12,19 @@ From `projects/plague/hamilton/` on the login node, in tmux so the fitter outliv
 
 ```bash
 cd ~/Work/june_fit/projects/plague/hamilton
-tmux new -d -s plague-seed-offset-check-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_43c_fitter.log"
-tmux new -d -s plague-seed-offset-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_43c_fitter.log"
+tmux new -d -s plague-seed-offset-check-43c "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../../.venv/bin/june-fit fit fit_seed_offset_check.yaml 2>&1 | tee ~/Work/plague_seed_offset_check_43c_fitter.log"
+tmux new -d -s plague-seed-offset-43c "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../../.venv/bin/june-fit fit fit_seed_offset.yaml 2>&1 | tee ~/Work/plague_seed_offset_43c_fitter.log"
 ```
 
 The Anthroponotic Fit, no check first:
 
 ```bash
-tmux new -d -s plague-anthroponotic-43c "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_43c_fitter.log"
+tmux new -d -s plague-anthroponotic-43c "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../../.venv/bin/june-fit fit fit_anthroponotic.yaml 2>&1 | tee ~/Work/plague_anthroponotic_43c_fitter.log"
 ```
 
 Re-running a launch command resumes the same Study.
+
+`PYTHONUNBUFFERED=1` is what makes the log follow the Fit. Without it Python block-buffers stdout at 8 KiB, because `tee` is a pipe and not a terminal, and `june-fit` writes one short line per scored Trial: at about 30 Trials an hour the log reaches `tee` in 8 KiB bursts **roughly every 11 hours**, ending each time mid-line. Study 2 ran without it, which is why `plague_seed_offset_43c_study2_fitter.log` sat unchanged from 02:54 to past 13:30 on 16 Dec while its fitter was submitting Trials normally. A log that has stopped growing is not evidence that the fitter has stopped; `june-fit status` and `squeue` are. Anything still in the buffer is lost if the fitter is killed (Python does not flush on SIGTERM), but only the log lines: every loss is in the Trial database, which `status`, `best` and `landscape` read.
 
 ### Study 2 of each: widened bounds, 2000 Trials (15 Dec)
 
@@ -35,6 +37,17 @@ tmux new -d -s plague-anthroponotic-43c-s2 "OMP_NUM_THREADS=1 ../../../.venv/bin
 
 After that, the plain launch commands resume Study 2. Don't repeat `--new-study`: it would start a Study 3. For exploration, `n_startup_trials` (seeds + 256: 475 and 556) has GPSampler draw each Study 2's first 256 Trials uniformly (log-uniform on log params) over the wider box before it models the losses.
 
+### Stopped 16 Dec, with 64 Trials cancelled mid-flight
+
+Both Study 2 fitters were stopped on 16 Dec at about 13:41 (SIGTERM to the two login1 processes, which ended their tmux sessions), after 22.4 h: Seed-offset 666 of 2000 Trials complete, best loss 111336 (Trial 811); Anthroponotic 690 of 2000, best 118067 (Trial 60, a Study 1 seed). No Trial had failed in either. The 64 Trials then in flight — 32 per Fit, all still `PENDING`, none running — were `scancel`led by hand.
+
+**Those 64 Trials are still recorded `submitted`, and resuming needs `circuit_breaker` raised first.** `status` will keep showing `submitted 32` per Fit, and its heartbeat line will keep naming the dead fitter, until a new fitter collects them. When one does, each cancelled job is a `cancelled` poll that `trial_frame.classify` maps to an **infrastructure failure** (cancelled by someone other than `june-fit`: "nothing to do with the params"). Two consequences, both from the defaults, as neither `max_retries` nor `circuit_breaker` is set in the specs:
+
+- `fit_loop.handle_end` counts *every* non-complete Trial towards `failures_in_a_row`, infrastructure failures included, so the default `circuit_breaker: 3` **trips on the third collected Trial** and stops submission. Resuming as-is would stop almost at once, over and over, until all 64 had been worked through a few at a time.
+- Each is then retried as a fresh Trial with the same params (`policy.retry_due` retries infrastructure failures up to the default `max_retries: 2`), so no parameter point is lost.
+
+So before the next resume, set `circuit_breaker` in both specs high enough to absorb the 64 (say 70), run `fit` once to let it collect and retry them, then put it back to 3 — leaving it high would hide a genuine run of failures. Both `circuit_breaker` and `max_retries` are outside `spec_hash` (it covers params, bounds, scale, type, templates, `render_glob`, `run`, `run_vars`, `seed`, `seed_policy`), so changing them does not refuse the resume or start a new Study.
+
 ## Watch
 
 The same commands with `fit_anthroponotic.yaml` (and its own log and landscape file) for the Anthroponotic Fit.
@@ -44,8 +57,10 @@ The same commands with `fit_anthroponotic.yaml` (and its own log and landscape f
 ../../../.venv/bin/june-fit best fit_seed_offset.yaml
 ../../../.venv/bin/june-fit landscape fit_seed_offset.yaml --out ~/Work/plague_seed_offset_landscape.html
 squeue -u $USER
-tail -f ~/Work/plague_seed_offset_fitter.log
+tail -f ~/Work/plague_seed_offset_43c_study2_fitter.log
 ```
+
+`status` is the honest answer to "is it still going?"; `tail -f` only is if the fitter was launched with `PYTHONUNBUFFERED=1` (see Launch).
 
 ## Toolchain
 
