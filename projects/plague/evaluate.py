@@ -268,6 +268,12 @@ def read_target_regions(data_dir):
         return {row["region_name"]: int(row["geo_unit_id"]) for row in csv.DictReader(regions_file)}
 
 
+def read_region_counties(data_dir):
+    """Region name to county (the world's name for the Region's parent unit), from the region table."""
+    with open(data_dir / TARGET_REGIONS_FILE, newline="") as regions_file:
+        return {row["region_name"]: row["county"] for row in csv.DictReader(regions_file)}
+
+
 def read_priest_deaths(data_dir, start_date):
     """All Priest-death Targets, dated in days from start_date (medieval dates: no pandas timestamps)."""
     region_ids = read_target_regions(data_dir)
@@ -355,6 +361,7 @@ class CourtRolls:
     """Court-roll Targets, days from run start: window (start_days, end_days], start −inf where open.
 
     manor_bases holds each Target's Manor base: the geo unit ids whose simulated deaths it counts.
+    counties holds the county of each Target's matched Region (the first of its Manor base).
     """
 
     manor_bases: tuple
@@ -362,6 +369,7 @@ class CourtRolls:
     end_days: np.ndarray
     recorded_deaths: np.ndarray
     kinds: np.ndarray
+    counties: np.ndarray
 
     def __len__(self):
         return len(self.end_days)
@@ -369,12 +377,12 @@ class CourtRolls:
     def subset(self, mask):
         return CourtRolls(
             tuple(base for base, keep in zip(self.manor_bases, mask) if keep), self.start_days[mask],
-            self.end_days[mask], self.recorded_deaths[mask], self.kinds[mask])
+            self.end_days[mask], self.recorded_deaths[mask], self.kinds[mask], self.counties[mask])
 
 
 def read_court_rolls(data_dir, start_date):
     """All Court-roll Targets, dated in days from start_date."""
-    region_ids = read_target_regions(data_dir)
+    region_ids, region_counties = read_target_regions(data_dir), read_region_counties(data_dir)
     path = data_dir / COURT_ROLL_TARGETS_FILE
     with open(path, newline="") as target_file:
         rows = list(csv.DictReader(target_file))
@@ -395,7 +403,14 @@ def read_court_rolls(data_dir, start_date):
         end_days=np.array([days_from_start(row["window_end_inclusive"], start_date) for row in rows]),
         recorded_deaths=np.array([int(row["recorded_deaths"]) for row in rows]),
         kinds=np.array([row["kind"] for row in rows]),
+        counties=np.array([region_counties[base[0]] for base in bases]),
     )
+
+
+def court_rolls_outside_excluded_counties(court_rolls, excluded_counties):
+    """(kept, count left out): Court rolls whose matched Region is not in an Excluded county (E 21b)."""
+    excluded = np.isin(court_rolls.counties, list(excluded_counties))
+    return court_rolls.subset(~excluded), int(excluded.sum())
 
 
 def court_rolls_in_window(court_rolls, window_days):
@@ -515,11 +530,22 @@ def source_terms(deviances, observation_counts, shares):
     }
 
 
+def checked_excluded_counties(excluded_counties, data_dir):
+    """The Excluded counties as a set; each must be the county of some Target Region, so a misspelling fails."""
+    excluded = set(excluded_counties)
+    known = set(read_region_counties(data_dir).values())
+    unknown = excluded - known
+    if unknown:
+        raise ValueError(f"unknown Excluded counties {sorted(unknown)}; Target Regions lie in {sorted(known)}")
+    return excluded
+
+
 def evaluate(trial_dir, data_dir, settings):
     """Score a Trial; return (loss, terms, diagnostics). Raises OutputError on bad run output."""
     run = read_run(trial_dir / settings.run_id)
     shifts = np.arange(settings.shift_min, settings.shift_max + 1)
     window_days = scoring_window_days(run.start_date, settings.data_cut_off)
+    excluded_counties = checked_excluded_counties(settings.excluded_counties, data_dir)
     priest_deaths, priests_before_start, priests_after_cut_off = priest_deaths_in_window(
         read_priest_deaths(data_dir, run.start_date), window_days)
     if len(priest_deaths) == 0:
@@ -528,8 +554,9 @@ def evaluate(trial_dir, data_dir, settings):
     priest_scores = score_priest_deaths(
         priest_deaths, deaths_by_region, lag_kernels(settings), settings.background_floor, window_days,
         shifts)
-    court_rolls, courts_before_start, courts_after_cut_off = court_rolls_in_window(
-        read_court_rolls(data_dir, run.start_date), window_days)
+    court_rolls, courts_in_excluded_counties = court_rolls_outside_excluded_counties(
+        read_court_rolls(data_dir, run.start_date), excluded_counties)
+    court_rolls, courts_before_start, courts_after_cut_off = court_rolls_in_window(court_rolls, window_days)
     if len(court_rolls) == 0:
         raise ValueError(f"no Court roll windows ending in [{run.start_date}, {settings.data_cut_off}]")
     court_scores = score_court_rolls(
@@ -574,6 +601,7 @@ def evaluate(trial_dir, data_dir, settings):
         "data_cut_off": settings.data_cut_off.isoformat(),
         "scoring_window_days": window_days,
         "shifts": [int(shifts[0]), int(shifts[-1])],
+        "excluded_counties": sorted(excluded_counties),
         "loss_by_shift": loss_by_shift,
         "day0_shift_at_range_edge": at_edge,
         "population": run.population,
@@ -590,6 +618,7 @@ def evaluate(trial_dir, data_dir, settings):
         "court_rolls_scored": len(court_rolls),
         "court_rolls_before_run_start": courts_before_start,
         "court_rolls_after_data_cut_off": courts_after_cut_off,
+        "court_rolls_in_excluded_counties": courts_in_excluded_counties,
         "court_roll_recorded_deaths": int(court_rolls.recorded_deaths.sum()),
         "court_roll_implied_deaths": float(court_scores.implied_deaths_by_shift[chosen]),
     }
@@ -624,10 +653,18 @@ def parse_arguments(argv=None):
     priests.add_argument("--death-kernel-sd", type=float, default=1.0, help="normal sd, days")
 
     courts = parser.add_argument_group("Court rolls (E 17–18a)")
-    courts.add_argument("--tenant-fraction", type=float, default=0.2)
+    courts.add_argument("--tenant-fraction", type=float, default=1 / 13,
+                        help="roll-recorded deaths / all deaths; 1/13: each Court-roll death stands for 13 deaths")
     courts.add_argument("--expected-count-floor", type=float, default=0.01, help="μ floor")
     courts.add_argument("--taper-midpoint", type=float, default=21.0, help="Lost-court taper m, days")
     courts.add_argument("--taper-width", type=float, default=5.0, help="Lost-court taper s, days")
+
+    counties = parser.add_argument_group("Excluded counties (E 21b)")
+    counties.add_argument(
+        "--excluded-counties", type=lambda text: [name for name in text.split(",") if name], default=[],
+        help="comma-separated counties, spelled as the world names them (e.g. KENT,DURHAM), whose Court rolls "
+             "are not scored (their Priest deaths still are)",
+    )
 
     rates = parser.add_argument_group("Overall rates (E 19)")
     rates.add_argument("--mortality-target", type=float, default=0.5)

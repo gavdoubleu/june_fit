@@ -131,6 +131,27 @@ def test_records_outside_the_scoring_window_are_left_out_and_counted():
     assert list(kept.reference_days) == [0, 10, 99]
 
 
+def test_court_rolls_in_excluded_counties_are_left_out_and_counted():
+    courts = court_rolls([[1], [2, 3], [4]], [None] * 3, [10, 20, 30], [1, 2, 3], ["lower_bound"] * 3,
+                         ["KENT", "DEVON", "CHESHIRE"])
+    kept, excluded = evaluate.court_rolls_outside_excluded_counties(courts, {"KENT", "CHESHIRE"})
+    assert excluded == 2 and list(kept.end_days) == [20] and len(kept.manor_bases) == 1
+
+
+def test_no_excluded_counties_keeps_every_court_roll():
+    courts = court_rolls([[1], [2]], [None] * 2, [10, 20], [1, 2], ["lower_bound"] * 2, ["KENT", "DEVON"])
+    kept, excluded = evaluate.court_rolls_outside_excluded_counties(courts, set())
+    assert excluded == 0 and len(kept) == 2
+
+
+def test_court_rolls_are_read_with_their_counties():
+    import datetime
+    courts = evaluate.read_court_rolls(DATA_DIRECTORY, datetime.date(1348, 6, 1))
+    assert {county: int((courts.counties == county).sum())
+            for county in ["KENT", "HEREFORDSHIRE", "CHESHIRE", "DURHAM"]} == {
+        "KENT": 11, "HEREFORDSHIRE": 0, "CHESHIRE": 0, "DURHAM": 0}
+
+
 def test_scoring_window_includes_both_ends():
     import datetime
     assert evaluate.scoring_window_days(datetime.date(1348, 6, 1), datetime.date(1348, 6, 10)) == 10
@@ -147,14 +168,16 @@ def test_background_floor_must_be_a_share(background_floor):
 # Court-roll scorer.
 
 
-def court_rolls(region_ids, start_days, end_days, recorded_deaths, kinds):
+def court_rolls(region_ids, start_days, end_days, recorded_deaths, kinds, counties=None):
     """Court-roll Targets; each entry of region_ids is a Manor base (list of geo unit ids), a start of None is open."""
+    counties = ["DEVON"] * len(region_ids) if counties is None else counties
     return evaluate.CourtRolls(
         manor_bases=tuple(np.array(base) for base in region_ids),
         start_days=np.array([-np.inf if start is None else start for start in start_days], dtype=float),
         end_days=np.array(end_days),
         recorded_deaths=np.array(recorded_deaths),
         kinds=np.array(kinds),
+        counties=np.array(counties),
     )
 
 
@@ -328,7 +351,7 @@ def test_every_scoring_setting_is_a_flag():
                  "presentation_kernel_sigma", "presentation_kernel_scale", "death_kernel_sd",
                  "tenant_fraction", "expected_count_floor", "taper_midpoint", "taper_width",
                  "mortality_target", "mortality_sd", "morbidity_target", "morbidity_sd",
-                 "shift_min", "shift_max", "data_cut_off"]:
+                 "shift_min", "shift_max", "data_cut_off", "excluded_counties"]:
         assert hasattr(settings, name), name
 
 
@@ -351,7 +374,8 @@ def test_fixture_result_has_full_shape(tmp_path):
 
 
 def test_fixture_shift_search_and_priest_diagnostics(tmp_path):
-    _, result = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json")
+    # At the default 1/13 the fixture's best shift is 0; 0.2 gives it an interior one to check the search with.
+    _, result = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json", "--tenant-fraction", "0.2")
     diagnostics, shift = result["diagnostics"], result["terms"]["day0_shift"]
     assert diagnostics["shifts"] == [-30, 120] and len(diagnostics["loss_by_shift"]) == 151
     assert result["loss"] == pytest.approx(min(diagnostics["loss_by_shift"]))
@@ -382,6 +406,24 @@ def test_tenant_fraction_reaches_the_score(tmp_path):
     _, high = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "high.json", "--tenant-fraction", "0.25", *one_shift)
     assert low["terms"]["sources"]["court_rolls"]["deviance"] != high["terms"]["sources"]["court_rolls"]["deviance"]
     assert low["diagnostics"]["court_roll_implied_deaths"] < high["diagnostics"]["court_roll_implied_deaths"]
+
+
+def test_excluded_counties_reach_the_score(tmp_path):
+    counties = ["--excluded-counties", "KENT,DURHAM,HEREFORDSHIRE,CHESHIRE"]
+    _, every = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "every.json")
+    _, result = run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json", *counties)
+    diagnostics = result["diagnostics"]
+    assert diagnostics["excluded_counties"] == ["CHESHIRE", "DURHAM", "HEREFORDSHIRE", "KENT"]
+    assert every["diagnostics"]["court_rolls_in_excluded_counties"] == 0
+    assert diagnostics["court_rolls_in_excluded_counties"] == 11
+    assert diagnostics["court_rolls_scored"] < every["diagnostics"]["court_rolls_scored"]
+    assert diagnostics["priest_deaths_scored"] == every["diagnostics"]["priest_deaths_scored"]
+    assert result["loss"] != every["loss"]
+
+
+def test_misspelt_excluded_county_is_rejected(tmp_path):
+    with pytest.raises(ValueError, match="KENTT"):
+        run_evaluator(FIXTURE_TRIAL_DIRECTORY, tmp_path / "result.json", "--excluded-counties", "KENTT")
 
 
 def test_data_cut_off_reaches_the_score(tmp_path):

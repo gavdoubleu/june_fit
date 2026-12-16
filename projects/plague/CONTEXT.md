@@ -80,6 +80,10 @@ _Avoid_: epsilon, contamination (in prose)
 The last calendar date scored, so that every **Trial** of a **Fit** covers it: in a **Fit** with a **Day-0 shift**, the run end plus the most negative shift; in one with a **Seed offset** or a **Rat seed day**, the last simulated day (the day before the run end, which is fixed). **Priest deaths** and **Court roll** windows past it are left out of every score.
 _Avoid_: end date (the run's), horizon
 
+**Excluded county**:
+A county of the **Medieval world** whose population is mostly guessed, so its death counts are not trusted: **Court roll**s matched to its **Region**s are left out of every score; set per fit. Its **Priest deaths** are still scored, as they measure timing, not the death level. Its people are still simulated and its deaths still count in the overall rates.
+_Avoid_: dropped county, skipped county (that is the five lost to the old partitioner)
+
 **Scoring window**:
 The calendar dates whose **Priest deaths** and **Court roll** windows are scored, from its opening date to the **Data cut-off**, the same for every **Trial** of a **Fit**. In a **Fit** with a **Seed offset** or a **Rat seed day** it opens at the fixed run start, before the earliest seed, so a late seed pays for the deaths it misses rather than skipping them.
 _Avoid_: run window, scoring period

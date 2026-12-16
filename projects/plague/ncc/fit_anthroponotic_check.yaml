@@ -77,7 +77,8 @@ evaluate: >-
   --institution-kernel-sigma 0.935 --institution-kernel-scale 23.05
   --presentation-kernel-sigma 1.819 --presentation-kernel-scale 5.0
   --death-kernel-sd 1.0
-  --tenant-fraction 0.2 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --tenant-fraction 0.07692307692307693 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --excluded-counties KENT,DURHAM,HEREFORDSHIRE,CHESHIRE
   --mortality-target 0.5 --mortality-sd 0.1 --morbidity-target 0.7 --morbidity-sd 0.1
   --shift-min 0 --shift-max 0 --data-cut-off 1350-02-28
 

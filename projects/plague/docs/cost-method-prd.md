@@ -61,7 +61,9 @@ The terms are combined with the core `combine`: each is normalised by its observ
 22. I require the loss to be core `combine` over the four sources. Each source's observation count is the number of scored observations (Priest deaths kept; Court roll entries kept; 1 for each rate), not a sum of deaths, so that each source is normalised per observation.
 23. I require the Shares set on the evaluate command, defaulting to Priest deaths 0.5, Court rolls 0.5, Overall mortality rate 0, Overall morbidity rate 0, so that the first Study fits to records alone.
 24. I require a source with Share 0 still computed and reported, so that its value is visible without it steering the fit.
-25. I require every scoring setting (Shares, ε, lag kernel parameters, Tenant fraction, μ floor, Lost-court taper midpoint and width, rate targets and sds, shift range, Data cut-off) passed on the evaluate command in `fit.yaml`, not read from a side file, so that any change changes the Evaluator id and the core's drift guard and rescore work.
+21b. I require the Evaluator to leave out, at scoring time, the Court roll entries whose matched Region lies in an **Excluded county** (a setting, `--excluded-counties`; Kent, Durham, Herefordshire and Cheshire from 2026-12-16), with the count left out reported in diagnostics, so that counties whose world population is mostly guessed do not set the death level the fit pulls towards. Their Priest deaths are still scored: each Region's death-time density is normalised by its own death count, so they measure timing, not level. Their simulated deaths still count towards the overall rates. The county is the Region's parent unit in the world, written into `target-regions.csv` by Target preparation; the Target files keep every record.
+
+25. I require every scoring setting (Shares, ε, Excluded counties, lag kernel parameters, Tenant fraction, μ floor, Lost-court taper midpoint and width, rate targets and sds, shift range, Data cut-off) passed on the evaluate command in `fit.yaml`, not read from a side file, so that any change changes the Evaluator id and the core's drift guard and rescore work.
 
 ### Day-0 shift
 

@@ -4,7 +4,8 @@ Figures marked † come from memory of the literature and have not yet been chec
 
 ## Decision
 
-- **Central value: 0.2**, one value for every **Court roll** entry (South-West and Norfolk alike). Rounded up from the reasoned 0.18 (below) on 2026-12-13: a round value, within the literature range, with the sensitivity fits covering the spread. Court-roll feasibility figures ([court-roll-feasibility.md](court-roll-feasibility.md), [court-roll-windows.md](court-roll-windows.md)) restated at 0.2: 18 of 77 manors above 0.2 × base population (20 at 0.18).
+- **Current value: 1/13 (≈ 0.077), set 2026-12-16:** each Court-roll death stands for R = 13 deaths in the population. Passed as `--tenant-fraction 0.07692307692307693` (the evaluate default is `1 / 13`). This is below the 0.13 sensitivity bound reasoned below. The `*_study1.yaml` specs keep 0.2, as that is what those Studies ran.
+- **Earlier central value: 0.2**, one value for every **Court roll** entry (South-West and Norfolk alike). Rounded up from the reasoned 0.18 (below) on 2026-12-13: a round value, within the literature range, with the sensitivity fits covering the spread. Court-roll feasibility figures ([court-roll-feasibility.md](court-roll-feasibility.md), [court-roll-windows.md](court-roll-windows.md)) restated at 0.2: 18 of 77 manors above 0.2 × base population (20 at 0.18).
 - **Sensitivity bounds: 0.13 and 0.25.** These are separate fits; the uncertainty is not a prior.
 
 ## Framing
