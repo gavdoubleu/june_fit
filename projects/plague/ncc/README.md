@@ -48,7 +48,27 @@ tmux new -d -s plague-zoonotic-check "OMP_NUM_THREADS=1 ../../../.venv/bin/june-
 tmux new -d -s plague-zoonotic "OMP_NUM_THREADS=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml 2>&1 | tee ~/Work/plague_zoonotic_43_fitter.log"
 ```
 
+That plain command now resumes Study `plague_zoonotic-2` (see below), whose log is `~/Work/plague_zoonotic_43_study2_fitter.log`. Add `PYTHONUNBUFFERED=1` after `OMP_NUM_THREADS=1` so the log keeps up with the Fit (`../hamilton/README.md`, Launch).
+
 Watch with `status`/`best fit_zoonotic.yaml`: commands on bare `fit.yaml` show the other Fit.
+
+### Another 1,000 Trials (15 Dec)
+
+The Study's first 300 Trials finished on 14 Dec. `n_trials` was raised to 1,300 and the sampler is `TPESampler` with `multivariate: true`, in place of `GPSampler`: a GP refit costs O(n^3) in Trials, so 1,300 points would make every ask slow, and TPE spreads its draws more widely. Neither `n_trials` nor the sampler is in the spec hash, so the plain launch command resumed the same Study with the 300 Trials as the sampler's history — no `--new-study`, no re-run. It reached 1,175 complete Trials before the Evaluator change below stopped it.
+
+Bounds were unchanged. `human_to_rat_deposition` sat on its 500 upper bound in 9 of the top 20 Trials of the first 300 (old Evaluator), but those 20 span 62–500, so the loss looks flat up there rather than cut off; if the extra Trials pin the bound more sharply, raising it needs a new Study seeded from this one.
+
+### Study `plague_zoonotic-2`: rescored seeds, 1,000 more Trials (16 Dec)
+
+Upstream commit `f7192b0` changed the Court-roll scoring on every live spec: `--tenant-fraction` 0.2 → 1/13, and `--excluded-counties KENT,DURHAM,HEREFORDSHIRE,CHESHIRE`. That gives a new Evaluator id (`3f2acbcfc7db8a5a`; the old one is `99d24de8f4a9ecd5`), so Study 1's losses no longer match what new Trials would score. The Fit was stopped (its 32 running jobs cancelled), and `june-fit rescore fit_zoonotic.yaml` rescored all 1,175 complete Trials under the new Evaluator. It used `rescore_execution`: 1 task, 1G, 10 min a job, as one evaluation takes ~11 s and ~114 MB.
+
+The 32 cancelled Trials were then collected by a plain `fit` with `n_trials` briefly set to 1,175, so nothing new was submitted. They are recorded as Infrastructure failures, as `--new-study` is refused while any Trial is still running. The new Study was started on 16 Dec, 17:31, with `TPESampler` (`multivariate: true`) and `n_trials: 1000`, which counts only this Study's own Trials:
+
+```bash
+tmux new -d -s plague-zoonotic-s2 "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../../.venv/bin/june-fit fit fit_zoonotic.yaml --new-study 2>&1 | tee ~/Work/plague_zoonotic_43_study2_fitter.log"
+```
+
+It was seeded with the 1,175 rescored Trials (`seeded 1175 Trial(s) scored by evaluator 3f2acbcfc7db8a5a`). Bounds are unchanged, so no `--seed-from` was needed. Don't repeat `--new-study`: it would start a third Study. The plain launch command resumes this one.
 
 ### Zoonotic Studies 1–2: a world missing five counties, superseded
 

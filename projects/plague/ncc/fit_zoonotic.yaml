@@ -115,9 +115,34 @@ execution:
     cpus_per_task: 1
     mem: 32G
 
+# rescore only evaluates: one evaluate.py on a finished Trial took 11 s and 114 MB (16 Dec, trial-0005).
+rescore_execution:
+  backend: slurm
+  max_concurrent: 32
+  poll_interval: 15
+  slurm:
+    partition: cpu
+    time: '00:10:00'
+    nodes: 1
+    ntasks: 1
+    cpus_per_task: 1
+    mem: 1G
+
 # n_trials is the stopping rule and counts only the current Study's own Trials, not seeds; max_hours a backstop
 # (per fitter run). fit.yaml's Study 1: 300 Trials in 6.6 h.
+# 15 Dec: the first 300 Trials of this Study are complete, so n_trials rises to 1,300 for
+# another 1,000. n_trials and sampler are outside the spec hash, so this resumes the same Study with those 300
+# Trials as the sampler's history.
+# TPESampler in place of GPSampler for the extra 1,000: a GP refit costs O(n^3) in Trials and 1,300 points would
+# make every ask slow, while TPE's cost is flat and it spreads its draws more widely. multivariate samples the
+# three parameters jointly, as rat_to_human_transmissibility and human_to_rat_deposition trade off against each
+# other. Optuna 5.1 already defaults constant_liar to True, so the up-to-32 asked-but-unscored Trials are counted
+# and parallel asks don't clump.
+# 16 Dec: Study 1 stopped at 1,175 complete Trials when the Evaluator changed (tenant fraction 1/13, Excluded
+# counties); all 1,175 were rescored. Study 2 (fit --new-study) is seeded with them and runs 1,000 Trials of its own.
 minimiser:
-  sampler: GPSampler
-  n_trials: 300
+  sampler: TPESampler
+  sampler_kwargs:
+    multivariate: true
+  n_trials: 1000
   max_hours: 96
