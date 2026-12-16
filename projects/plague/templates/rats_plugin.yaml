@@ -11,12 +11,10 @@ simulation:
   stochastic_flea_infection: true  # humans infect whole fleas, not fractions (as fitted_3)
   rng_seed: {{ seed }}  # Trial seed; unset, every Trial would share the default stream
 
+# No rat state written: the Evaluator scores only human output, and state.bin was ~2.1 GB per Trial.
+# The plugin skips its writer when compartments is empty (directory would default to results/).
 output:
-  directory: {{ trial_dir }}/rats  # created by the run command; the plugin does not create it
-  output_file: state.bin
-  snapshot_interval_days: 7.0
-  flush_interval_days: 31.0
-  compartments: [RS, RI, FS, FI]
+  compartments: []
 
 # Round-down extinction: after each ODE step, zero a compartment when its
 # *effective population* is both below rounding_down_threshold AND has

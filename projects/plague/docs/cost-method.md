@@ -50,6 +50,8 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 
 **Why:** the old cost skipped such settlements, which rewarded Trials where plague never arrived. The floor penalises them heavily but finitely, with no special case.
 
+**Excluded counties (2026-12-16):** Kent, Durham, Herefordshire and Cheshire, whose world populations are mostly guessed, have their Court rolls left out: the 11 entries of Boxley (Kent, 97 recorded deaths), the only manor matched there. Their 415 Priest deaths (Kent 254, Herefordshire 96, Cheshire 57, Durham 8) are still scored, since the Priest-death score normalises each Region's deaths and so measures timing, not level. The counties are still simulated and their deaths still count in the overall rates.
+
 ## 4. Court rolls: Poisson with a fixed Tenant fraction
 
 **Decision:**
@@ -61,7 +63,7 @@ So the Evaluator scores from the **raw reference date** (presentation if present
 
 **Full-window smoke run (seed 1348), Evaluator build 2026-12-13:** Tenant-fraction-implied 2,239 against 2,419 recorded court-roll deaths at the chosen shift. Court rolls alone choose a Day-0 shift of 10 d, Priest deaths alone 64 d; with Shares 0.5 / 0.5 the combined loss picks 10 d, since a court entry weighs about 17 times a Priest death (court weighted contribution 120,625 against 37,956). The two sources disagree on timing by about 8 weeks on this run.
 
-**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. Value 0.2 (rounded from the reasoned 0.18, 2026-12-13), with sensitivity fits at 0.13 and 0.25 (Walsham-le-Willows reconstruction plus household multipliers): see `projects/plague/data/tenant-fraction.md`. A small floor matters because many entries record 0 deaths.
+**Why fixed, not profiled:** the rolls are real records, and the overall rates are ball-park guesses. Profiling the fraction would hand the death level to the rates, which is backwards. Value 1/13 (R = 13 deaths per Court-roll death, 2026-12-16; was 0.2, rounded from the reasoned 0.18, 2026-12-13), with sensitivity fits at 0.13 and 0.25 (Walsham-le-Willows reconstruction plus household multipliers): see `projects/plague/data/tenant-fraction.md`. A small floor matters because many entries record 0 deaths.
 
 ## 5. Overall rates: off at first
 
