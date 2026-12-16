@@ -12,6 +12,7 @@ from test_fit_failures import write_crashing_fit
 from test_resume import start_fitter, wait_for_runs, write_logging_fit
 
 STATUS_KEYS = {
+    "cleanup_failed",
     "fit_name",
     "source",
     "fit_running",
@@ -59,6 +60,7 @@ def test_status_json_after_fit_has_every_field(finished_fit, capsys):
     assert status["running"] == []
     assert status["unscored"] == [] and status["other_evaluators"] == {}
     assert status["failure_streak"] == 0
+    assert status["cleanup_failed"] == []
     assert status["budget"]["complete"] == 12 and status["budget"]["n_trials"] == 12
     assert status["study_name"] == "toy"
     assert status["budget"]["max_hours"] is None and status["budget"]["hours_elapsed"] >= 0

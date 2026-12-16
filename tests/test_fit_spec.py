@@ -33,6 +33,11 @@ REJECTED = {
     "unknown backend": (lambda fit: fit.update(execution={"backend": "pbs"}), "execution.backend must be one of"),
     "max_concurrent zero": (lambda fit: fit.update(execution={"max_concurrent": 0}), "max_concurrent must be a positive"),
     "poll_interval negative": (lambda fit: fit.update(execution={"poll_interval": -1}), "poll_interval must be a positive"),
+    "smoke_run_alone not bool": (lambda fit: fit.update(execution={"smoke_run_alone": "no"}), "smoke_run_alone must be true or false"),
+    "smoke_run_alone in rescore_execution": (
+        lambda fit: fit.update(rescore_execution={"smoke_run_alone": False}),
+        "rescore_execution: unknown field 'smoke_run_alone'",
+    ),
     "n_trials not integer": (lambda fit: fit.update(minimiser={"n_trials": 2.5}), "n_trials must be a positive integer"),
     "sampler_kwargs not mapping": (lambda fit: fit.update(minimiser={"sampler_kwargs": [1]}), "sampler_kwargs must be a mapping"),
     "unknown minimiser field": (lambda fit: fit.update(minimiser={"samplr": "TPESampler"}), "minimiser: unknown field 'samplr'"),

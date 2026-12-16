@@ -1,7 +1,8 @@
 """Execution layer: run a Trial's job script and report its state in backend-independent terms.
 
-The job script writes its exit codes ({"run": int, "evaluate": int | null}) to the JobFiles
-exit_codes path when it finishes; a backend reads it there to tell success from failure. Backends
+The job script writes its exit codes ({"run": int, "evaluate": int | null}, plus "cleanup": int | null
+when the Backend has a Cleanup) to the JobFiles exit_codes path when it finishes; a backend reads run and
+evaluate there to tell success from failure. The cleanup code never changes the job's state (ADR-0003). Backends
 honour the paths in JobFiles and build no Trial-dir filename of their own (ADR 0001).
 """
 

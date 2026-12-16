@@ -2,8 +2,8 @@
 
 TrialLifecycle starts, polls and recovers each Trial; FitLoop decides when to poll the running
 ones and stops on a budget or a fatal failure. Budgets count the current Study's Trials only. The
-Study's first Trial (the smoke run of the initial values) runs alone; once
-one Trial is complete, a slot is refilled as soon as any Trial finishes. A failed Trial is told
+Study's first Trial (the smoke run of the initial values) runs alone, unless
+execution.smoke_run_alone is false; once one Trial is complete, a slot is refilled as soon as any Trial finishes. A failed Trial is told
 FAIL; trial_lifecycle.policy decides whether it is retried, as a new row with the same params
 and retry_of set. A Trial whose configs fail to render for its values is a Model failure with
 no job or trial dir. No Trial is submitted beyond the budget: complete plus running never exceeds
@@ -57,6 +57,10 @@ class Detached(Exception):
 
 class FirstTrialFailed(FitLoopError):
     """The first Trial, the smoke run of the initial values, was a Model failure."""
+
+
+class FirstTrialCleanupFailed(FitLoopError):
+    """The first Trial was scored, but its Cleanup failed: a systematic cleanup bug would fill the disk (ADR-0003)."""
 
 
 class TrialDirBlocked(FitLoopError):
@@ -180,8 +184,14 @@ class FitLoop:
             self.submit_failed(failed.error)
 
     def slots(self) -> int:
-        """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent."""
-        return self.spec.execution.max_concurrent if self.ledger.study_complete_count() else 1
+        """The Study's first Trial runs alone, so a broken setup costs one run; then max_concurrent.
+
+        With execution.smoke_run_alone false, max_concurrent from the start: a broken setup still stops the
+        fit when the first Trial fails, but the Trials submitted alongside it run to the end first.
+        """
+        execution = self.spec.execution
+        alone = execution.smoke_run_alone and not self.ledger.study_complete_count()
+        return 1 if alone else execution.max_concurrent
 
     def may_submit(self) -> bool:
         return (
@@ -236,6 +246,12 @@ class FitLoop:
             self.stop_submitting(EvaluatorChanged(*end.evaluator_change))
         if end.complete:
             self.failures_in_a_row = 0
+            if end.cleanup_exit is not None and end.is_first_trial and self.fatal is None:
+                logs = " and ".join(str(log_file) for log_file in end.log_files)
+                self.stop_submitting(FirstTrialCleanupFailed(
+                    f"first Trial's cleanup exited {end.cleanup_exit}, so the setup is broken; stopping. "
+                    f"Trial {end.trial_number} is complete and keeps its model output. See {logs}"
+                ))
             return
         self.failed += 1
         self.failures_in_a_row += 1
@@ -270,14 +286,17 @@ class FitLoop:
         return None
 
 
-def run_fit(spec: FitSpec, report: Callable[[str], None] = print, new_study: bool = False) -> FitSummary:
-    """Resume the current Study (or start the first); with new_study, start a new seeded Study first."""
+def run_fit(
+    spec: FitSpec, report: Callable[[str], None] = print, new_study: bool = False, seed_from: FitSpec | None = None
+) -> FitSummary:
+    """Resume the current Study (or start the first); with new_study, start a new seeded Study first,
+    also seeded from seed_from's Trials if given (see TrialLedger.open_new_study)."""
     if spec.minimiser.n_trials is None:
         raise FitLoopError("minimiser.n_trials must be set to run a fit")
     if spec.execution.slurm is not None:
         report(f"sbatch flags: {shlex.join(sbatch_flags(spec.execution.slurm))}")
     with FitLock(spec.paths.trial_root, report), TrialStore(spec.paths.trial_root) as store:
-        ledger = TrialLedger.open_new_study(spec, store, report) if new_study else TrialLedger.open(spec, store)
+        ledger = TrialLedger.open_new_study(spec, store, report, seed_from) if new_study else TrialLedger.open(spec, store)
         interrupted = Interrupt()
         backend = make_backend(
             spec.execution, spec.paths.trial_root, ledger.reads.fit_token().created_at, interrupted.wait, report

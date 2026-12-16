@@ -54,6 +54,7 @@ class TrialEnd:
     is_first_trial is true for the Study's first Trial (its smoke run) and any Retry of it. log_files are the job's stderr and stdout,
     or empty if no job was submitted. evaluator_change is (expected id, recorded id) when the job ran
     an Evaluator other than both the fit's and the one the Trial was prepared under (ADR-0002).
+    cleanup_exit is a complete Trial's failed (non-zero) cleanup exit code, else None (ADR-0003).
     """
 
     trial_id: int
@@ -63,6 +64,7 @@ class TrialEnd:
     failure_class: str | None = None
     failure_reason: str | None = None
     evaluator_change: tuple[str, str] | None = None
+    cleanup_exit: int | None = None
 
     @property
     def complete(self) -> bool:
@@ -178,15 +180,23 @@ class TrialLifecycle:
             running.trial_id, running.identity, scored_id, result.loss, result.status, result.terms
         )
         self.report(f"{prepared.trial_dir.name}: loss {result.loss:.6g}")
+        end = self.trial_end(chain)
+        if cleanup_exit := trial_frame.cleanup_exit(prepared.trial_dir):
+            logs = " and ".join(str(log_file) for log_file in prepared.trial_dir.log_files)
+            self.report(
+                f"warning: {prepared.trial_dir.name}: cleanup exited {cleanup_exit}; the Trial is complete and its "
+                f"model output is left in place. See {logs}"
+            )
+            end = dataclasses.replace(end, cleanup_exit=cleanup_exit)
         # A re-attached Trial that ran the Evaluator it was prepared under is no change this fit made.
         if scored_id in (self.evaluator.id, running.prepared_evaluator_id):
-            return self.trial_end(chain)
+            return end
         expected_id = running.prepared_evaluator_id or self.evaluator.id
         self.report(
             f"{prepared.trial_dir.name}: evaluator changed during the fit "
             f"({expected_id} → {scored_id}); scored under {scored_id}"
         )
-        return dataclasses.replace(self.trial_end(chain), evaluator_change=(expected_id, scored_id))
+        return dataclasses.replace(end, evaluator_change=(expected_id, scored_id))
 
     def trial_end(
         self, chain: list[TrialRecord], failure_class: str | None = None, failure_reason: str | None = None

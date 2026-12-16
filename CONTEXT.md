@@ -9,7 +9,7 @@ One application of the fitter (e.g. the plague fit), with its own world, **Backe
 _Avoid_: study, case study (the **Study** is the minimiser's memory), example
 
 **Backend**:
-A model plus its run command, config templates and evaluator, interchangeable from the fitter's point of view.
+A model plus its run command, config templates and evaluator, and optionally a **Cleanup**; interchangeable from the fitter's point of view.
 _Avoid_: engine, simulator (when meaning the pluggable unit)
 
 **Fit parameter**:
@@ -36,6 +36,10 @@ _Avoid_: target type, dataset
 The fraction of the total loss a **Data source** is given; shares sum to 1 and are set per fit.
 _Avoid_: weight (a weight is the raw multiplier a share is turned into)
 
+**Fit**:
+One fitting problem: a fit spec (its **Fit parameters**, templates, run command and run_vars) and the **Trial database** it owns. A **Project** may have several **Fits**, e.g. differing in which model inputs are fitted and which are fixed; each holds one or more **Studies**.
+_Avoid_: study (a **Study** lives inside a **Fit**), experiment, run
+
 **Trial**:
 One evaluation of the model at one set of **Fit parameter** values: rendered configs, a run, and a scored result, kept in its own **Trial dir**.
 _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sample
@@ -43,6 +47,10 @@ _Avoid_: run (a trial contains a run), job (a SLURM job executes a trial), sampl
 **Trial dir**:
 The on-disk half of a **Trial**: its rendered configs, manifest, job script, job logs, exit codes and result, laid out the same way whatever the execution backend.
 _Avoid_: run dir, job dir, output dir
+
+**Cleanup**:
+An optional last step of a **Trial**'s job. It runs only after the run and evaluate steps have both succeeded, and it does whatever the **Project** chooses with the model output in the **Trial dir**: summarise it, compress it, delete it, or a mix of these. It never touches the fitter's own files there (rendered configs, manifest, result, exit codes, job script, logs, rescores). A **Rescore** never runs it. A failed **Cleanup** is warned about and leaves the output in place; it never fails the **Trial**.
+_Avoid_: teardown, post-processing, purge
 
 **Replay**:
 Re-rendering a recorded **Trial**'s configs, with its **Fit parameter** values, seed and trial id, outside the fit; refused if the fit spec has changed since the **Trial** ran.
@@ -61,7 +69,7 @@ The minimiser's memory of past **Trials**, used only to propose new ones; rebuil
 _Avoid_: trial database, fit history
 
 **Seeded Trial**:
-A complete **Trial** of an earlier **Study**, with the current spec hash and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
+A complete **Trial** of an earlier **Study**, with the current spec hash (or that of a `--seed-from` spec differing only in bounds, if within the current bounds) and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
 _Avoid_: warm start, prior Trial
 
 **Infrastructure failure**:
@@ -102,17 +110,20 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - A **Project** supplies one or more **Backends** and **Data sources**; the fitter core knows nothing project-specific
 - A **Data source** holds one or more **Targets**; the loss is the **Share**-weighted sum of each **Data source**'s normalised likelihood
 - A failed **Trial** is an **Infrastructure failure**, a **Resource-limit failure** or a **Model failure**; only the first two get a **Retry**
-- A **Trial** whose job script recorded run and evaluate both succeeding is never failed by how its job ended afterwards (a limit, a lost node, a pre-emption or a cancel); its result still has to read as valid
+- A **Trial** whose job script recorded run and evaluate both succeeding is never failed by how its job ended afterwards (a limit, a lost node, a pre-emption, a cancel or a failed **Cleanup**); its result still has to read as valid
+- A **Rescore** reads only what a **Trial**'s **Cleanup** left; an **Evaluator** that needs more can only score **Trials** that are run again
 - Each **Trial** that got as far as rendering has exactly one **Trial dir**; a **Trial** whose configs failed to render has none
 - A **Backend** has exactly one **Evaluator** at a time; changing it gives a new **Evaluator id**
 - A complete **Trial** has at most one score per **Evaluator id**; a **Rescore** adds one, never replaces one
 - A score is kept under the **Evaluator id** of the **Evaluator** that actually ran at its evaluate step, not the one the fit or **Rescore** started with
 - A fit or **Rescore** stops when its **Evaluator** changes under it; its running **Trials** are still collected
 - A **Retry** of the first **Trial** counts as the first **Trial** when deciding whether the setup is broken
+- A failed **Cleanup** of a **Study**'s first **Trial** means the setup is broken and stops the fit; the **Trial** itself stays complete. A later failed **Cleanup** is only warned about and counted
 
 ## Flagged ambiguities
 
 - "Target" meant only a daily series — resolved: a **Target** can also be a set of dated events, a windowed count or a rate, so the plague **Project**'s data fit without binning.
 - "Timeout failure" covered only the time limit; an out-of-memory kill has the same either-cause character — resolved: widened to **Resource-limit failure**.
 - "failure streak" could mean consecutive failed **Trials** or consecutive failed sacct/squeue calls — resolved: the former keeps the name, the latter is a **Command outage**.
+- "second study" for a different fitting problem (other **Fit parameters**, other fixed inputs) clashed with the minimiser's **Study** — resolved: that is a separate **Fit** with its own **Trial database**; a **Study** only differs from the previous one in bounds or not at all.
 - "study" for one application of the fitter clashed with the minimiser's **Study** — resolved: **Project**.
