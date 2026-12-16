@@ -20,9 +20,14 @@ A **Fit parameter**: how many times as infectious a physical contact is as an or
 _Avoid_: alpha, physical transmissibility, close-contact transmissibility
 
 **Ignition offset**:
-A **Fit parameter**: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition.
+A **Fit parameter**: the number of days by which every Ignition (per-**Region** seeding event) is moved together, in whole days, with calendar-dated policies left in place. The run's start moves with it, staying two days before the earliest Ignition; the run's end does not.
 _Avoid_: start date, day-0 shift, time shift
+
+**Scoring window**:
+The fixed calendar dates over which every **Target** is compared with the model, the same for every **Trial** whatever its **Ignition offset**. Model output outside it is not scored.
+_Avoid_: fit window, fit period
 
 ## Relationships
 
 - A **Nation** contains one or more **Regions**
+- A death counts in the **Region** of the person's home (usual residence), wherever they died

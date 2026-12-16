@@ -1,0 +1,1343 @@
+date,region,deaths
+2020-03-01,London,0
+2020-03-02,London,0
+2020-03-03,London,0
+2020-03-04,London,1
+2020-03-05,London,0
+2020-03-06,London,1
+2020-03-07,London,0
+2020-03-08,London,0
+2020-03-09,London,2
+2020-03-10,London,1
+2020-03-11,London,2
+2020-03-12,London,6
+2020-03-13,London,6
+2020-03-14,London,10
+2020-03-15,London,8
+2020-03-16,London,15
+2020-03-17,London,26
+2020-03-18,London,28
+2020-03-19,London,31
+2020-03-20,London,50
+2020-03-21,London,56
+2020-03-22,London,63
+2020-03-23,London,69
+2020-03-24,London,98
+2020-03-25,London,135
+2020-03-26,London,146
+2020-03-27,London,155
+2020-03-28,London,148
+2020-03-29,London,175
+2020-03-30,London,196
+2020-03-31,London,239
+2020-04-01,London,237
+2020-04-02,London,255
+2020-04-03,London,267
+2020-04-04,London,287
+2020-04-05,London,273
+2020-04-06,London,273
+2020-04-07,London,295
+2020-04-08,London,327
+2020-04-09,London,275
+2020-04-10,London,241
+2020-04-11,London,249
+2020-04-12,London,237
+2020-04-13,London,228
+2020-04-14,London,212
+2020-04-15,London,203
+2020-04-16,London,202
+2020-04-17,London,170
+2020-04-18,London,167
+2020-04-19,London,156
+2020-04-20,London,145
+2020-04-21,London,142
+2020-04-22,London,135
+2020-04-23,London,120
+2020-04-24,London,121
+2020-04-25,London,79
+2020-04-26,London,84
+2020-04-27,London,74
+2020-04-28,London,80
+2020-04-29,London,76
+2020-04-30,London,78
+2020-05-01,London,60
+2020-05-02,London,78
+2020-05-03,London,58
+2020-05-04,London,53
+2020-05-05,London,52
+2020-05-06,London,58
+2020-05-07,London,53
+2020-05-08,London,47
+2020-05-09,London,30
+2020-05-10,London,41
+2020-05-11,London,45
+2020-05-12,London,30
+2020-05-13,London,25
+2020-05-14,London,33
+2020-05-15,London,26
+2020-05-16,London,23
+2020-05-17,London,22
+2020-05-18,London,24
+2020-05-19,London,27
+2020-05-20,London,22
+2020-05-21,London,22
+2020-05-22,London,17
+2020-05-23,London,13
+2020-05-24,London,15
+2020-05-25,London,14
+2020-05-26,London,23
+2020-05-27,London,14
+2020-05-28,London,10
+2020-05-29,London,11
+2020-05-30,London,17
+2020-05-31,London,12
+2020-06-01,London,13
+2020-06-02,London,15
+2020-06-03,London,6
+2020-06-04,London,11
+2020-06-05,London,7
+2020-06-06,London,3
+2020-06-07,London,7
+2020-06-08,London,9
+2020-06-09,London,8
+2020-06-10,London,7
+2020-06-11,London,6
+2020-06-12,London,10
+2020-06-13,London,6
+2020-06-14,London,9
+2020-06-15,London,4
+2020-06-16,London,4
+2020-06-17,London,3
+2020-06-18,London,0
+2020-06-19,London,11
+2020-06-20,London,4
+2020-06-21,London,1
+2020-06-22,London,5
+2020-06-23,London,5
+2020-06-24,London,8
+2020-06-25,London,5
+2020-06-26,London,6
+2020-06-27,London,0
+2020-06-28,London,4
+2020-06-29,London,4
+2020-06-30,London,4
+2020-03-01,North West,0
+2020-03-02,North West,0
+2020-03-03,North West,0
+2020-03-04,North West,0
+2020-03-05,North West,0
+2020-03-06,North West,0
+2020-03-07,North West,0
+2020-03-08,North West,1
+2020-03-09,North West,0
+2020-03-10,North West,0
+2020-03-11,North West,1
+2020-03-12,North West,0
+2020-03-13,North West,3
+2020-03-14,North West,3
+2020-03-15,North West,4
+2020-03-16,North West,2
+2020-03-17,North West,6
+2020-03-18,North West,6
+2020-03-19,North West,9
+2020-03-20,North West,8
+2020-03-21,North West,13
+2020-03-22,North West,17
+2020-03-23,North West,20
+2020-03-24,North West,22
+2020-03-25,North West,22
+2020-03-26,North West,34
+2020-03-27,North West,43
+2020-03-28,North West,43
+2020-03-29,North West,62
+2020-03-30,North West,80
+2020-03-31,North West,81
+2020-04-01,North West,117
+2020-04-02,North West,134
+2020-04-03,North West,132
+2020-04-04,North West,124
+2020-04-05,North West,156
+2020-04-06,North West,141
+2020-04-07,North West,192
+2020-04-08,North West,177
+2020-04-09,North West,166
+2020-04-10,North West,167
+2020-04-11,North West,200
+2020-04-12,North West,206
+2020-04-13,North West,188
+2020-04-14,North West,195
+2020-04-15,North West,190
+2020-04-16,North West,214
+2020-04-17,North West,161
+2020-04-18,North West,200
+2020-04-19,North West,130
+2020-04-20,North West,158
+2020-04-21,North West,139
+2020-04-22,North West,173
+2020-04-23,North West,155
+2020-04-24,North West,153
+2020-04-25,North West,120
+2020-04-26,North West,116
+2020-04-27,North West,120
+2020-04-28,North West,113
+2020-04-29,North West,119
+2020-04-30,North West,111
+2020-05-01,North West,96
+2020-05-02,North West,99
+2020-05-03,North West,100
+2020-05-04,North West,97
+2020-05-05,North West,89
+2020-05-06,North West,93
+2020-05-07,North West,97
+2020-05-08,North West,92
+2020-05-09,North West,67
+2020-05-10,North West,91
+2020-05-11,North West,64
+2020-05-12,North West,72
+2020-05-13,North West,58
+2020-05-14,North West,56
+2020-05-15,North West,72
+2020-05-16,North West,62
+2020-05-17,North West,45
+2020-05-18,North West,50
+2020-05-19,North West,64
+2020-05-20,North West,52
+2020-05-21,North West,55
+2020-05-22,North West,38
+2020-05-23,North West,50
+2020-05-24,North West,44
+2020-05-25,North West,44
+2020-05-26,North West,42
+2020-05-27,North West,41
+2020-05-28,North West,48
+2020-05-29,North West,35
+2020-05-30,North West,32
+2020-05-31,North West,25
+2020-06-01,North West,30
+2020-06-02,North West,36
+2020-06-03,North West,37
+2020-06-04,North West,33
+2020-06-05,North West,30
+2020-06-06,North West,31
+2020-06-07,North West,30
+2020-06-08,North West,33
+2020-06-09,North West,19
+2020-06-10,North West,30
+2020-06-11,North West,22
+2020-06-12,North West,23
+2020-06-13,North West,17
+2020-06-14,North West,21
+2020-06-15,North West,19
+2020-06-16,North West,24
+2020-06-17,North West,22
+2020-06-18,North West,16
+2020-06-19,North West,18
+2020-06-20,North West,14
+2020-06-21,North West,9
+2020-06-22,North West,17
+2020-06-23,North West,26
+2020-06-24,North West,18
+2020-06-25,North West,17
+2020-06-26,North West,12
+2020-06-27,North West,10
+2020-06-28,North West,16
+2020-06-29,North West,14
+2020-06-30,North West,12
+2020-03-01,Yorkshire and The Humber,0
+2020-03-02,Yorkshire and The Humber,0
+2020-03-03,Yorkshire and The Humber,0
+2020-03-04,Yorkshire and The Humber,0
+2020-03-05,Yorkshire and The Humber,0
+2020-03-06,Yorkshire and The Humber,0
+2020-03-07,Yorkshire and The Humber,0
+2020-03-08,Yorkshire and The Humber,0
+2020-03-09,Yorkshire and The Humber,0
+2020-03-10,Yorkshire and The Humber,0
+2020-03-11,Yorkshire and The Humber,0
+2020-03-12,Yorkshire and The Humber,0
+2020-03-13,Yorkshire and The Humber,0
+2020-03-14,Yorkshire and The Humber,0
+2020-03-15,Yorkshire and The Humber,2
+2020-03-16,Yorkshire and The Humber,2
+2020-03-17,Yorkshire and The Humber,2
+2020-03-18,Yorkshire and The Humber,2
+2020-03-19,Yorkshire and The Humber,1
+2020-03-20,Yorkshire and The Humber,2
+2020-03-21,Yorkshire and The Humber,2
+2020-03-22,Yorkshire and The Humber,2
+2020-03-23,Yorkshire and The Humber,6
+2020-03-24,Yorkshire and The Humber,7
+2020-03-25,Yorkshire and The Humber,8
+2020-03-26,Yorkshire and The Humber,16
+2020-03-27,Yorkshire and The Humber,20
+2020-03-28,Yorkshire and The Humber,25
+2020-03-29,Yorkshire and The Humber,32
+2020-03-30,Yorkshire and The Humber,32
+2020-03-31,Yorkshire and The Humber,42
+2020-04-01,Yorkshire and The Humber,42
+2020-04-02,Yorkshire and The Humber,55
+2020-04-03,Yorkshire and The Humber,65
+2020-04-04,Yorkshire and The Humber,76
+2020-04-05,Yorkshire and The Humber,68
+2020-04-06,Yorkshire and The Humber,72
+2020-04-07,Yorkshire and The Humber,83
+2020-04-08,Yorkshire and The Humber,102
+2020-04-09,Yorkshire and The Humber,100
+2020-04-10,Yorkshire and The Humber,103
+2020-04-11,Yorkshire and The Humber,77
+2020-04-12,Yorkshire and The Humber,92
+2020-04-13,Yorkshire and The Humber,87
+2020-04-14,Yorkshire and The Humber,93
+2020-04-15,Yorkshire and The Humber,109
+2020-04-16,Yorkshire and The Humber,121
+2020-04-17,Yorkshire and The Humber,116
+2020-04-18,Yorkshire and The Humber,95
+2020-04-19,Yorkshire and The Humber,101
+2020-04-20,Yorkshire and The Humber,101
+2020-04-21,Yorkshire and The Humber,98
+2020-04-22,Yorkshire and The Humber,108
+2020-04-23,Yorkshire and The Humber,92
+2020-04-24,Yorkshire and The Humber,98
+2020-04-25,Yorkshire and The Humber,79
+2020-04-26,Yorkshire and The Humber,81
+2020-04-27,Yorkshire and The Humber,91
+2020-04-28,Yorkshire and The Humber,79
+2020-04-29,Yorkshire and The Humber,102
+2020-04-30,Yorkshire and The Humber,81
+2020-05-01,Yorkshire and The Humber,77
+2020-05-02,Yorkshire and The Humber,68
+2020-05-03,Yorkshire and The Humber,62
+2020-05-04,Yorkshire and The Humber,74
+2020-05-05,Yorkshire and The Humber,61
+2020-05-06,Yorkshire and The Humber,67
+2020-05-07,Yorkshire and The Humber,69
+2020-05-08,Yorkshire and The Humber,64
+2020-05-09,Yorkshire and The Humber,61
+2020-05-10,Yorkshire and The Humber,58
+2020-05-11,Yorkshire and The Humber,40
+2020-05-12,Yorkshire and The Humber,39
+2020-05-13,Yorkshire and The Humber,49
+2020-05-14,Yorkshire and The Humber,43
+2020-05-15,Yorkshire and The Humber,51
+2020-05-16,Yorkshire and The Humber,45
+2020-05-17,Yorkshire and The Humber,35
+2020-05-18,Yorkshire and The Humber,35
+2020-05-19,Yorkshire and The Humber,40
+2020-05-20,Yorkshire and The Humber,37
+2020-05-21,Yorkshire and The Humber,35
+2020-05-22,Yorkshire and The Humber,37
+2020-05-23,Yorkshire and The Humber,28
+2020-05-24,Yorkshire and The Humber,36
+2020-05-25,Yorkshire and The Humber,38
+2020-05-26,Yorkshire and The Humber,26
+2020-05-27,Yorkshire and The Humber,35
+2020-05-28,Yorkshire and The Humber,32
+2020-05-29,Yorkshire and The Humber,27
+2020-05-30,Yorkshire and The Humber,31
+2020-05-31,Yorkshire and The Humber,26
+2020-06-01,Yorkshire and The Humber,30
+2020-06-02,Yorkshire and The Humber,31
+2020-06-03,Yorkshire and The Humber,25
+2020-06-04,Yorkshire and The Humber,21
+2020-06-05,Yorkshire and The Humber,22
+2020-06-06,Yorkshire and The Humber,21
+2020-06-07,Yorkshire and The Humber,15
+2020-06-08,Yorkshire and The Humber,19
+2020-06-09,Yorkshire and The Humber,19
+2020-06-10,Yorkshire and The Humber,21
+2020-06-11,Yorkshire and The Humber,19
+2020-06-12,Yorkshire and The Humber,17
+2020-06-13,Yorkshire and The Humber,14
+2020-06-14,Yorkshire and The Humber,18
+2020-06-15,Yorkshire and The Humber,14
+2020-06-16,Yorkshire and The Humber,9
+2020-06-17,Yorkshire and The Humber,12
+2020-06-18,Yorkshire and The Humber,11
+2020-06-19,Yorkshire and The Humber,4
+2020-06-20,Yorkshire and The Humber,11
+2020-06-21,Yorkshire and The Humber,8
+2020-06-22,Yorkshire and The Humber,9
+2020-06-23,Yorkshire and The Humber,10
+2020-06-24,Yorkshire and The Humber,19
+2020-06-25,Yorkshire and The Humber,7
+2020-06-26,Yorkshire and The Humber,9
+2020-06-27,Yorkshire and The Humber,7
+2020-06-28,Yorkshire and The Humber,6
+2020-06-29,Yorkshire and The Humber,5
+2020-06-30,Yorkshire and The Humber,15
+2020-03-01,North East,0
+2020-03-02,North East,0
+2020-03-03,North East,0
+2020-03-04,North East,0
+2020-03-05,North East,0
+2020-03-06,North East,0
+2020-03-07,North East,0
+2020-03-08,North East,0
+2020-03-09,North East,0
+2020-03-10,North East,0
+2020-03-11,North East,0
+2020-03-12,North East,0
+2020-03-13,North East,0
+2020-03-14,North East,0
+2020-03-15,North East,1
+2020-03-16,North East,0
+2020-03-17,North East,0
+2020-03-18,North East,0
+2020-03-19,North East,0
+2020-03-20,North East,3
+2020-03-21,North East,3
+2020-03-22,North East,6
+2020-03-23,North East,4
+2020-03-24,North East,2
+2020-03-25,North East,6
+2020-03-26,North East,8
+2020-03-27,North East,13
+2020-03-28,North East,11
+2020-03-29,North East,9
+2020-03-30,North East,36
+2020-03-31,North East,30
+2020-04-01,North East,36
+2020-04-02,North East,41
+2020-04-03,North East,56
+2020-04-04,North East,47
+2020-04-05,North East,51
+2020-04-06,North East,58
+2020-04-07,North East,55
+2020-04-08,North East,59
+2020-04-09,North East,63
+2020-04-10,North East,79
+2020-04-11,North East,73
+2020-04-12,North East,63
+2020-04-13,North East,51
+2020-04-14,North East,67
+2020-04-15,North East,46
+2020-04-16,North East,47
+2020-04-17,North East,59
+2020-04-18,North East,69
+2020-04-19,North East,58
+2020-04-20,North East,52
+2020-04-21,North East,49
+2020-04-22,North East,53
+2020-04-23,North East,50
+2020-04-24,North East,37
+2020-04-25,North East,62
+2020-04-26,North East,48
+2020-04-27,North East,39
+2020-04-28,North East,50
+2020-04-29,North East,36
+2020-04-30,North East,47
+2020-05-01,North East,52
+2020-05-02,North East,56
+2020-05-03,North East,43
+2020-05-04,North East,34
+2020-05-05,North East,36
+2020-05-06,North East,36
+2020-05-07,North East,46
+2020-05-08,North East,36
+2020-05-09,North East,30
+2020-05-10,North East,27
+2020-05-11,North East,25
+2020-05-12,North East,23
+2020-05-13,North East,32
+2020-05-14,North East,31
+2020-05-15,North East,25
+2020-05-16,North East,35
+2020-05-17,North East,34
+2020-05-18,North East,38
+2020-05-19,North East,22
+2020-05-20,North East,20
+2020-05-21,North East,27
+2020-05-22,North East,19
+2020-05-23,North East,20
+2020-05-24,North East,18
+2020-05-25,North East,13
+2020-05-26,North East,26
+2020-05-27,North East,18
+2020-05-28,North East,19
+2020-05-29,North East,25
+2020-05-30,North East,14
+2020-05-31,North East,12
+2020-06-01,North East,11
+2020-06-02,North East,20
+2020-06-03,North East,12
+2020-06-04,North East,9
+2020-06-05,North East,15
+2020-06-06,North East,5
+2020-06-07,North East,11
+2020-06-08,North East,9
+2020-06-09,North East,10
+2020-06-10,North East,8
+2020-06-11,North East,7
+2020-06-12,North East,6
+2020-06-13,North East,4
+2020-06-14,North East,6
+2020-06-15,North East,2
+2020-06-16,North East,7
+2020-06-17,North East,2
+2020-06-18,North East,6
+2020-06-19,North East,1
+2020-06-20,North East,3
+2020-06-21,North East,5
+2020-06-22,North East,5
+2020-06-23,North East,3
+2020-06-24,North East,3
+2020-06-25,North East,6
+2020-06-26,North East,5
+2020-06-27,North East,3
+2020-06-28,North East,6
+2020-06-29,North East,2
+2020-06-30,North East,1
+2020-03-01,West Midlands,0
+2020-03-02,West Midlands,0
+2020-03-03,West Midlands,0
+2020-03-04,West Midlands,0
+2020-03-05,West Midlands,0
+2020-03-06,West Midlands,0
+2020-03-07,West Midlands,0
+2020-03-08,West Midlands,1
+2020-03-09,West Midlands,1
+2020-03-10,West Midlands,1
+2020-03-11,West Midlands,1
+2020-03-12,West Midlands,4
+2020-03-13,West Midlands,2
+2020-03-14,West Midlands,2
+2020-03-15,West Midlands,4
+2020-03-16,West Midlands,8
+2020-03-17,West Midlands,8
+2020-03-18,West Midlands,9
+2020-03-19,West Midlands,8
+2020-03-20,West Midlands,19
+2020-03-21,West Midlands,17
+2020-03-22,West Midlands,23
+2020-03-23,West Midlands,29
+2020-03-24,West Midlands,30
+2020-03-25,West Midlands,45
+2020-03-26,West Midlands,55
+2020-03-27,West Midlands,59
+2020-03-28,West Midlands,76
+2020-03-29,West Midlands,77
+2020-03-30,West Midlands,87
+2020-03-31,West Midlands,115
+2020-04-01,West Midlands,131
+2020-04-02,West Midlands,137
+2020-04-03,West Midlands,102
+2020-04-04,West Midlands,127
+2020-04-05,West Midlands,136
+2020-04-06,West Midlands,115
+2020-04-07,West Midlands,112
+2020-04-08,West Midlands,162
+2020-04-09,West Midlands,129
+2020-04-10,West Midlands,133
+2020-04-11,West Midlands,146
+2020-04-12,West Midlands,138
+2020-04-13,West Midlands,119
+2020-04-14,West Midlands,117
+2020-04-15,West Midlands,133
+2020-04-16,West Midlands,131
+2020-04-17,West Midlands,141
+2020-04-18,West Midlands,123
+2020-04-19,West Midlands,107
+2020-04-20,West Midlands,106
+2020-04-21,West Midlands,112
+2020-04-22,West Midlands,99
+2020-04-23,West Midlands,112
+2020-04-24,West Midlands,86
+2020-04-25,West Midlands,92
+2020-04-26,West Midlands,107
+2020-04-27,West Midlands,85
+2020-04-28,West Midlands,66
+2020-04-29,West Midlands,71
+2020-04-30,West Midlands,68
+2020-05-01,West Midlands,82
+2020-05-02,West Midlands,71
+2020-05-03,West Midlands,65
+2020-05-04,West Midlands,70
+2020-05-05,West Midlands,67
+2020-05-06,West Midlands,56
+2020-05-07,West Midlands,58
+2020-05-08,West Midlands,51
+2020-05-09,West Midlands,50
+2020-05-10,West Midlands,47
+2020-05-11,West Midlands,35
+2020-05-12,West Midlands,43
+2020-05-13,West Midlands,53
+2020-05-14,West Midlands,41
+2020-05-15,West Midlands,39
+2020-05-16,West Midlands,51
+2020-05-17,West Midlands,44
+2020-05-18,West Midlands,45
+2020-05-19,West Midlands,34
+2020-05-20,West Midlands,30
+2020-05-21,West Midlands,36
+2020-05-22,West Midlands,24
+2020-05-23,West Midlands,28
+2020-05-24,West Midlands,23
+2020-05-25,West Midlands,22
+2020-05-26,West Midlands,36
+2020-05-27,West Midlands,29
+2020-05-28,West Midlands,24
+2020-05-29,West Midlands,21
+2020-05-30,West Midlands,15
+2020-05-31,West Midlands,23
+2020-06-01,West Midlands,18
+2020-06-02,West Midlands,25
+2020-06-03,West Midlands,18
+2020-06-04,West Midlands,15
+2020-06-05,West Midlands,18
+2020-06-06,West Midlands,15
+2020-06-07,West Midlands,15
+2020-06-08,West Midlands,18
+2020-06-09,West Midlands,16
+2020-06-10,West Midlands,13
+2020-06-11,West Midlands,6
+2020-06-12,West Midlands,13
+2020-06-13,West Midlands,8
+2020-06-14,West Midlands,21
+2020-06-15,West Midlands,12
+2020-06-16,West Midlands,10
+2020-06-17,West Midlands,10
+2020-06-18,West Midlands,14
+2020-06-19,West Midlands,8
+2020-06-20,West Midlands,10
+2020-06-21,West Midlands,9
+2020-06-22,West Midlands,10
+2020-06-23,West Midlands,13
+2020-06-24,West Midlands,7
+2020-06-25,West Midlands,17
+2020-06-26,West Midlands,8
+2020-06-27,West Midlands,7
+2020-06-28,West Midlands,3
+2020-06-29,West Midlands,6
+2020-06-30,West Midlands,9
+2020-03-01,East Midlands,0
+2020-03-02,East Midlands,0
+2020-03-03,East Midlands,0
+2020-03-04,East Midlands,0
+2020-03-05,East Midlands,0
+2020-03-06,East Midlands,0
+2020-03-07,East Midlands,0
+2020-03-08,East Midlands,0
+2020-03-09,East Midlands,0
+2020-03-10,East Midlands,0
+2020-03-11,East Midlands,1
+2020-03-12,East Midlands,1
+2020-03-13,East Midlands,1
+2020-03-14,East Midlands,0
+2020-03-15,East Midlands,0
+2020-03-16,East Midlands,4
+2020-03-17,East Midlands,1
+2020-03-18,East Midlands,4
+2020-03-19,East Midlands,3
+2020-03-20,East Midlands,6
+2020-03-21,East Midlands,4
+2020-03-22,East Midlands,12
+2020-03-23,East Midlands,10
+2020-03-24,East Midlands,17
+2020-03-25,East Midlands,12
+2020-03-26,East Midlands,18
+2020-03-27,East Midlands,24
+2020-03-28,East Midlands,29
+2020-03-29,East Midlands,27
+2020-03-30,East Midlands,27
+2020-03-31,East Midlands,44
+2020-04-01,East Midlands,50
+2020-04-02,East Midlands,56
+2020-04-03,East Midlands,62
+2020-04-04,East Midlands,74
+2020-04-05,East Midlands,81
+2020-04-06,East Midlands,82
+2020-04-07,East Midlands,62
+2020-04-08,East Midlands,81
+2020-04-09,East Midlands,89
+2020-04-10,East Midlands,78
+2020-04-11,East Midlands,86
+2020-04-12,East Midlands,92
+2020-04-13,East Midlands,74
+2020-04-14,East Midlands,88
+2020-04-15,East Midlands,81
+2020-04-16,East Midlands,64
+2020-04-17,East Midlands,87
+2020-04-18,East Midlands,73
+2020-04-19,East Midlands,80
+2020-04-20,East Midlands,81
+2020-04-21,East Midlands,59
+2020-04-22,East Midlands,59
+2020-04-23,East Midlands,72
+2020-04-24,East Midlands,63
+2020-04-25,East Midlands,57
+2020-04-26,East Midlands,63
+2020-04-27,East Midlands,64
+2020-04-28,East Midlands,65
+2020-04-29,East Midlands,64
+2020-04-30,East Midlands,50
+2020-05-01,East Midlands,59
+2020-05-02,East Midlands,46
+2020-05-03,East Midlands,50
+2020-05-04,East Midlands,56
+2020-05-05,East Midlands,48
+2020-05-06,East Midlands,50
+2020-05-07,East Midlands,43
+2020-05-08,East Midlands,46
+2020-05-09,East Midlands,44
+2020-05-10,East Midlands,32
+2020-05-11,East Midlands,36
+2020-05-12,East Midlands,45
+2020-05-13,East Midlands,22
+2020-05-14,East Midlands,39
+2020-05-15,East Midlands,28
+2020-05-16,East Midlands,29
+2020-05-17,East Midlands,22
+2020-05-18,East Midlands,42
+2020-05-19,East Midlands,34
+2020-05-20,East Midlands,28
+2020-05-21,East Midlands,32
+2020-05-22,East Midlands,28
+2020-05-23,East Midlands,34
+2020-05-24,East Midlands,19
+2020-05-25,East Midlands,25
+2020-05-26,East Midlands,26
+2020-05-27,East Midlands,23
+2020-05-28,East Midlands,26
+2020-05-29,East Midlands,17
+2020-05-30,East Midlands,25
+2020-05-31,East Midlands,22
+2020-06-01,East Midlands,21
+2020-06-02,East Midlands,14
+2020-06-03,East Midlands,23
+2020-06-04,East Midlands,19
+2020-06-05,East Midlands,11
+2020-06-06,East Midlands,23
+2020-06-07,East Midlands,13
+2020-06-08,East Midlands,21
+2020-06-09,East Midlands,17
+2020-06-10,East Midlands,14
+2020-06-11,East Midlands,22
+2020-06-12,East Midlands,21
+2020-06-13,East Midlands,8
+2020-06-14,East Midlands,13
+2020-06-15,East Midlands,17
+2020-06-16,East Midlands,13
+2020-06-17,East Midlands,10
+2020-06-18,East Midlands,14
+2020-06-19,East Midlands,10
+2020-06-20,East Midlands,13
+2020-06-21,East Midlands,12
+2020-06-22,East Midlands,9
+2020-06-23,East Midlands,9
+2020-06-24,East Midlands,11
+2020-06-25,East Midlands,15
+2020-06-26,East Midlands,9
+2020-06-27,East Midlands,8
+2020-06-28,East Midlands,4
+2020-06-29,East Midlands,9
+2020-06-30,East Midlands,6
+2020-03-01,South West,0
+2020-03-02,South West,0
+2020-03-03,South West,0
+2020-03-04,South West,0
+2020-03-05,South West,0
+2020-03-06,South West,0
+2020-03-07,South West,0
+2020-03-08,South West,0
+2020-03-09,South West,0
+2020-03-10,South West,0
+2020-03-11,South West,1
+2020-03-12,South West,0
+2020-03-13,South West,0
+2020-03-14,South West,1
+2020-03-15,South West,1
+2020-03-16,South West,2
+2020-03-17,South West,2
+2020-03-18,South West,3
+2020-03-19,South West,4
+2020-03-20,South West,3
+2020-03-21,South West,8
+2020-03-22,South West,6
+2020-03-23,South West,11
+2020-03-24,South West,7
+2020-03-25,South West,10
+2020-03-26,South West,9
+2020-03-27,South West,12
+2020-03-28,South West,29
+2020-03-29,South West,28
+2020-03-30,South West,32
+2020-03-31,South West,25
+2020-04-01,South West,32
+2020-04-02,South West,34
+2020-04-03,South West,46
+2020-04-04,South West,60
+2020-04-05,South West,56
+2020-04-06,South West,57
+2020-04-07,South West,63
+2020-04-08,South West,80
+2020-04-09,South West,46
+2020-04-10,South West,91
+2020-04-11,South West,75
+2020-04-12,South West,71
+2020-04-13,South West,61
+2020-04-14,South West,61
+2020-04-15,South West,66
+2020-04-16,South West,73
+2020-04-17,South West,82
+2020-04-18,South West,63
+2020-04-19,South West,74
+2020-04-20,South West,65
+2020-04-21,South West,74
+2020-04-22,South West,59
+2020-04-23,South West,61
+2020-04-24,South West,62
+2020-04-25,South West,54
+2020-04-26,South West,60
+2020-04-27,South West,68
+2020-04-28,South West,54
+2020-04-29,South West,53
+2020-04-30,South West,58
+2020-05-01,South West,36
+2020-05-02,South West,42
+2020-05-03,South West,38
+2020-05-04,South West,47
+2020-05-05,South West,48
+2020-05-06,South West,36
+2020-05-07,South West,41
+2020-05-08,South West,26
+2020-05-09,South West,37
+2020-05-10,South West,23
+2020-05-11,South West,19
+2020-05-12,South West,16
+2020-05-13,South West,25
+2020-05-14,South West,18
+2020-05-15,South West,15
+2020-05-16,South West,17
+2020-05-17,South West,20
+2020-05-18,South West,13
+2020-05-19,South West,19
+2020-05-20,South West,11
+2020-05-21,South West,19
+2020-05-22,South West,18
+2020-05-23,South West,14
+2020-05-24,South West,13
+2020-05-25,South West,19
+2020-05-26,South West,13
+2020-05-27,South West,14
+2020-05-28,South West,16
+2020-05-29,South West,12
+2020-05-30,South West,9
+2020-05-31,South West,12
+2020-06-01,South West,12
+2020-06-02,South West,7
+2020-06-03,South West,13
+2020-06-04,South West,8
+2020-06-05,South West,7
+2020-06-06,South West,5
+2020-06-07,South West,13
+2020-06-08,South West,5
+2020-06-09,South West,2
+2020-06-10,South West,7
+2020-06-11,South West,6
+2020-06-12,South West,6
+2020-06-13,South West,1
+2020-06-14,South West,5
+2020-06-15,South West,3
+2020-06-16,South West,8
+2020-06-17,South West,3
+2020-06-18,South West,2
+2020-06-19,South West,1
+2020-06-20,South West,3
+2020-06-21,South West,3
+2020-06-22,South West,2
+2020-06-23,South West,3
+2020-06-24,South West,3
+2020-06-25,South West,2
+2020-06-26,South West,3
+2020-06-27,South West,3
+2020-06-28,South West,0
+2020-06-29,South West,1
+2020-06-30,South West,5
+2020-03-01,East of England,0
+2020-03-02,East of England,1
+2020-03-03,East of England,0
+2020-03-04,East of England,0
+2020-03-05,East of England,0
+2020-03-06,East of England,1
+2020-03-07,East of England,0
+2020-03-08,East of England,0
+2020-03-09,East of England,1
+2020-03-10,East of England,1
+2020-03-11,East of England,1
+2020-03-12,East of England,0
+2020-03-13,East of England,2
+2020-03-14,East of England,0
+2020-03-15,East of England,1
+2020-03-16,East of England,2
+2020-03-17,East of England,2
+2020-03-18,East of England,1
+2020-03-19,East of England,6
+2020-03-20,East of England,2
+2020-03-21,East of England,8
+2020-03-22,East of England,12
+2020-03-23,East of England,12
+2020-03-24,East of England,23
+2020-03-25,East of England,22
+2020-03-26,East of England,36
+2020-03-27,East of England,37
+2020-03-28,East of England,41
+2020-03-29,East of England,56
+2020-03-30,East of England,56
+2020-03-31,East of England,79
+2020-04-01,East of England,84
+2020-04-02,East of England,77
+2020-04-03,East of England,91
+2020-04-04,East of England,83
+2020-04-05,East of England,106
+2020-04-06,East of England,87
+2020-04-07,East of England,129
+2020-04-08,East of England,136
+2020-04-09,East of England,115
+2020-04-10,East of England,97
+2020-04-11,East of England,126
+2020-04-12,East of England,144
+2020-04-13,East of England,109
+2020-04-14,East of England,97
+2020-04-15,East of England,114
+2020-04-16,East of England,118
+2020-04-17,East of England,133
+2020-04-18,East of England,102
+2020-04-19,East of England,96
+2020-04-20,East of England,102
+2020-04-21,East of England,95
+2020-04-22,East of England,104
+2020-04-23,East of England,78
+2020-04-24,East of England,101
+2020-04-25,East of England,83
+2020-04-26,East of England,83
+2020-04-27,East of England,75
+2020-04-28,East of England,87
+2020-04-29,East of England,61
+2020-04-30,East of England,80
+2020-05-01,East of England,81
+2020-05-02,East of England,46
+2020-05-03,East of England,69
+2020-05-04,East of England,49
+2020-05-05,East of England,55
+2020-05-06,East of England,57
+2020-05-07,East of England,57
+2020-05-08,East of England,43
+2020-05-09,East of England,53
+2020-05-10,East of England,44
+2020-05-11,East of England,32
+2020-05-12,East of England,45
+2020-05-13,East of England,44
+2020-05-14,East of England,47
+2020-05-15,East of England,37
+2020-05-16,East of England,37
+2020-05-17,East of England,41
+2020-05-18,East of England,41
+2020-05-19,East of England,29
+2020-05-20,East of England,51
+2020-05-21,East of England,29
+2020-05-22,East of England,27
+2020-05-23,East of England,27
+2020-05-24,East of England,30
+2020-05-25,East of England,37
+2020-05-26,East of England,26
+2020-05-27,East of England,24
+2020-05-28,East of England,33
+2020-05-29,East of England,29
+2020-05-30,East of England,17
+2020-05-31,East of England,19
+2020-06-01,East of England,17
+2020-06-02,East of England,26
+2020-06-03,East of England,19
+2020-06-04,East of England,18
+2020-06-05,East of England,23
+2020-06-06,East of England,9
+2020-06-07,East of England,13
+2020-06-08,East of England,12
+2020-06-09,East of England,13
+2020-06-10,East of England,19
+2020-06-11,East of England,4
+2020-06-12,East of England,12
+2020-06-13,East of England,6
+2020-06-14,East of England,13
+2020-06-15,East of England,9
+2020-06-16,East of England,7
+2020-06-17,East of England,12
+2020-06-18,East of England,6
+2020-06-19,East of England,13
+2020-06-20,East of England,8
+2020-06-21,East of England,7
+2020-06-22,East of England,8
+2020-06-23,East of England,12
+2020-06-24,East of England,8
+2020-06-25,East of England,11
+2020-06-26,East of England,6
+2020-06-27,East of England,11
+2020-06-28,East of England,12
+2020-06-29,East of England,12
+2020-06-30,East of England,8
+2020-03-01,South East,0
+2020-03-02,South East,0
+2020-03-03,South East,0
+2020-03-04,South East,0
+2020-03-05,South East,2
+2020-03-06,South East,0
+2020-03-07,South East,0
+2020-03-08,South East,0
+2020-03-09,South East,1
+2020-03-10,South East,0
+2020-03-11,South East,0
+2020-03-12,South East,0
+2020-03-13,South East,2
+2020-03-14,South East,3
+2020-03-15,South East,7
+2020-03-16,South East,9
+2020-03-17,South East,7
+2020-03-18,South East,13
+2020-03-19,South East,9
+2020-03-20,South East,16
+2020-03-21,South East,15
+2020-03-22,South East,31
+2020-03-23,South East,27
+2020-03-24,South East,31
+2020-03-25,South East,39
+2020-03-26,South East,48
+2020-03-27,South East,53
+2020-03-28,South East,47
+2020-03-29,South East,65
+2020-03-30,South East,85
+2020-03-31,South East,86
+2020-04-01,South East,97
+2020-04-02,South East,103
+2020-04-03,South East,106
+2020-04-04,South East,145
+2020-04-05,South East,136
+2020-04-06,South East,140
+2020-04-07,South East,154
+2020-04-08,South East,162
+2020-04-09,South East,194
+2020-04-10,South East,174
+2020-04-11,South East,171
+2020-04-12,South East,165
+2020-04-13,South East,159
+2020-04-14,South East,150
+2020-04-15,South East,158
+2020-04-16,South East,177
+2020-04-17,South East,158
+2020-04-18,South East,138
+2020-04-19,South East,165
+2020-04-20,South East,182
+2020-04-21,South East,148
+2020-04-22,South East,149
+2020-04-23,South East,153
+2020-04-24,South East,153
+2020-04-25,South East,145
+2020-04-26,South East,121
+2020-04-27,South East,108
+2020-04-28,South East,107
+2020-04-29,South East,117
+2020-04-30,South East,87
+2020-05-01,South East,118
+2020-05-02,South East,84
+2020-05-03,South East,71
+2020-05-04,South East,82
+2020-05-05,South East,81
+2020-05-06,South East,71
+2020-05-07,South East,71
+2020-05-08,South East,77
+2020-05-09,South East,91
+2020-05-10,South East,60
+2020-05-11,South East,59
+2020-05-12,South East,67
+2020-05-13,South East,65
+2020-05-14,South East,65
+2020-05-15,South East,66
+2020-05-16,South East,52
+2020-05-17,South East,53
+2020-05-18,South East,56
+2020-05-19,South East,47
+2020-05-20,South East,52
+2020-05-21,South East,31
+2020-05-22,South East,48
+2020-05-23,South East,41
+2020-05-24,South East,36
+2020-05-25,South East,28
+2020-05-26,South East,42
+2020-05-27,South East,35
+2020-05-28,South East,33
+2020-05-29,South East,39
+2020-05-30,South East,28
+2020-05-31,South East,24
+2020-06-01,South East,27
+2020-06-02,South East,30
+2020-06-03,South East,26
+2020-06-04,South East,29
+2020-06-05,South East,27
+2020-06-06,South East,17
+2020-06-07,South East,20
+2020-06-08,South East,16
+2020-06-09,South East,23
+2020-06-10,South East,23
+2020-06-11,South East,16
+2020-06-12,South East,14
+2020-06-13,South East,21
+2020-06-14,South East,13
+2020-06-15,South East,12
+2020-06-16,South East,21
+2020-06-17,South East,17
+2020-06-18,South East,10
+2020-06-19,South East,10
+2020-06-20,South East,10
+2020-06-21,South East,13
+2020-06-22,South East,9
+2020-06-23,South East,8
+2020-06-24,South East,16
+2020-06-25,South East,17
+2020-06-26,South East,12
+2020-06-27,South East,12
+2020-06-28,South East,11
+2020-06-29,South East,10
+2020-06-30,South East,11
+2020-03-01,Wales,0
+2020-03-02,Wales,0
+2020-03-03,Wales,0
+2020-03-04,Wales,0
+2020-03-05,Wales,0
+2020-03-06,Wales,0
+2020-03-07,Wales,0
+2020-03-08,Wales,0
+2020-03-09,Wales,0
+2020-03-10,Wales,0
+2020-03-11,Wales,0
+2020-03-12,Wales,0
+2020-03-13,Wales,0
+2020-03-14,Wales,0
+2020-03-15,Wales,1
+2020-03-16,Wales,3
+2020-03-17,Wales,1
+2020-03-18,Wales,2
+2020-03-19,Wales,4
+2020-03-20,Wales,4
+2020-03-21,Wales,9
+2020-03-22,Wales,4
+2020-03-23,Wales,7
+2020-03-24,Wales,11
+2020-03-25,Wales,12
+2020-03-26,Wales,12
+2020-03-27,Wales,18
+2020-03-28,Wales,21
+2020-03-29,Wales,23
+2020-03-30,Wales,21
+2020-03-31,Wales,21
+2020-04-01,Wales,24
+2020-04-02,Wales,39
+2020-04-03,Wales,41
+2020-04-04,Wales,53
+2020-04-05,Wales,54
+2020-04-06,Wales,45
+2020-04-07,Wales,53
+2020-04-08,Wales,72
+2020-04-09,Wales,61
+2020-04-10,Wales,49
+2020-04-11,Wales,50
+2020-04-12,Wales,73
+2020-04-13,Wales,57
+2020-04-14,Wales,56
+2020-04-15,Wales,60
+2020-04-16,Wales,56
+2020-04-17,Wales,62
+2020-04-18,Wales,53
+2020-04-19,Wales,49
+2020-04-20,Wales,47
+2020-04-21,Wales,54
+2020-04-22,Wales,49
+2020-04-23,Wales,50
+2020-04-24,Wales,43
+2020-04-25,Wales,48
+2020-04-26,Wales,36
+2020-04-27,Wales,35
+2020-04-28,Wales,30
+2020-04-29,Wales,34
+2020-04-30,Wales,39
+2020-05-01,Wales,35
+2020-05-02,Wales,35
+2020-05-03,Wales,27
+2020-05-04,Wales,38
+2020-05-05,Wales,31
+2020-05-06,Wales,37
+2020-05-07,Wales,26
+2020-05-08,Wales,19
+2020-05-09,Wales,17
+2020-05-10,Wales,19
+2020-05-11,Wales,21
+2020-05-12,Wales,19
+2020-05-13,Wales,22
+2020-05-14,Wales,27
+2020-05-15,Wales,19
+2020-05-16,Wales,27
+2020-05-17,Wales,17
+2020-05-18,Wales,19
+2020-05-19,Wales,15
+2020-05-20,Wales,13
+2020-05-21,Wales,16
+2020-05-22,Wales,19
+2020-05-23,Wales,10
+2020-05-24,Wales,21
+2020-05-25,Wales,14
+2020-05-26,Wales,16
+2020-05-27,Wales,18
+2020-05-28,Wales,20
+2020-05-29,Wales,14
+2020-05-30,Wales,17
+2020-05-31,Wales,6
+2020-06-01,Wales,11
+2020-06-02,Wales,8
+2020-06-03,Wales,9
+2020-06-04,Wales,12
+2020-06-05,Wales,8
+2020-06-06,Wales,10
+2020-06-07,Wales,13
+2020-06-08,Wales,9
+2020-06-09,Wales,3
+2020-06-10,Wales,9
+2020-06-11,Wales,5
+2020-06-12,Wales,4
+2020-06-13,Wales,7
+2020-06-14,Wales,8
+2020-06-15,Wales,5
+2020-06-16,Wales,8
+2020-06-17,Wales,3
+2020-06-18,Wales,0
+2020-06-19,Wales,7
+2020-06-20,Wales,3
+2020-06-21,Wales,4
+2020-06-22,Wales,2
+2020-06-23,Wales,4
+2020-06-24,Wales,2
+2020-06-25,Wales,8
+2020-06-26,Wales,4
+2020-06-27,Wales,6
+2020-06-28,Wales,4
+2020-06-29,Wales,3
+2020-06-30,Wales,6
+2020-03-01,Scotland,0
+2020-03-02,Scotland,0
+2020-03-03,Scotland,0
+2020-03-04,Scotland,0
+2020-03-05,Scotland,0
+2020-03-06,Scotland,0
+2020-03-07,Scotland,0
+2020-03-08,Scotland,0
+2020-03-09,Scotland,0
+2020-03-10,Scotland,0
+2020-03-11,Scotland,0
+2020-03-12,Scotland,2
+2020-03-13,Scotland,0
+2020-03-14,Scotland,2
+2020-03-15,Scotland,1
+2020-03-16,Scotland,3
+2020-03-17,Scotland,3
+2020-03-18,Scotland,4
+2020-03-19,Scotland,4
+2020-03-20,Scotland,5
+2020-03-21,Scotland,7
+2020-03-22,Scotland,6
+2020-03-23,Scotland,7
+2020-03-24,Scotland,12
+2020-03-25,Scotland,22
+2020-03-26,Scotland,24
+2020-03-27,Scotland,23
+2020-03-28,Scotland,37
+2020-03-29,Scotland,27
+2020-03-30,Scotland,51
+2020-03-31,Scotland,57
+2020-04-01,Scotland,65
+2020-04-02,Scotland,61
+2020-04-03,Scotland,75
+2020-04-04,Scotland,56
+2020-04-05,Scotland,86
+2020-04-06,Scotland,91
+2020-04-07,Scotland,85
+2020-04-08,Scotland,92
+2020-04-09,Scotland,108
+2020-04-10,Scotland,98
+2020-04-11,Scotland,94
+2020-04-12,Scotland,75
+2020-04-13,Scotland,81
+2020-04-14,Scotland,100
+2020-04-15,Scotland,94
+2020-04-16,Scotland,101
+2020-04-17,Scotland,84
+2020-04-18,Scotland,95
+2020-04-19,Scotland,90
+2020-04-20,Scotland,105
+2020-04-21,Scotland,96
+2020-04-22,Scotland,88
+2020-04-23,Scotland,72
+2020-04-24,Scotland,76
+2020-04-25,Scotland,79
+2020-04-26,Scotland,78
+2020-04-27,Scotland,85
+2020-04-28,Scotland,59
+2020-04-29,Scotland,69
+2020-04-30,Scotland,68
+2020-05-01,Scotland,67
+2020-05-02,Scotland,60
+2020-05-03,Scotland,60
+2020-05-04,Scotland,62
+2020-05-05,Scotland,67
+2020-05-06,Scotland,59
+2020-05-07,Scotland,61
+2020-05-08,Scotland,58
+2020-05-09,Scotland,50
+2020-05-10,Scotland,38
+2020-05-11,Scotland,45
+2020-05-12,Scotland,35
+2020-05-13,Scotland,53
+2020-05-14,Scotland,50
+2020-05-15,Scotland,34
+2020-05-16,Scotland,37
+2020-05-17,Scotland,34
+2020-05-18,Scotland,34
+2020-05-19,Scotland,31
+2020-05-20,Scotland,29
+2020-05-21,Scotland,34
+2020-05-22,Scotland,19
+2020-05-23,Scotland,15
+2020-05-24,Scotland,14
+2020-05-25,Scotland,22
+2020-05-26,Scotland,21
+2020-05-27,Scotland,23
+2020-05-28,Scotland,22
+2020-05-29,Scotland,19
+2020-05-30,Scotland,12
+2020-05-31,Scotland,11
+2020-06-01,Scotland,6
+2020-06-02,Scotland,14
+2020-06-03,Scotland,12
+2020-06-04,Scotland,5
+2020-06-05,Scotland,15
+2020-06-06,Scotland,8
+2020-06-07,Scotland,10
+2020-06-08,Scotland,9
+2020-06-09,Scotland,5
+2020-06-10,Scotland,12
+2020-06-11,Scotland,4
+2020-06-12,Scotland,4
+2020-06-13,Scotland,6
+2020-06-14,Scotland,7
+2020-06-15,Scotland,9
+2020-06-16,Scotland,8
+2020-06-17,Scotland,10
+2020-06-18,Scotland,9
+2020-06-19,Scotland,2
+2020-06-20,Scotland,7
+2020-06-21,Scotland,8
+2020-06-22,Scotland,6
+2020-06-23,Scotland,3
+2020-06-24,Scotland,3
+2020-06-25,Scotland,2
+2020-06-26,Scotland,3
+2020-06-27,Scotland,5
+2020-06-28,Scotland,1
+2020-06-29,Scotland,2
+2020-06-30,Scotland,2

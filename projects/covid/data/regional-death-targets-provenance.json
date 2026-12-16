@@ -1,0 +1,15 @@
+{
+  "source_repository": "gavdoubleu/my_june",
+  "source_branch": "covid-2020-policy-timeline",
+  "source_commit": "1b2a72bd7375b5e21a0f99771fedd7d445644602",
+  "source_file": "data/infection_seeds_evidence/deaths_by_xlgu.csv",
+  "source_file_modified": false,
+  "source_file_sha256": "bbb768fa8ac38617f9f46134efcccd74d9c2cf37155f3b88768c9e3b62797800",
+  "source_id": "ukhsa_archive_nso_daily",
+  "window": [
+    "2020-03-01",
+    "2020-06-30"
+  ],
+  "zero_filled": "days before each Region's first row in the window",
+  "built_by": "projects/covid/data/build_targets.py"
+}

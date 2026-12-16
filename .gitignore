@@ -7,3 +7,4 @@ examples/seir/trials/
 examples/seir/trials_slurm/
 tmp/
 projects/plague/trials/
+projects/covid/data/region-lookup.npz
