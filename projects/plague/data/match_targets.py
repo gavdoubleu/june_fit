@@ -22,7 +22,8 @@ Usage (needs h5py, pandas, scipy):
     python match_targets.py WORLD_H5
 Writes court-roll-targets.csv, priest-death-targets.csv and target-regions.csv
 (each Target Region's name and geo unit id, which the Evaluator needs to place
-simulated deaths, whose output gives only the geo unit id) beside this file.
+simulated deaths, whose output gives only the geo unit id, and its county, which
+--excluded-counties goes by) beside this file.
 """
 import re
 import sys
@@ -52,19 +53,23 @@ def require_rows(frame, description):
 
 
 def read_regions(world_path):
-    """Return one row per Region: name, latitude, longitude, population, priests."""
+    """Return one row per Region: name, latitude, longitude, population, priests, county (its parent unit's name)."""
     with h5py.File(world_path, "r") as world:
         geography = pd.DataFrame({
             "geo_id": world["/geography/ids"][:],
             "latitude": world["/geography/latitudes"][:],
             "longitude": world["/geography/longitudes"][:],
             "name": [name.decode() for name in world["/metadata/names/geography"][:]],
+            "parent_id": world["/geography/parent_ids"][:],
         })
         person_geo_ids = world["/population/geo_unit_ids"][:]
         is_priest = world["/population/properties/priest"][:].astype(bool)
     population = pd.Series(person_geo_ids).value_counts()
     priests = pd.Series(person_geo_ids[is_priest]).value_counts()
     regions = geography[geography.geo_id.isin(population.index)].reset_index(drop=True)
+    regions["county"] = regions.parent_id.map(geography.set_index("geo_id").name)
+    if regions.county.isna().any():
+        raise ValueError(f"{world_path}: Regions with no county: {list(regions.name[regions.county.isna()])[:5]}")
     regions["population"] = regions.geo_id.map(population).astype(int)
     regions["priests"] = regions.geo_id.map(priests).fillna(0).astype(int)
     return regions
@@ -210,12 +215,12 @@ def priest_death_targets(regions, cleaned_priest_path, raw_priest_path):
 
 
 def target_regions(regions, courts, priests):
-    """Name and geo unit id of every Region either Target file names, sorted by name."""
+    """Name, geo unit id and county of every Region either Target file names, sorted by name."""
     names = set(priests.region_name) | {name for joined in courts.region_names for name in joined.split(";")}
     named = regions[regions.name.isin(names)]
     assert len(named) == len(names)
     return (named.rename(columns={"name": "region_name", "geo_id": "geo_unit_id"})
-            [["region_name", "geo_unit_id"]].sort_values("region_name").reset_index(drop=True))
+            [["region_name", "geo_unit_id", "county"]].sort_values("region_name").reset_index(drop=True))
 
 
 def main():

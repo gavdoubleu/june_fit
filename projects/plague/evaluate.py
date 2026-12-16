@@ -3,8 +3,9 @@
 Run as:
     python evaluate.py --trial-dir TRIAL_DIR --data DATA_DIR --out RESULT_PATH [scoring settings]
 
-Reads TRIAL_DIR/<run id>/simulation_events.h5 and the run's config snapshot
-TRIAL_DIR/<run id>/configs/simulation.yaml (JUNE2 `--runs-dir TRIAL_DIR --run-id <run id>`).
+Reads the run's Evaluator input from TRIAL_DIR/<run id>/simulation_events.h5 and the run's config
+snapshot TRIAL_DIR/<run id>/configs/simulation.yaml (JUNE2 `--runs-dir TRIAL_DIR --run-id <run id>`),
+or, once Cleanup (cleanup.py) has deleted the events file, from TRIAL_DIR/<run id>/trial_summary.h5.
 Scores four Data sources on the deviance scale, combines them with core `combine` and the
 Shares, and writes the result with core `write_result`. Missing or malformed output, or a
 non-finite loss, writes a failed result and exits 1.
@@ -50,18 +51,23 @@ SHIFT_TIE_TOLERANCE = 1e-9
 KERNEL_CHUNK_ELEMENTS = 4_000_000
 EVENTS_FILE = "simulation_events.h5"
 RUN_CONFIG_FILE = Path("configs") / "simulation.yaml"
+# Trial summary written by cleanup.py. Its Evaluator input part is laid out here, so a change to it
+# changes the Evaluator id; the version is the one this script writes and the only one it reads.
+TRIAL_SUMMARY_FILE = "trial_summary.h5"
+TRIAL_SUMMARY_FORMAT_VERSION = 1
 
 
 class OutputError(ValueError):
     """The Trial's run output is missing or malformed: a Model failure."""
 
 
-# Output reader: the only part that knows the JUNE2 `a5fe82d` slim events layout (E 10–12).
+# Evaluator input: the only part that knows the JUNE2 `a5fe82d` slim events layout (E 10–12) and the
+# Trial summary layout.
 
 
 @dataclass(frozen=True)
-class SimulatedRun:
-    """What the Evaluator needs from one run. Death times are days from start_date."""
+class EvaluatorInput:
+    """What the Evaluator scores from one run. Death times are days from start_date."""
 
     start_date: datetime.date
     population: int
@@ -93,10 +99,21 @@ def read_fields(events, path, fields):
         raise OutputError(f"{EVENTS_FILE}: cannot read {fields} from /{path} ({error})") from None
 
 
+def read_event_fields(events, name, fields):
+    """Fields of /events/<name>; no rows if the dataset is absent, as JUNE2 writes one only when some rank
+    recorded such an event. A file without the /events group is malformed."""
+    if "events" not in events:
+        raise OutputError(f"{EVENTS_FILE}: no /events group")
+    if name not in events["events"]:
+        dtype = np.dtype([(field, np.float64 if field == "time" else np.int64) for field in fields])
+        return np.empty(0, dtype=dtype)
+    return read_fields(events, f"events/{name}", fields)
+
+
 def home_geo_unit_ids(person_ids, people):
     """Home geo unit id of each person, from /lookups/people (not is_dead or death_time: stale, E 11)."""
     if person_ids.size == 0:
-        return np.empty(0, dtype=people["geo_unit_id"].dtype)
+        return np.empty(0, dtype=np.int32 if people is None else people["geo_unit_id"].dtype)
     order = np.argsort(people["person_id"], kind="stable")
     sorted_ids = people["person_id"][order]
     positions = np.minimum(np.searchsorted(sorted_ids, person_ids), max(len(sorted_ids) - 1, 0))
@@ -105,8 +122,20 @@ def home_geo_unit_ids(person_ids, people):
     return people["geo_unit_id"][order[positions]]
 
 
-def read_run(run_dir):
-    """Read a run dir into a SimulatedRun; OutputError if anything is missing or malformed."""
+def checked(evaluator_input, source):
+    """The Evaluator input, after the checks every source must pass."""
+    if evaluator_input.population <= 0:
+        raise OutputError(f"{source}: population is {evaluator_input.population}")
+    times = evaluator_input.death_times
+    if not np.all(np.isfinite(times)) or np.any(times < 0):
+        raise OutputError(f"{source}: death times must be finite and not negative")
+    if len(evaluator_input.death_geo_unit_ids) != len(times):
+        raise OutputError(f"{source}: {len(times)} death times but {len(evaluator_input.death_geo_unit_ids)} Regions")
+    return evaluator_input
+
+
+def read_events(run_dir):
+    """Evaluator input from the run's events file and config snapshot; OutputError if missing or malformed."""
     start_date = read_start_date(run_dir / RUN_CONFIG_FILE)
     events_path = run_dir / EVENTS_FILE
     if not events_path.is_file():
@@ -116,24 +145,66 @@ def read_run(run_dir):
     except OSError as error:
         raise OutputError(f"{events_path}: not a readable HDF5 file ({error})") from None
     with events:
-        deaths = read_fields(events, "events/deaths", ["person_id", "time"])
-        infected_ids = read_fields(events, "events/infections", ["person_id"])
-        people = read_fields(events, "lookups/people", ["person_id", "geo_unit_id"])
+        deaths = read_event_fields(events, "deaths", ["person_id", "time"])
+        infected_ids = read_event_fields(events, "infections", ["person_id"])
+        # /lookups/people lists only people in some event, so JUNE2 leaves it out of a run with none.
+        people = read_fields(events, "lookups/people", ["person_id", "geo_unit_id"]) if deaths.size else None
         population = read_fields(events, "lookups/population_summary", ["person_id"]).size
     if population == 0:
         raise OutputError(f"{EVENTS_FILE}: /lookups/population_summary is empty")
-    death_times = deaths["time"].astype(float)
-    if not np.all(np.isfinite(death_times)) or np.any(death_times < 0):
-        raise OutputError(f"{EVENTS_FILE}: death times must be finite and not negative")
     if np.unique(deaths["person_id"]).size != deaths.size:
         raise OutputError(f"{EVENTS_FILE}: a person dies more than once")
-    return SimulatedRun(
+    return checked(EvaluatorInput(
         start_date=start_date,
         population=int(population),
         ever_infected=int(np.unique(infected_ids).size),
-        death_times=death_times,
+        death_times=deaths["time"].astype(float),
         death_geo_unit_ids=home_geo_unit_ids(deaths["person_id"], people),
-    )
+    ), EVENTS_FILE)
+
+
+def save_evaluator_input(summary, evaluator_input):
+    """Write the Evaluator input into an open Trial summary (h5py File or Group), datasets gzipped."""
+    summary.attrs["start_date"] = evaluator_input.start_date.isoformat()
+    summary.attrs["population"] = np.int64(evaluator_input.population)
+    summary.attrs["ever_infected"] = np.int64(evaluator_input.ever_infected)
+    for name in ("death_times", "death_geo_unit_ids"):
+        # maxshape makes the dataset chunked, which gzip needs, even when there are no deaths.
+        summary.create_dataset(name, data=getattr(evaluator_input, name), maxshape=(None,),
+                               compression="gzip", compression_opts=6, shuffle=True)
+
+
+def load_evaluator_input(summary_path):
+    """Evaluator input from a Trial summary; OutputError if unreadable or of a format version not read here."""
+    try:
+        summary = h5py.File(summary_path, "r")
+    except OSError as error:
+        raise OutputError(f"{summary_path}: not a readable HDF5 file ({error})") from None
+    with summary:
+        version = summary.attrs.get("format_version")
+        if version != TRIAL_SUMMARY_FORMAT_VERSION:
+            raise OutputError(f"{summary_path}: Trial summary format version {version} is not "
+                              f"{TRIAL_SUMMARY_FORMAT_VERSION}, the one this Evaluator reads")
+        try:
+            evaluator_input = EvaluatorInput(
+                start_date=datetime.date.fromisoformat(str(summary.attrs["start_date"])),
+                population=int(summary.attrs["population"]),
+                ever_infected=int(summary.attrs["ever_infected"]),
+                death_times=summary["death_times"][:],
+                death_geo_unit_ids=summary["death_geo_unit_ids"][:],
+            )
+        except (KeyError, TypeError, ValueError) as error:
+            raise OutputError(f"{summary_path}: malformed Trial summary ({error})") from None
+    return checked(evaluator_input, TRIAL_SUMMARY_FILE)
+
+
+def read_run(run_dir):
+    """Evaluator input from the events file if it is there, else the Trial summary, else OutputError."""
+    if (run_dir / EVENTS_FILE).is_file():
+        return read_events(run_dir)
+    if (run_dir / TRIAL_SUMMARY_FILE).is_file():
+        return load_evaluator_input(run_dir / TRIAL_SUMMARY_FILE)
+    raise OutputError(f"run output not found: neither {EVENTS_FILE} nor {TRIAL_SUMMARY_FILE} in {run_dir}")
 
 
 def death_times_by_region(run):
@@ -196,6 +267,12 @@ def read_target_regions(data_dir):
     """Region name to geo unit id, from the Target preparation's region table."""
     with open(data_dir / TARGET_REGIONS_FILE, newline="") as regions_file:
         return {row["region_name"]: int(row["geo_unit_id"]) for row in csv.DictReader(regions_file)}
+
+
+def read_region_counties(data_dir):
+    """Region name to county (the world's name for the Region's parent unit), from the region table."""
+    with open(data_dir / TARGET_REGIONS_FILE, newline="") as regions_file:
+        return {row["region_name"]: row["county"] for row in csv.DictReader(regions_file)}
 
 
 def read_priest_deaths(data_dir, start_date):
@@ -285,6 +362,7 @@ class CourtRolls:
     """Court-roll Targets, days from run start: window (start_days, end_days], start −inf where open.
 
     manor_bases holds each Target's Manor base: the geo unit ids whose simulated deaths it counts.
+    counties holds the county of each Target's matched Region (the first of its Manor base).
     """
 
     manor_bases: tuple
@@ -292,6 +370,7 @@ class CourtRolls:
     end_days: np.ndarray
     recorded_deaths: np.ndarray
     kinds: np.ndarray
+    counties: np.ndarray
 
     def __len__(self):
         return len(self.end_days)
@@ -299,12 +378,12 @@ class CourtRolls:
     def subset(self, mask):
         return CourtRolls(
             tuple(base for base, keep in zip(self.manor_bases, mask) if keep), self.start_days[mask],
-            self.end_days[mask], self.recorded_deaths[mask], self.kinds[mask])
+            self.end_days[mask], self.recorded_deaths[mask], self.kinds[mask], self.counties[mask])
 
 
 def read_court_rolls(data_dir, start_date):
     """All Court-roll Targets, dated in days from start_date."""
-    region_ids = read_target_regions(data_dir)
+    region_ids, region_counties = read_target_regions(data_dir), read_region_counties(data_dir)
     path = data_dir / COURT_ROLL_TARGETS_FILE
     with open(path, newline="") as target_file:
         rows = list(csv.DictReader(target_file))
@@ -325,7 +404,14 @@ def read_court_rolls(data_dir, start_date):
         end_days=np.array([days_from_start(row["window_end_inclusive"], start_date) for row in rows]),
         recorded_deaths=np.array([int(row["recorded_deaths"]) for row in rows]),
         kinds=np.array([row["kind"] for row in rows]),
+        counties=np.array([region_counties[base[0]] for base in bases]),
     )
+
+
+def court_rolls_outside_excluded_counties(court_rolls, excluded_counties):
+    """(kept, count left out): Court rolls whose matched Region is not in an Excluded county (E 21b)."""
+    excluded = np.isin(court_rolls.counties, list(excluded_counties))
+    return court_rolls.subset(~excluded), int(excluded.sum())
 
 
 def court_rolls_in_window(court_rolls, window_days):
@@ -445,11 +531,22 @@ def source_terms(deviances, observation_counts, shares):
     }
 
 
+def checked_excluded_counties(excluded_counties, data_dir):
+    """The Excluded counties as a set; each must be the county of some Target Region, so a misspelling fails."""
+    excluded = set(excluded_counties)
+    known = set(read_region_counties(data_dir).values())
+    unknown = excluded - known
+    if unknown:
+        raise ValueError(f"unknown Excluded counties {sorted(unknown)}; Target Regions lie in {sorted(known)}")
+    return excluded
+
+
 def evaluate(trial_dir, data_dir, settings):
     """Score a Trial; return (loss, terms, diagnostics). Raises OutputError on bad run output."""
     run = read_run(trial_dir / settings.run_id)
     shifts = np.arange(settings.shift_min, settings.shift_max + 1)
     window_days = scoring_window_days(run.start_date, settings.data_cut_off)
+    excluded_counties = checked_excluded_counties(settings.excluded_counties, data_dir)
     priest_deaths, priests_before_start, priests_after_cut_off = priest_deaths_in_window(
         read_priest_deaths(data_dir, run.start_date), window_days)
     if len(priest_deaths) == 0:
@@ -458,8 +555,9 @@ def evaluate(trial_dir, data_dir, settings):
     priest_scores = score_priest_deaths(
         priest_deaths, deaths_by_region, lag_kernels(settings), settings.background_floor, window_days,
         shifts)
-    court_rolls, courts_before_start, courts_after_cut_off = court_rolls_in_window(
-        read_court_rolls(data_dir, run.start_date), window_days)
+    court_rolls, courts_in_excluded_counties = court_rolls_outside_excluded_counties(
+        read_court_rolls(data_dir, run.start_date), excluded_counties)
+    court_rolls, courts_before_start, courts_after_cut_off = court_rolls_in_window(court_rolls, window_days)
     if len(court_rolls) == 0:
         raise ValueError(f"no Court roll windows ending in [{run.start_date}, {settings.data_cut_off}]")
     court_scores = score_court_rolls(
@@ -504,6 +602,7 @@ def evaluate(trial_dir, data_dir, settings):
         "data_cut_off": settings.data_cut_off.isoformat(),
         "scoring_window_days": window_days,
         "shifts": [int(shifts[0]), int(shifts[-1])],
+        "excluded_counties": sorted(excluded_counties),
         "loss_by_shift": loss_by_shift,
         "day0_shift_at_range_edge": at_edge,
         "population": run.population,
@@ -520,6 +619,7 @@ def evaluate(trial_dir, data_dir, settings):
         "court_rolls_scored": len(court_rolls),
         "court_rolls_before_run_start": courts_before_start,
         "court_rolls_after_data_cut_off": courts_after_cut_off,
+        "court_rolls_in_excluded_counties": courts_in_excluded_counties,
         "court_roll_recorded_deaths": int(court_rolls.recorded_deaths.sum()),
         "court_roll_implied_deaths": float(court_scores.implied_deaths_by_shift[chosen]),
     }
@@ -554,10 +654,18 @@ def parse_arguments(argv=None):
     priests.add_argument("--death-kernel-sd", type=float, default=1.0, help="normal sd, days")
 
     courts = parser.add_argument_group("Court rolls (E 17–18a)")
-    courts.add_argument("--tenant-fraction", type=float, default=0.2)
+    courts.add_argument("--tenant-fraction", type=float, default=1 / 13,
+                        help="roll-recorded deaths / all deaths; 1/13: each Court-roll death stands for 13 deaths")
     courts.add_argument("--expected-count-floor", type=float, default=0.01, help="μ floor")
     courts.add_argument("--taper-midpoint", type=float, default=21.0, help="Lost-court taper m, days")
     courts.add_argument("--taper-width", type=float, default=5.0, help="Lost-court taper s, days")
+
+    counties = parser.add_argument_group("Excluded counties (E 21b)")
+    counties.add_argument(
+        "--excluded-counties", type=lambda text: [name for name in text.split(",") if name], default=[],
+        help="comma-separated counties, spelled as the world names them (e.g. KENT,DURHAM), whose Court rolls "
+             "are not scored (their Priest deaths still are)",
+    )
 
     rates = parser.add_argument_group("Overall rates (E 19)")
     rates.add_argument("--mortality-target", type=float, default=0.5)

@@ -8,13 +8,13 @@ templates: templates
 render_glob: ["*.yaml"]
 seed: 1348
 seed_policy: per_trial
-trial_root: trials  # ~3.3 GB per Trial (events + rats state); NCC: a shared scratch filesystem
+trial_root: trials  # ~1.2 GB per Trial while it runs, ~15 MB after Cleanup (trial_summary.h5); NCC: a shared scratch filesystem
 
 params:
-  animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.015}
-  respiratory_transmissibility: {bounds: [3.0e-3, 0.3], scale: log, initial: 0.02}
-  rat_to_human_transmissibility: {bounds: [0.15, 15.0], scale: log, initial: 1.5}
-  human_to_rat_deposition: {bounds: [5.0e-3, 0.5], scale: log, initial: 0.05}
+  animal_bite_transmissibility: {bounds: [1.0e-5, 0.15], scale: log, initial: 0.03}
+  respiratory_transmissibility: {bounds: [3.0e-4, 0.3], scale: log, initial: 0.035}
+  rat_to_human_transmissibility: {bounds: [0.015, 15.0], scale: log, initial: 4.0}
+  human_to_rat_deposition: {bounds: [5.0e-4, 50.0], scale: log, initial: 0.4}
 
 # Every machine-specific path. Moving machine means editing these only.
 run_vars:
@@ -32,9 +32,7 @@ run_vars:
   evaluator_python: /home/gavin/Documents/June_plus_plus/june_fit/.venv/bin/python
   data_dir: data
 
-# The rats plugin writes into {trial_dir}/rats but does not create it.
 run: >-
-  mkdir -p {trial_dir}/rats &&
   {disease_sim} --world {world} --config {config_dir}/simulation.yaml
   --runs-dir {trial_dir} --run-id run --seed {seed}
 
@@ -47,9 +45,15 @@ evaluate: >-
   --institution-kernel-sigma 0.935 --institution-kernel-scale 23.05
   --presentation-kernel-sigma 1.819 --presentation-kernel-scale 5.0
   --death-kernel-sd 1.0
-  --tenant-fraction 0.2 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --tenant-fraction 0.07692307692307693 --expected-count-floor 0.01 --taper-midpoint 21 --taper-width 5
+  --excluded-counties KENT,DURHAM,HEREFORDSHIRE,CHESHIRE
   --mortality-target 0.5 --mortality-sd 0.1 --morbidity-target 0.7 --morbidity-sd 0.1
   --shift-min -30 --shift-max 120 --data-cut-off 1350-01-30
+
+# After a scored Trial: keep run/trial_summary.h5 (the Evaluator input plus totals; evaluate.py rescores
+# from it) and delete run/simulation_events.h5. Not in the spec hash. Issue 71.
+cleanup: >-
+  {evaluator_python} cleanup.py --trial-dir {trial_dir} --run-id run
 
 # PLACEHOLDER, owned by the NCC ticket (issue 66): backend, sbatch resources, max_concurrent.
 # Local values here only so validate and a hand run work; not a decision.
