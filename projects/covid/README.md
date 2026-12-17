@@ -34,7 +34,7 @@ Everything the configs were derived from stays in my_june and isn't copied here.
 
 Changes from the snapshot:
 
-- `simulation.yaml`: config paths are `{{ config_dir }}/…`, as in plague
+- `simulation.yaml`: config paths are `{{ config_dir }}/…`, as in plague. Slim event output: only `deaths` and `hospital_admissions` are recorded, without activities or the venue lookup. my_june keeps every type, because its validation panels also read `events/symptom_changes`. The core-scaling smoke runs of 2026-12-17 used the templates from before this change, so they record every type
 - `parallel.yaml`: MGU decomposition files are `{{ domain_decomposition_dir }}/…`. `save_partition` is off, because its `output/partition.json` is relative to the working directory and every Trial would write the same file
 - `disease.yaml`: the outcome-rates CSV is next to it, not at `../../data/data/`
 - Not copied: `contact_matrices_new.yaml` (not loaded) and `simulation_multi.yaml` (points at `config_2021`)

@@ -33,6 +33,15 @@ output:
     # which needs a dataset to diff across rank counts, and is not run against
     # this config.
     save_coordinated_encounters: false
+    # Slim output for Trials (june_fit only, not in my_june, whose validation
+    # panels also read events/symptom_changes). The Evaluator reads
+    # events/deaths; hospital_admissions is kept for the admissions Targets.
+    # Recording every type writes GBs per Trial within weeks of simulated time.
+    recorded_event_types: [deaths, hospital_admissions]
+    save_full_person_details_for: event_people
+    save_person_activities_for: none
+    save_venue_lookup: false
+    save_population_summary: true
 
 # Partial-presence venues — venue types whose venues have ephemeral per-slot
 # rider sub-grouping (runtime bins). For each slot routing riders into one of
