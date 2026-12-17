@@ -1,0 +1,73 @@
+# Check spec for the first COVID Fit (fit.yaml): one Trial at the initial values, run before launching it. Look
+# for Render → Run → Evaluate end to end, the run ending 2020-06-30, no checkpoints, take-off, deaths in all 11
+# Regions and a finite loss; record wall time, s/day, merge time, MaxRSS and disk use in README.md.
+# Otherwise identical to fit.yaml, whose header follows.
+#
+# The first COVID Fit: GB 2020 first wave on the gb_2020 world, scored on ONS/NRS certificate deaths by date of
+# occurrence in each of the 11 Regions (XLGUs). Every choice here is decided in plans/covid-first-fit.md, which
+# links the ticket holding each reason; the wayfinder map is gavdoubleu/june_fit#73.
+# fit_check.yaml is this file with its own name and trial_root, and n_trials: 1, to run one check Trial first.
+name: covid_2020_first_check
+templates: templates
+# The outcome-rates CSV is copied, not rendered
+render_glob: ["*.yaml"]
+seed: 2020
+# One seed per Trial, no repeats (#80)
+seed_policy: per_trial
+# Lustre (/nobackup), not /home (NFS). No Cleanup: the slim output is deaths and admissions only.
+trial_root: /nobackup/klcn31/covid_fit_check/trials_first
+
+# Two Fit parameters and no Linked parameters (#79). Fixed, not fitted: the Close-contact factor 2.0
+# (disease.yaml), every contact-matrix beta 1.0, no IFR or compliance scale, no face coverings, exact Ignitions.
+params:
+  # Median (lognormal scale) of disease.yaml's max_infectiousness; s: 0.5 stays fixed. R0 ≈ 6.7 × this.
+  infectiousness: {bounds: [0.1, 2.0], scale: log, initial: 0.42}
+  # Whole days added to every Ignition date and to the run start; the run end and Policy dates stay put.
+  ignition_offset: {bounds: [-21, 14], type: int, initial: 0}
+
+run_vars:
+  # JUNE2 0072654, -DENABLE_PROFILING=OFF, built 14 Dec with the june2 env: the plague build, which ran these
+  # templates cleanly at 4/8/16 ranks (#76). Not pinned: Trials run whatever this build holds.
+  disease_sim: /home/klcn31/Work/JUNE/JUNE2/build/disease_sim
+  # sha256 ad9ff83ca2fe39a064e8ab777056a851d37dc2c307afe1e7e854740bb5991586. Absolute: the Evaluator checks
+  # data/region-lookup.npz's fingerprint against the world at the manifest's lineage.world_path.
+  world: /nobackup/klcn31/covid_fit/gb_2020/world_state_gb_2020.h5
+  domain_decomposition_dir: /home/klcn31/Work/JUNE/JUNE2/data/domain_decomposition/2021
+  # The covid worktree's own env (uv sync), so the Evaluator imports this branch's src/, not the plague tree's
+  evaluator_python: /home/klcn31/Work/june_fit-covid/.venv/bin/python
+  data_dir: data
+
+# 16 ranks, one thread each (#76). Results do not depend on rank count, but changing N starts a new Study.
+run: >-
+  OMP_NUM_THREADS=1 /nobackup/klcn31/micromamba/envs/june2/bin/mpiexec -n 16 {disease_sim} --world {world}
+  --config {config_dir}/simulation.yaml --runs-dir {trial_dir} --run-id run --seed {seed}
+
+# Poisson deviance of raw daily deaths per Region over 2020-03-01 → 2020-06-30, combined with design-effect
+# Shares (#77, #78, #88)
+evaluate: >-
+  {evaluator_python} evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path} --run-id run
+  --window-start 2020-03-01 --window-end 2020-06-30
+  --design-effect-rho 0.02 --cluster-population 180000 --expected-count-floor 1.0
+
+execution:
+  backend: slurm
+  # 160 cores and 1.28 TB on shared, alongside the plague Fit
+  max_concurrent: 10
+  poll_interval: 60
+  # The first Trial runs alone and must pass before the rest are submitted
+  smoke_run_alone: true
+  slurm:
+    partition: shared
+    # ~45 s per simulated day: ~1 h 50 at offset 0, ~2 h 10 at -21, plus startup and merge. Lower to ~1.5x the
+    # check Trial's wall time (execution is outside the spec hash).
+    time: '04:00:00'
+    nodes: 1
+    ntasks: 16
+    cpus_per_task: 1
+    # Memory limits a 256 GB node to 2 Trials
+    mem: 128G
+
+minimiser:
+  sampler: GPSampler
+  n_trials: 1
+  max_hours: 96

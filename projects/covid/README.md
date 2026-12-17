@@ -1,4 +1,4 @@
-# COVID fit: GB 2020 first wave (setup only)
+# COVID fit: GB 2020 first wave
 
 Fits JUNE2 to the 2020 GB first wave, against Regional deaths (#77). Terms are in [CONTEXT.md](CONTEXT.md).
 
@@ -46,7 +46,7 @@ Changes from the snapshot:
 
 ## Evaluator
 
-`evaluate.py` scores one run dir (one run per Trial, #80 still open) with core `poisson_deviance` per Region over the Scoring window, combined by core `combine` with design-effect Shares (#77, #78, #88). Its docstring says what it reads and when it refuses a run. There is no Cleanup: it reads `/events/deaths` straight from `simulation_events.h5` (#76 decides whether to add one).
+`evaluate.py` scores one run dir (one run per Trial, #80) with core `poisson_deviance` per Region over the Scoring window, combined by core `combine` with design-effect Shares (#77, #78, #88). Its docstring says what it reads and when it refuses a run. There is no Cleanup: it reads `/events/deaths` straight from `simulation_events.h5` (add one only if the check Trial leaves over ~1 GB).
 
 The decided evaluate command, for `fit.yaml`:
 
@@ -72,9 +72,6 @@ World guard: the lookup stores the world's fingerprint (root attributes `creatio
 
 World sha256: `ad9ff83ca2fe39a064e8ab777056a851d37dc2c307afe1e7e854740bb5991586`
 
-## Open before a Fit
+## The Fit
 
-- Fit parameters: chosen (#84) as Infectiousness (`max_infectiousness` median in `disease.yaml`), Close-contact factor (`physical_contact` mode multiplier) and Ignition offset (`shift_days` filter); bounds are #79
-- A smoke run of these templates on this world with the Hamilton JUNE2 build
-- Checkpoints: `simulation.yaml` writes them on 3 dates. Whether a Fit wants them
-- Ignitions are `exact`, not clustered: a stopgap (`infection_seeds.yaml` header)
+`fit.yaml` (Study `covid_2020_first`) and its one-Trial check `fit_check.yaml` are written to `plans/covid-first-fit.md`, which records every decision and links the ticket behind it. The plan's Phases 4 (check Trial) and 5 (launch) say how to run them. Still a stopgap: the Ignitions are `exact`, not clustered (`infection_seeds.yaml` header).
