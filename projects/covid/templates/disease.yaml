@@ -41,14 +41,11 @@ disease:
   # (JUNE2 src/loaders/disease_loader.cpp:582). In june_fit the CSV is a template
   # file beside this one, copied from my_june data/data/ (see ../README.md).
   # NOTE: the loader reads only `file:` from this block. Everything below it -
-  # age_column_index, populations, sexes, outcomes - is documentation. The
+  # populations, sexes, outcomes - is documentation. The
   # care-home gating is done by the CSV's own
   # filter.activities.residence.venue_type column, not by `populations: ch`.
   outcome_rates_csv:
     file: infection_outcome_rates_covid19.csv
-
-    # Age column configuration
-    age_column_index: 0  # First column contains age ranges
 
     # Population types (residence/demographic groups)
     # These are prefixes in the CSV column names

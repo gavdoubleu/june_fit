@@ -1,6 +1,5 @@
 coordinated_encounters:
   enabled: true
-  log_commitments: true
 
   # ---------------------------------------------------------------------------
   # follow: a FOLLOWER is placed wherever its HOST resolves each slot, reusing
@@ -8,8 +7,8 @@ coordinated_encounters:
   # above. Each rule has three axes: the pool a host's followers come from, how a
   # binding forms (establishment), and how long it lasts (span).
   #
-  # Pool — set EXACTLY ONE per rule:
-  #   pool_venue_type  — co-members of the host's venue of this type. Co-resident
+  # Pool (`pool:`) — set EXACTLY ONE of:
+  #   venue_types      — co-members of the host's venue of this type. Co-resident
   #                      with the host (household); rank-local, no extra MPI cost.
   #   network          — the host's partners in this network. Spans domains;
   #                      enrolment + a per-slot host-location broadcast are routed
@@ -24,7 +23,7 @@ coordinated_encounters:
   # follows:
   #   - name: infants                # unique per rule; defaults to the list index
   #     enabled: true
-  #     pool_venue_type: household    # co-members of the host's household
+  #     pool: {venue_types: [household]}    # co-members of the host's household
   #     establishment: criteria       # deterministic predicate, no roll
   #     span: standing                # re-evaluated daily (no trip needed)
   #
@@ -68,7 +67,7 @@ coordinated_encounters:
   #
   # follow:
   #   enabled: true
-  #   pool_venue_type: household
+  #   pool: {venue_types: [household]}
   #   establishment: stochastic
   #   probability: 1.0
   #   span: hop
@@ -78,7 +77,7 @@ coordinated_encounters:
     # lowest-id adult in the household, picked once and re-checked each day.
     - name: kids_with_a_parent
       enabled: true
-      pool_venue_type: household
+      pool: {venue_types: [household]}
       establishment: criteria
       span: standing
       eligibility:
