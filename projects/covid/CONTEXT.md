@@ -16,7 +16,7 @@ A **Fit parameter**: the typical peak infectiousness of an infected person. It s
 _Avoid_: transmissibility, beta
 
 **Close-contact factor**:
-A **Fit parameter**: how many times as infectious a physical contact is as an ordinary respiratory one. JUNE1 used 2.
+How many times as infectious a physical contact is as an ordinary respiratory one. JUNE1 used 2. Because the share of contacts that are physical differs by venue (high in households, none on transport), it shifts transmission between venues rather than scaling it: not interchangeable with **Infectiousness**. Fixed, not fitted, in the first **Fit**.
 _Avoid_: alpha, physical transmissibility, close-contact transmissibility
 
 **Ignition offset**:
