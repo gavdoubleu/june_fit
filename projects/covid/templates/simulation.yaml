@@ -1,6 +1,9 @@
 time:
-    start_date : "2020-02-01"
-    end_date : "2020-07-31"
+    # Two days before the earliest Ignition (2020-02-08), moved with it by the
+    # Fit parameter ignition_offset. The end is fixed for every Trial: the
+    # Scoring window ends 2020-06-30.
+    start_date : "{{ '2020-02-06' | shift_days(ignition_offset) }}"
+    end_date : "2020-06-30"
 
 config_paths:
 # Configuration paths
@@ -34,14 +37,17 @@ output:
     # this config.
     save_coordinated_encounters: false
     # Slim output for Trials (june_fit only, not in my_june, whose validation
-    # panels also read events/symptom_changes). The Evaluator reads
-    # events/deaths; hospital_admissions is kept for the admissions Targets.
-    # Recording every type writes GBs per Trial within weeks of simulated time.
+    # panels also read events/symptom_changes). The Evaluator reads only
+    # person_id and time from events/deaths, and takes each person's Region
+    # from data/region-lookup.npz, so no lookup is written. hospital_admissions
+    # is kept for the admissions Targets. Recording every type writes GBs per
+    # Trial within weeks of simulated time; the population summary and
+    # networks alone are ~1.4 GB on the gb_2020 world.
     recorded_event_types: [deaths, hospital_admissions]
-    save_full_person_details_for: event_people
+    save_full_person_details_for: none
     save_person_activities_for: none
     save_venue_lookup: false
-    save_population_summary: true
+    save_population_summary: false
 
 # Partial-presence venues — venue types whose venues have ephemeral per-slot
 # rider sub-grouping (runtime bins). For each slot routing riders into one of
@@ -63,8 +69,9 @@ partial_presence:
         bus_line:   { target_group_size: 50 }
 
 #Checkpoint / restart (resume with: --restart-from runs/<id>/checkpoints/latest)
+# Off for Trials: restarts are out of scope, and they cost Lustre writes.
 checkpoint:
-    enabled: true
+    enabled: false
     output_dir: checkpoints/
     every_n_days: null          # ignored if on_dates is set
     on_dates: ["2020-03-23", "2020-05-13", "2020-07-04"]           # lockdown, England Step 1, England reopening

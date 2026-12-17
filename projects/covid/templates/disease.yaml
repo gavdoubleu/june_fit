@@ -349,7 +349,7 @@ disease:
       type: lognormal
       s: 0.5  
       loc: 0.0
-      scale: 1
+      scale: {{ infectiousness }}  # Fit parameter: median of max_infectiousness; R0 ≈ 6.7 × this
     shape:
       type: normal
       loc: 1.56

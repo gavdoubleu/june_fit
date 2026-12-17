@@ -1,3 +1,8 @@
+# june_fit: each Ignition date below is the snapshot's date passed through the
+# shift_days(ignition_offset) filter, so the Fit parameter ignition_offset moves
+# them all by the same whole number of days. my_june's `check` (see below) does
+# not apply to this copy.
+#
 # Infection Seeding Configuration
 #
 # ---------------------------------------------------------------------------
@@ -116,7 +121,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_south_east"
     type: "exact"
-    date: "2020-02-08 08:00"
+    date: "{{ '2020-02-08 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -133,7 +138,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_london"
     type: "exact"
-    date: "2020-02-09 08:00"
+    date: "{{ '2020-02-09 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -150,7 +155,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_east_of_england"
     type: "exact"
-    date: "2020-02-13 08:00"
+    date: "{{ '2020-02-13 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -167,7 +172,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_north_west"
     type: "exact"
-    date: "2020-02-13 08:00"
+    date: "{{ '2020-02-13 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -184,7 +189,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_west_midlands"
     type: "exact"
-    date: "2020-02-14 08:00"
+    date: "{{ '2020-02-14 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -201,7 +206,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_east_midlands"
     type: "exact"
-    date: "2020-02-16 08:00"
+    date: "{{ '2020-02-16 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -218,7 +223,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_scotland"
     type: "exact"
-    date: "2020-02-16 08:00"
+    date: "{{ '2020-02-16 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -235,7 +240,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_south_west"
     type: "exact"
-    date: "2020-02-17 08:00"
+    date: "{{ '2020-02-17 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -252,7 +257,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_wales"
     type: "exact"
-    date: "2020-02-17 08:00"
+    date: "{{ '2020-02-17 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -269,7 +274,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_north_east"
     type: "exact"
-    date: "2020-02-21 08:00"
+    date: "{{ '2020-02-21 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]
@@ -286,7 +291,7 @@ infection_seeds:
   # cases land on people of that age drawn uniformly at random across the XLGU.
   - name: "ignition_yorkshire_and_the_humber"
     type: "exact"
-    date: "2020-02-22 08:00"
+    date: "{{ '2020-02-22 08:00' | shift_days(ignition_offset) }}"
     geo_level: "XLGU"
     parameters:
       age_groups: ["0-14", "15-24", "25-34", "35-44", "45-54", "55-64", "65-74", "75-120"]

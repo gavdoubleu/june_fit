@@ -34,7 +34,11 @@ Everything the configs were derived from stays in my_june and isn't copied here.
 
 Changes from the snapshot:
 
-- `simulation.yaml`: config paths are `{{ config_dir }}/…`, as in plague. Slim event output: only `deaths` and `hospital_admissions` are recorded, without activities or the venue lookup. my_june keeps every type, because its validation panels also read `events/symptom_changes`. The core-scaling smoke runs of 2026-12-17 used the templates from before this change, so they record every type
+- `simulation.yaml`: config paths are `{{ config_dir }}/…`, as in plague. Slim event output: only `deaths` and `hospital_admissions` are recorded, with no lookups: no people lookup or properties, activities, venue lookup, population summary or networks (the last two are ~1.4 GB on gb_2020). The Evaluator takes Regions from `data/region-lookup.npz`. my_june keeps every type, because its validation panels also read `events/symptom_changes`. The core-scaling smoke runs of 2026-12-17 used the templates from before this change, so they record every type (an 11.8 GB events file at n16)
+- `simulation.yaml`: the run starts at `{{ '2020-02-06' | shift_days(ignition_offset) }}`, two days before the earliest Ignition, and ends 2020-06-30 for every Trial (my_june: 2020-02-01 → 2020-07-31). Checkpoints are off
+- `infection_seeds.yaml`: each Ignition `date:` is `{{ '<snapshot date>' | shift_days(ignition_offset) }}`, so my_june's `check` no longer applies to this copy
+- `disease.yaml`: the `max_infectiousness` lognormal's `scale` (median) is `{{ infectiousness }}`, not 1
+- `policies.yaml`: only the header, which described my_june's run window
 - `parallel.yaml`: MGU decomposition files are `{{ domain_decomposition_dir }}/…`. `save_partition` is off, because its `output/partition.json` is relative to the working directory and every Trial would write the same file
 - `disease.yaml`: the outcome-rates CSV is next to it, not at `../../data/data/`
 - Not copied: `contact_matrices_new.yaml` (not loaded) and `simulation_multi.yaml` (points at `config_2021`)

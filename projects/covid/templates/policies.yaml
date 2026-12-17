@@ -12,8 +12,11 @@
 #   11 XLGUs (9 English regions + Wales + Scotland). The gb_2021 world is
 #   deprecated; every world measurement below was taken on gb_2020.
 #
-# Run window is set in simulation.yaml: 2020-02-01 to 2020-07-31. Policy dates
-# below are absolute and are resolved against that start date. If the window is
+# Run window is set in simulation.yaml. In june_fit it starts between 2020-01-16
+# and 2020-02-20 (it moves with the Fit parameter ignition_offset) and ends
+# 2020-06-30 for every Trial. Policy dates below are absolute and are resolved
+# against the start date. The earliest real Policy, 2020-03-12, follows every
+# possible start; Policies dated after 30 June never fire. If the window is
 # changed and these dates fall outside it, every policy silently never fires -
 # nothing errors. Keep the two in step.
 #
