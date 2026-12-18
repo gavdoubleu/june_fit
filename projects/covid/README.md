@@ -2,7 +2,7 @@
 
 Fits JUNE2 to the 2020 GB first wave, against Regional deaths (#77). Terms are in [CONTEXT.md](CONTEXT.md).
 
-Status, 2026-12-16: this holds the model inputs and their sources, the Targets and the Evaluator. There is no `fit.yaml` yet.
+Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was launched at 13:17 (see "The Fit" below).
 
 ## Files
 
@@ -75,3 +75,29 @@ World sha256: `ad9ff83ca2fe39a064e8ab777056a851d37dc2c307afe1e7e854740bb5991586`
 ## The Fit
 
 `fit.yaml` (Study `covid_2020_first`) and its one-Trial check `fit_check.yaml` are written to `plans/covid-first-fit.md`, which records every decision and links the ticket behind it. The plan's Phases 4 (check Trial) and 5 (launch) say how to run them. Still a stopgap: the Ignitions are `exact`, not clustered (`infection_seeds.yaml` header).
+
+### Check Trial (2026-12-18, SLURM job 19777435)
+
+One Trial of `fit_check.yaml` at the initial values (Infectiousness 0.42, Ignition offset 0). It passed: Render → Run → Evaluate end to end, the run ended 2020-06-30, no checkpoints, deaths in all 11 Regions, loss 35026.1.
+
+| Measurement | Value |
+|---|---|
+| Wall time | 1 h 43 min 54 s, 16 ranks |
+| Per simulated day | ~43 s (wall time / 146 days, so including startup and merge) |
+| Merge time | Not measured: `job.out` has no timestamps |
+| MaxRSS | 109158048K (~104 GiB), of `mem: 128G` |
+| Disk | 3.2 MB for the whole trial root, so no Cleanup |
+| Queue wait | ~12 h 47 min |
+
+`time` was then lowered from 4 h to 3 h. The plan suggests 1.5 × the wall time (~2 h 36 min); the extra is headroom for slower, high-Infectiousness Trials.
+
+At these values the model has 41,198 deaths in the Scoring window against 55,286 observed. Its curve is too flat: it peaks a week late at under half the observed weekly deaths, then declines too slowly. Yorkshire and The Humber (1,595 against 4,744) and the North West (3,535 against 7,773) are furthest below; the South East is above (9,115 against 7,192). Both Fit parameters are national, so they may not remove the regional mismatch.
+
+### Launch
+
+From `projects/covid/` in the `covid` worktree, on login1, in tmux so the fitter outlives the session. If the fitter dies, run the same command again: it resumes the Study.
+
+```bash
+tmux new -d -s covid-first "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../.venv/bin/june-fit fit fit.yaml 2>&1 | tee ~/Work/covid_first_fitter.log"
+../../.venv/bin/june-fit status fit.yaml
+```

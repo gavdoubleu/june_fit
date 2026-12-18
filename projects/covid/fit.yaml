@@ -53,9 +53,9 @@ execution:
   smoke_run_alone: true
   slurm:
     partition: shared
-    # ~45 s per simulated day: ~1 h 50 at offset 0, ~2 h 10 at -21, plus startup and merge. Lower to ~1.5x the
-    # check Trial's wall time (execution is outside the spec hash).
-    time: '04:00:00'
+    # The check Trial took 1 h 44 at offset 0 (~43 s per simulated day); ~2 h at -21. The rest is headroom for
+    # slower, high-Infectiousness Trials. Execution is outside the spec hash.
+    time: '03:00:00'
     nodes: 1
     ntasks: 16
     cpus_per_task: 1
