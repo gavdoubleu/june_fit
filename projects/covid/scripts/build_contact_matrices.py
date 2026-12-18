@@ -2,6 +2,7 @@
 
     python build_contact_matrices.py              > ../contact_matrices_june1.yaml
     python build_contact_matrices.py --unit-beta  > ../templates/contact_matrices.yaml
+    python build_contact_matrices.py --fit-betas  > ../templates_second/contact_matrices.yaml
 
 Per venue: beta (same for both modes), tau (characteristic time, h), contacts C and proportion_physical p
 (scalars or matrices). Writes
@@ -12,6 +13,12 @@ beta * (resp + alpha * phys) = beta * C * (1 + (alpha - 1) p) / tau, JUNE1's per
 """
 import argparse
 import sys
+
+# Betas under --fit-betas (plans/covid-second-fit.md): these venues' are the Non-residential factor, grocery's is
+# its own Fit parameter, and every other venue's stays 1.0
+NON_RESIDENTIAL = {"office", "company", "classroom", "school", "uni_groups_by_year", "university", "pub", "gym",
+                   "cinema", "hospital", "bus_line", "train_line", "tube_line"}
+FITTED_BETAS = {name: "{{ non_residential_factor }}" for name in NON_RESIDENTIAL} | {"grocery": "{{ grocery_beta }}"}
 
 ALPHA = 2.0  # JUNE1's physical weight: not in the contacts, quoted in the comments only
 
@@ -87,7 +94,8 @@ V = [
 DEFAULT = ("default", ["all"], 1.0, 24, 20, 0.1, ALPHA, [])
 
 
-def block(v, indent, unit_beta):
+def block(v, indent, written_beta):
+    """written_beta: the beta to write in place of the venue's JUNE1 one, or None to write that."""
     name, bins, beta, tau, C, p, alpha, notes = v
     n = len(bins)
     C, P = mat(C, n), mat(p, n)
@@ -97,12 +105,12 @@ def block(v, indent, unit_beta):
     out = []
     for line in notes:
         out.append(f"{pad}# {line}")
-    out.append(f"{pad}# beta {g(beta)}{' (as in contact_matrices_june1.yaml; not applied here)' if unit_beta else ''}, tau {g(tau)} h, alpha {g(alpha)}, C {C if n > 1 else C[0][0]}, "
+    out.append(f"{pad}# beta {g(beta)}{' (as in contact_matrices_june1.yaml; not applied here)' if written_beta else ''}, tau {g(tau)} h, alpha {g(alpha)}, C {C if n > 1 else C[0][0]}, "
                f"p {P if n > 1 else P[0][0]}")
     out.append(f"{pad}modes:")
     for mode, m in (("respiratory", resp), ("physical_contact", phys)):
         out.append(f"{pad}  {mode}:")
-        out.append(f"{pad}    beta: {g(1.0 if unit_beta else beta)}")
+        out.append(f"{pad}    beta: {written_beta or g(beta)}")
         out.append(f"{pad}    bins: [{', '.join(bins)}]")
         out.append(f"{pad}    contacts:")
         for row in m:
@@ -123,6 +131,15 @@ UNIT_HEADER = """\
 # transmission is scaled by the Infectiousness in disease.yaml. Contacts are JUNE1's, as in
 # ../contact_matrices_june1.yaml (which keeps JUNE1's betas). Written by
 # scripts/build_contact_matrices.py --unit-beta; edit that, not this file.
+#
+"""
+
+FIT_HEADER = """\
+# FITTED BETAS, for the second Fit: the non-residential venues' betas are the Fit parameter
+# non_residential_factor, grocery's is the Fit parameter grocery_beta, and every other beta is 1.0. With both
+# at 1 this is the same model as ../templates/contact_matrices.yaml. Contacts are JUNE1's, as in
+# ../contact_matrices_june1.yaml (which keeps JUNE1's betas). Written by
+# scripts/build_contact_matrices.py --fit-betas; edit that, not this file.
 #
 """
 
@@ -150,14 +167,26 @@ BODY_HEADER = """\
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--unit-beta", action="store_true", help="write beta 1.0 for every venue and mode")
-    unit = ap.parse_args().unit_beta
-    lines = ["default_contacts_matrix:"] + block(DEFAULT, 2, unit) + ["contact_matrices:"]
+    betas = ap.add_mutually_exclusive_group()
+    betas.add_argument("--unit-beta", action="store_true", help="write beta 1.0 for every venue and mode")
+    betas.add_argument("--fit-betas", action="store_true",
+                       help="write the second Fit's parameters as betas, and 1.0 for the venues they don't scale")
+    args = ap.parse_args()
+    if args.fit_betas:
+        header = FIT_HEADER
+        written = {v[0]: FITTED_BETAS.get(v[0], "1.0") for v in [DEFAULT, *V]}
+    elif args.unit_beta:
+        header = UNIT_HEADER
+        written = {v[0]: "1.0" for v in [DEFAULT, *V]}
+    else:
+        header = JUNE1_HEADER
+        written = {}
+    lines = ["default_contacts_matrix:"] + block(DEFAULT, 2, written.get("default")) + ["contact_matrices:"]
     for v in V:
         lines.append(f"  {v[0]}:")
-        lines += block(v, 4, unit)
+        lines += block(v, 4, written.get(v[0]))
     title = "# Contact matrices for the 2020 COVID first wave on the gb_2020 world.\n#\n"
-    sys.stdout.write(title + (UNIT_HEADER if unit else JUNE1_HEADER) + BODY_HEADER + "\n".join(lines) + "\n")
+    sys.stdout.write(title + header + BODY_HEADER + "\n".join(lines) + "\n")
 
 
 if __name__ == "__main__":

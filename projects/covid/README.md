@@ -11,8 +11,9 @@ Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was l
 | `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
 | `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
 | `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
+| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, and `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`. Visits are not in yet |
 | `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
-| `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) both files are written from |
+| `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) all three matrix files are written from; `--fit-betas` writes the one in `templates_second/` |
 | `evaluate.py` | The Evaluator: scores one run's daily deaths per Region against the Targets (see "Evaluator" below) |
 | `data/regional-death-targets.csv` | The Targets: daily deaths per Region, 2020-03-01 → 2020-06-30. Provenance in `data/regional-death-targets-provenance.json`. Written by `data/build_targets.py ~/Work/my_june` |
 | `data/region-codes.csv` | Region code → Region name and level-0 geo unit id. Written by `data/build_region_lookup.py` |

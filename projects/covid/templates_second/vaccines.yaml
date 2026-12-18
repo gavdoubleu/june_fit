@@ -1,0 +1,70 @@
+enabled: false
+vaccines:
+  Pfizer:
+    doses:
+      - days_to_effective: 5
+        days_to_waning: 6
+        days_to_finished: 7
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.52
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.52
+      - days_to_effective: 7
+        days_to_waning: 8
+        days_to_finished: 9
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.95
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.95
+      - days_to_effective: 5
+        days_to_waning: 6
+        days_to_finished: 7
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.98
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.98
+
+  AstraZeneca:
+    doses:
+      - days_to_effective: 5
+        days_to_waning: 6
+        days_to_finished: 7
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.32
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.32
+      - days_to_effective: 7
+        days_to_waning: 8
+        days_to_finished: 9
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.75
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.75
+      - days_to_effective: 5
+        days_to_waning: 6
+        days_to_finished: 7
+        waning_factor: 1.0
+        infection_efficacy:
+          covid19: 
+            "0-100": 0.88
+        symptom_efficacy:
+          covid19: 
+            "0-100": 0.88
+
+# No campaigns: the old campaign format (daily_coverage, dose_sequence) is refused by
+# current JUNE2 even with enabled: false, and vaccination began after the 2020 window.
