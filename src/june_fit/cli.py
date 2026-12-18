@@ -66,14 +66,31 @@ def fit(arguments: argparse.Namespace) -> int:
     spec = fit_spec.load(arguments.fit_path)
     if arguments.seed_from is not None and not arguments.new_study:
         build_parser().error("--seed-from needs --new-study")
+    if arguments.seed_at and arguments.seed_from is None:
+        build_parser().error("--seed-at needs --seed-from")
+    seed_at = dict(arguments.seed_at)
+    if len(seed_at) < len(arguments.seed_at):
+        build_parser().error("--seed-at names a Fit parameter twice")
     seed_from = None if arguments.seed_from is None else fit_spec.load(arguments.seed_from)
     try:
-        summary = fit_loop.run_fit(spec, new_study=arguments.new_study, seed_from=seed_from)
+        summary = fit_loop.run_fit(spec, new_study=arguments.new_study, seed_from=seed_from, seed_at=seed_at)
     except fit_loop.Detached as detached:
         print(f"june-fit fit: {detached}", file=sys.stderr)
         return 130
     print(f"fit '{spec.name}' done: {summary.complete} complete, {summary.failed} failed")
     return 0
+
+
+def parameter_value(text: str) -> tuple[str, float]:
+    """A --seed-at argument, NAME=VALUE, with a whole number kept as an int."""
+    name, separator, value = text.partition("=")
+    for number in (int, float):
+        try:
+            if separator and name:
+                return name.strip(), number(value)
+        except ValueError:
+            continue
+    raise argparse.ArgumentTypeError(f"must be NAME=NUMBER, got {text!r}")
 
 
 def chosen_evaluator(spec: fit_spec.FitSpec, arguments: argparse.Namespace) -> tuple[str, bool]:
@@ -219,8 +236,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--seed-from",
         type=Path,
         metavar="EARLIER_FIT_YAML",
-        help="with --new-study: also seed the Trials of this earlier spec, which may differ only in parameter "
-        "bounds; Trials outside the current bounds are not seeded",
+        help="with --new-study: also seed the Trials of this earlier spec, read from its own trial_root. It may differ "
+        "only in parameter bounds and, with --seed-at, in lacking Fit parameters; Trials outside the current "
+        "bounds are not seeded",
+    )
+    fit_parser.add_argument(
+        "--seed-at",
+        type=parameter_value,
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help="with --seed-from: the value a Fit parameter the earlier spec lacks had in its Trials; repeat for each. "
+        "Refused unless the current templates, at that value, render the configs those Trials ran",
     )
     fit_parser.set_defaults(handler=fit)
     status_parser = subcommands.add_parser(

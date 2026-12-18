@@ -47,5 +47,16 @@ Decisions (user, 2026-12-09):
 - No CONTEXT.md change, no ADR.
 - Done: new test green, `uv run pytest` green, one commit (git_commits skill, UK English).
 
+## Phase 5: Seed from a Fit that lacks a parameter (`--seed-at`)
+For growing a Fit one parameter at a time, the earlier Fit being a special case of the next (first user: the second COVID Fit).
+
+- Proof, not trust: new spec rendered as each earlier Trial (its built-ins, seed, values + `--seed-at`) vs the configs that Trial ran (checked against its recorded `config_hash`), not vs a fresh render of the earlier spec. Every seeded Trial is checked: templates can agree at one value and differ at another.
+- YAML compared as node trees, not loaded values: loading hides key order, duplicate keys, `true` == 1.
+- `--seed-at` value typed as the sampler would give it: `1` → `1.0` for a float parameter.
+- Earlier Fit read through `fit_status.load_view`: its status snapshot while a fitter holds the database.
+- Zero seeds from another Fit: refused before any Study is made. `--new-study` with no Study and no other Fit: still an ordinary first fit.
+- `n_startup_trials`: warned about, not changed; the spec stays the only source of sampler settings.
+- Bounds-only `--seed-from`: still proved by hash alone.
+
 ## Unresolved questions
 - None.

@@ -65,11 +65,11 @@ A read-only copy of the **Trial database**, plus the fitter's start time and fai
 _Avoid_: cache, status file
 
 **Study**:
-The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**. A **Trial database** holds one or more; the last started is the current **Study**, which `fit` resumes and whose **Trials** count towards `n_trials`. `fit --new-study` starts the next (`<name>-2`, `<name>-3`…), opening with its own smoke run.
+The minimiser's memory of past **Trials**, used only to propose new ones; rebuildable from the **Trial database**, plus that of any other **Fit** that seeded it. A **Trial database** holds one or more; the last started is the current **Study**, which `fit` resumes and whose **Trials** count towards `n_trials`. `fit --new-study` starts the next (`<name>-2`, `<name>-3`…), opening with its own smoke run.
 _Avoid_: trial database, fit history
 
 **Seeded Trial**:
-A complete **Trial** of an earlier **Study**, with the current spec hash (or that of a `--seed-from` spec differing only in bounds, if within the current bounds) and a score by the current **Evaluator id**, given to a new **Study** as a known loss. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
+A complete **Trial** of an earlier **Study**, of this **Fit** or another, given to a new **Study** as a known loss. It must be within the current bounds, be scored under the current **Evaluator id**, and describe the same model run under the current spec: the same spec hash, a `--seed-from` spec differing only in bounds, or one lacking some **Fit parameters**, whose value in its **Trials** is stated with `--seed-at` and checked against the configs they ran. Not a **Trial** of the new **Study**: no row, never counted towards `n_trials`.
 _Avoid_: warm start, prior Trial
 
 **Infrastructure failure**:
@@ -125,5 +125,5 @@ _Avoid_: retry (a **Retry** is a new **Trial**), re-evaluate, re-run
 - "Target" meant only a daily series — resolved: a **Target** can also be a set of dated events, a windowed count or a rate, so the plague **Project**'s data fit without binning.
 - "Timeout failure" covered only the time limit; an out-of-memory kill has the same either-cause character — resolved: widened to **Resource-limit failure**.
 - "failure streak" could mean consecutive failed **Trials** or consecutive failed sacct/squeue calls — resolved: the former keeps the name, the latter is a **Command outage**.
-- "second study" for a different fitting problem (other **Fit parameters**, other fixed inputs) clashed with the minimiser's **Study** — resolved: that is a separate **Fit** with its own **Trial database**; a **Study** only differs from the previous one in bounds or not at all.
+- "second study" for a different fitting problem (other **Fit parameters**, other fixed inputs) clashed with the minimiser's **Study** — resolved: that is a separate **Fit** with its own **Trial database**, even when an earlier **Fit** is a special case of it and supplies its **Seeded Trials**; a **Study** only differs from the previous one in bounds or not at all.
 - "study" for one application of the fitter clashed with the minimiser's **Study** — resolved: **Project**.

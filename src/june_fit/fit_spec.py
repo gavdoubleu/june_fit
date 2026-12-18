@@ -153,7 +153,7 @@ class FitSpec:
 
     def spec_hash_without_bounds(self) -> str:
         """As spec_hash, without parameter bounds: equal for two specs whose Trials compute the same loss
-        for the same params, so one's Trials can seed a Study of the other (fit --new-study --seed-from).
+        for the same params, so one's Trials can seed a Study of the other (trial_lifecycle.seeding).
         """
         return self._problem_hash(with_bounds=False)
 

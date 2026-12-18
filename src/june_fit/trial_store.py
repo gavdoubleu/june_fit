@@ -440,11 +440,6 @@ class TrialStore:
         ).fetchall()
         return [to_record(row) for row in rows]
 
-    def scored_by(self, evaluator_id: str) -> dict[int, float]:
-        """Trial id to loss, for every Trial scored by evaluator_id."""
-        rows = self.connection.execute("SELECT trial_id, loss FROM scores WHERE evaluator_id = ?", (evaluator_id,))
-        return {row["trial_id"]: row["loss"] for row in rows}
-
     def scores(self) -> list[ScoreRecord]:
         rows = self.connection.execute(
             "SELECT trial_id, evaluator_id, loss, status, scored_at FROM scores ORDER BY rowid"

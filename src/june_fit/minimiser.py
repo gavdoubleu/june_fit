@@ -51,6 +51,12 @@ def build_sampler(spec: FitSpec, study_name: str, trial_count: int) -> optuna.sa
         raise MinimiserError(f"minimiser.sampler_kwargs rejected by {spec.minimiser.sampler}: {error}") from error
 
 
+def startup_trials(spec: FitSpec) -> int | None:
+    """How many complete trials, seeds included, the sampler wants before it starts modelling; None if it has no such phase."""
+    parameter = inspect.signature(getattr(optuna.samplers, spec.minimiser.sampler)).parameters.get("n_startup_trials")
+    return None if parameter is None else spec.minimiser.sampler_kwargs.get("n_startup_trials", parameter.default)
+
+
 def study_seed(seed: int, study_name: str, trial_count: int) -> int:
     """A sampler seed below 2**32 (numpy RandomState's limit) for one open of one Study."""
     digest = hashlib.sha256(f"{seed}:{study_name}:{trial_count}".encode()).digest()

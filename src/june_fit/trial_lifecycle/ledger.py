@@ -19,15 +19,12 @@ from typing import Any
 from june_fit import minimiser, trial_queries
 from june_fit.evaluator import Evaluator
 from june_fit.fit_spec import FitSpec
+from june_fit.trial_lifecycle import seeding
 from june_fit.trial_store import FINAL_STATES, TrialIdentity, TrialReads, TrialRecord, TrialStore, TrialStoreError
 
 
 class TrialsStillRunning(TrialStoreError):
     """A new Study was asked for while the current one still has Trials rendered or submitted."""
-
-
-class SeedSpecMismatch(TrialStoreError):
-    """--seed-from named a spec that differs from the current one in more than parameter bounds."""
 
 
 class TrialLedger:
@@ -47,17 +44,27 @@ class TrialLedger:
 
     @classmethod
     def open_new_study(
-        cls, spec: FitSpec, store: TrialStore, report: Callable[[str], None], seed_from: FitSpec | None = None
+        cls,
+        spec: FitSpec,
+        store: TrialStore,
+        report: Callable[[str], None],
+        seed_from: FitSpec | None = None,
+        seed_at: dict[str, float] | None = None,
     ) -> TrialLedger:
         """Start a new Study seeded with this spec's complete Trials scored by its Evaluator; it becomes current.
 
-        seed_from, an earlier spec that differs from spec only in parameter bounds, also seeds its Trials;
-        any Trial outside spec's bounds is not seeded. Refused if seed_from differs in more than bounds.
-        With no Study yet, the first is opened as by open. Refused while any Trial is still running.
-        The studies row is written last: a crash before it leaves the old Study current, and the
-        half-made Optuna study is discarded on the next try.
+        seed_from, an earlier spec with this or another Trial database, also seeds its Trials. It may differ from
+        spec in parameter bounds and, with seed_at giving their value in its Trials, in Fit parameters it lacks;
+        the seeding module refuses any other difference. A Trial outside spec's bounds is not seeded.
+        With no Study yet, the first is opened as by open, unless another Fit's Trials are to seed it.
+        Refused while any Trial of this database is still running, or if seeding from another Fit finds no seed.
+        Every refusal comes before the first write. The studies row is written last: a crash before it leaves
+        the old Study current, and the half-made Optuna study is discarded on the next try.
         """
-        if store.current_study() is None:
+        added = {} if seed_from is None else seeding.check_request(spec, seed_from, seed_at or {})
+        other_fit = seed_from is not None and seed_from.paths.trial_root != spec.paths.trial_root
+        is_first = store.current_study() is None
+        if is_first and not other_fit:
             return cls.open(spec, store)
         unfinished = [trial for trial in store.trials() if trial.state not in FINAL_STATES]
         if unfinished:
@@ -66,38 +73,54 @@ class TrialLedger:
                 "to collect them before starting a new Study"
             )
         spec_hash = spec.spec_hash()
-        seeding_hashes = {spec_hash}
-        if seed_from is not None:
-            if seed_from.spec_hash_without_bounds() != spec.spec_hash_without_bounds():
-                raise SeedSpecMismatch(
-                    f"--seed-from {seed_from.path} differs from {spec.path} in more than parameter bounds "
-                    "(parameter names, scale or type, templates, render_glob, run, run_vars, seed or seed_policy), "
-                    "so its Trials' losses do not carry over"
-                )
-            seeding_hashes.add(seed_from.spec_hash())
         evaluator_id = Evaluator.of(spec).id
-        study_name = next_study_name(spec.name, store.study_names())
-        losses = store.scored_by(evaluator_id)
-        complete = [trial for trial in store.trials() if trial.state == "complete"]
-        this_spec = [trial for trial in complete if trial.spec_hash in seeding_hashes]
-        in_bounds = [trial for trial in this_spec if spec.contains(trial.params)]
-        seeds = [(trial.params, losses[trial.id]) for trial in in_bounds if trial.id in losses]
+        added_by_hash = {spec_hash: {}}
+        if seed_from is not None and not other_fit:
+            added_by_hash[seed_from.spec_hash()] = added
+        own = seeding.harvest(spec, store.trials(), store.scores(), evaluator_id, added_by_hash)
+        seeds = own.seeds
+        earlier = None
+        if other_fit:
+            earlier = seeding.harvest_other_fit(spec, seed_from, evaluator_id, added)
+            if not earlier.seeds:
+                raise seeding.NothingToSeed(nothing_to_seed(seed_from, earlier, evaluator_id))
+            seeds = earlier.seeds + own.seeds
+        if added:
+            from_earlier = earlier.seeds if other_fit else [s for s in own.seeds if s.trial.spec_hash != spec_hash]
+            seeding.check_same_runs(spec, seed_from, from_earlier)
+
+        study_name = spec.name if is_first else next_study_name(spec.name, store.study_names())
         if minimiser.discard_study(spec, study_name):
             report(f"new Study: discarded '{study_name}', left half-made by an earlier crash")
         study = minimiser.Minimiser(spec, study_name)
-        study.seed(seeds)
+        study.seed([(seed.params, seed.loss) for seed in seeds])
         store.add_study(study_name, spec_hash)
-        other_spec = len(complete) - len(this_spec)
-        outside = len(this_spec) - len(in_bounds)
-        report(
-            f"new Study '{study_name}': seeded {len(seeds)} Trial(s) scored by evaluator {evaluator_id}"
-            + (f"; not seeded: {other_spec} with another spec hash" if other_spec else "")
-            + (f"; not seeded: {outside} outside the current bounds" if outside else "")
-        )
-        if unscored := len(in_bounds) - len(seeds):
+
+        if earlier is not None:
             report(
-                f"new Study: {unscored} complete Trial(s) with this spec are unscored by evaluator {evaluator_id}; "
-                "run rescore first to seed them"
+                f"new Study '{study_name}': seeded {len(earlier.seeds)} Trial(s) of Fit '{seed_from.name}' "
+                f"({seed_from.path}) scored by evaluator {evaluator_id}{earlier.left_out()}"
+                + (f"; {earlier.running} still running there" if earlier.running else "")
+            )
+            if earlier.unscored:
+                report(f"new Study: {rescore_hint(earlier.unscored, evaluator_id, seed_from)}")
+        if not is_first:
+            report(
+                f"new Study '{study_name}': seeded {len(own.seeds)} Trial(s) scored by evaluator {evaluator_id}"
+                + own.left_out()
+            )
+            if own.unscored:
+                report(
+                    f"new Study: {own.unscored} complete Trial(s) with this spec are unscored by evaluator "
+                    f"{evaluator_id}; run rescore first to seed them"
+                )
+        startup = minimiser.startup_trials(spec)
+        if added and startup is not None and startup <= len(seeds):
+            report(
+                f"warning: the {len(seeds)} seed(s) use up {spec.minimiser.sampler}'s n_startup_trials ({startup}), so it "
+                f"models from the start, knowing little about {', '.join(added)}. For some random Trials first, stop "
+                f"with Ctrl-C, set minimiser.sampler_kwargs.n_startup_trials to {len(seeds)} plus their number, and "
+                "run fit again without --new-study"
             )
         return cls(store, study, study_name, spec_hash)
 
@@ -201,3 +224,19 @@ def next_study_name(fit_name: str, taken: set[str]) -> str:
     while f"{fit_name}-{number}" in taken:
         number += 1
     return f"{fit_name}-{number}"
+
+
+def rescore_hint(unscored: int, evaluator_id: str, seed_from: FitSpec) -> str:
+    return (
+        f"{unscored} complete Trial(s) of {seed_from.path} are unscored by evaluator {evaluator_id}; "
+        "give it the same evaluate command and run rescore on it first to seed them"
+    )
+
+
+def nothing_to_seed(seed_from: FitSpec, earlier: seeding.Harvest, evaluator_id: str) -> str:
+    message = f"--seed-from {seed_from.path}: none of its Trials can be seeded{earlier.left_out()}"
+    if earlier.unscored:
+        message += f"; {rescore_hint(earlier.unscored, evaluator_id, seed_from)}"
+    if earlier.running:
+        message += f"; {earlier.running} still running"
+    return message + ". To start without seeds, leave out --seed-from"

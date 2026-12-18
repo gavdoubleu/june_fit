@@ -81,6 +81,11 @@ class RenderTarget:
         return cls.hand_rendered(out_dir, trial.seed, TrialDir.of(spec, trial.trial_number).name)
 
     @classmethod
+    def as_trial(cls, trial_dir: TrialDir, seed: int, out_dir: Path) -> RenderTarget:
+        """What a Trial's own render would hold, written to out_dir instead: for comparing with what it ran."""
+        return cls(out_dir, cls.fit_owned_in(trial_dir, seed, trial_dir.name).builtins, fit_owned=False)
+
+    @classmethod
     def fit_owned_in(cls, trial_dir: TrialDir, seed: int, trial_id: str) -> RenderTarget:
         builtins = {
             "trial_dir": str(trial_dir.path),

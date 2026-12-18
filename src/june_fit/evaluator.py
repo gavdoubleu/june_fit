@@ -47,14 +47,14 @@ class Evaluator:
     @classmethod
     def of(cls, spec: FitSpec) -> Evaluator:
         """Snapshot the id from the spec and the script as they are now."""
-        id_command = _fill_run_vars(spec.evaluate, spec.run_vars)
+        id_command = fill_run_vars(spec.evaluate, spec.run_vars)
         script = _find_script(spec.paths.workdir.resolve(), id_command)
         return cls(spec, _evaluator_id(id_command, None if script is None else script.read_bytes()))
 
     @property
     def id_command(self) -> str:
         """The evaluate command as the id hashes it: run_vars filled, built-ins left as {name}."""
-        return _fill_run_vars(self.spec.evaluate, self.spec.run_vars)
+        return fill_run_vars(self.spec.evaluate, self.spec.run_vars)
 
     @property
     def script(self) -> Path | None:
@@ -93,7 +93,7 @@ class _KeepPlaceholders(dict):
         return "{" + name + "}"
 
 
-def _fill_run_vars(command: str, run_vars: dict[str, Any]) -> str:
+def fill_run_vars(command: str, run_vars: dict[str, Any]) -> str:
     """Fill only run_var placeholders; built-ins are left as {name}."""
     return protect_shell_expansions(command).format_map(_KeepPlaceholders(quote_values(run_vars)))
 
