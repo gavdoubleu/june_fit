@@ -94,8 +94,8 @@
 #
 # The engine caps both lists at 128 and throws at load past that, naming the
 # policy that would never fire - so overrunning is loud, not silent. One person
-# may match at most 32 per list. This file uses 3 symptom policies and 41
-# temporal policies; no person matches more than 17 of them. The three
+# may match at most 32 per list. This file uses 3 symptom policies and 44
+# temporal policies; no person matches more than 20 of them. The three
 # stay_at_home_* policies are inert (see their comment) and are the first slots
 # to reclaim.
 # -----------------------------------------------------------------------------
@@ -1290,7 +1290,7 @@ policies:
 # POLICY COUNT
 # =============================================================================
 # Symptom policies:   3 of a maximum 128
-# Temporal policies: 41 of a maximum 128
+# Temporal policies: 44 of a maximum 128
 #
 # Exceeding 128 in either list throws at load naming the first policy that
 # would never take effect. Recount before adding.
@@ -1307,9 +1307,6 @@ policies:
     # Applied across GB, though the statement was about England. The end date is
     # past the end of the run.
     #
-    # KEEP LAST. Compliance is drawn from a hash of person id and policy index,
-    # so inserting a policy higher up would redraw who complies with every
-    # policy after it.
     # -------------------------------------------------------------------------
     - name: "care_home_residents_no_visits"
 
@@ -1325,3 +1322,44 @@ policies:
         - property: "activities.residence.venue_type"
           operator: "=="
           value: "care_home"
+
+    # =========================================================================
+    # HOUSEHOLD VISITS IN LOCKDOWN - 23 March to 30 June 2020
+    # =========================================================================
+    # Fewer people go to someone else's home: 90% fewer from 23 March to 31 May,
+    # 70% fewer in June (plans/covid-household-visits.md, "The lockdown
+    # reduction"). Both falls are estimates from ONS and CoMix, not
+    # measurements. One Policy for both kinds of visit, the same across GB.
+    #
+    # 16-22 MARCH IS LEFT OUT ON PURPOSE: there is little evidence for those
+    # days, and the stay-at-home order came on 23 March.
+    #
+    # The compliance rates are below the falls because host and guests are
+    # checked separately, and a visit goes ahead with any two of them. With s
+    # the chance of not complying, a guest in a party of G guests still goes
+    # with probability s(1 - (1 - s)^G). The rates give the wanted falls for the
+    # guests per visit measured without Policies (mean 1.47 over a week, both
+    # kinds). Recalculate them if the guest numbers change.
+    #
+    # Compliance is fixed per person within a phase, and redrawn on 1 June.
+    # End dates are exclusive.
+    # -------------------------------------------------------------------------
+    - name: "household_visits_lockdown_uk"
+
+      start_date: "2020-03-23"
+      end_date: "2020-06-01"
+
+      override_activities: ["household_visit", "family_visit"]
+      replacement: "residence"
+
+      compliance_rate: 0.75  # [DERIVED] for a 90% fall
+
+    - name: "household_visits_june_uk"
+
+      start_date: "2020-06-01"
+      end_date: "2020-07-01"
+
+      override_activities: ["household_visit", "family_visit"]
+      replacement: "residence"
+
+      compliance_rate: 0.53  # [DERIVED] for a 70% fall

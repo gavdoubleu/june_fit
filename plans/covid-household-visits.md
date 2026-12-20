@@ -1,7 +1,7 @@
 # Report: household visits in the COVID model
 
-> Decisions from the design session of 2026-12-18. Both kinds of visit are built and their rates measured
-> (`projects/covid/README.md`, "Step 2"); the lockdown reduction is not. Open inputs are marked `[GUESS]`. Terms:
+> Decisions from the design session of 2026-12-18. Both kinds of visit and the lockdown reduction are built
+> and measured (`projects/covid/README.md`, "Step 2" and "Step 3"). Open inputs are marked `[GUESS]`. Terms:
 > `projects/covid/CONTEXT.md`. Evidence: `research/covid-household-visits-evidence.md`. Engine behaviour was read from
 > JUNE2 at `0072654`.
 
@@ -132,19 +132,22 @@ home**, the closest match to what ONS asked:
 
 | Dates | Fall in visits | Compliance per person |
 |---|---|---|
-| 23 March - 31 May | 90% | 0.78 |
-| 1 - 30 June | 70% | 0.58 |
+| 23 March - 31 May | 90% | 0.75 |
+| 1 - 30 June | 70% | 0.53 |
 
-- **Compliance** is calculated for the guest numbers above. Host and guests are checked separately, and a visit goes
+- **Compliance** is calculated for the guests per visit measured in step 2 (mean 1.47 over a week, both kinds), not the
+  2 invited above. Host and guests are checked separately, and a visit goes
   ahead with any two of them, so two guests who don't comply still visit a host who does. With probability s of not
   complying, a guest in a party of G goes with probability s(1 - (1 - s)^G). Recalculate if the guest numbers change.
-  Measure the realised fall in a run; shielding and symptom isolation also remove some visits.
+  Measured falls: 90.8% and 71.8%, slightly above target because shielding also removes some visits.
+- **The encounter log can't show the fall:** JUNE2 logs visits when they are agreed, before Policies act. Step 3 uses a
+  test build that also logs who attends.
 - **The falls are estimates, not ONS measurements.** For April to mid May, ONS implies 94-99% and CoMix 74-87%. The June
   figure is the weakest: the data include garden visits.
 - **No phase for 16-22 March,** on purpose: there is little evidence, and the stay-at-home order came on 23 March. Say
   so in the Policy comment.
 - **No split by Nation:** the Welsh and Scottish samples are too small.
-- Compliance is fixed per person within a phase, so remaining visits are among the same people (about 22% of them in
+- Compliance is fixed per person within a phase, so remaining visits are among the same people (about 25% of them in
   the first phase). It is redrawn on 1 June.
 
 ## Constraints

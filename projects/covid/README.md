@@ -11,7 +11,7 @@ Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was l
 | `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
 | `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
 | `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
-| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend and Family visits are added (measured on target, see "Step 2" below; care home residents stop being guests on Friend visits on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). The lockdown reduction is not in yet. Needs the world with the `relatives` network |
+| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend and Family visits are added (measured on target, see "Step 2" below; care home residents stop being guests on Friend visits on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). Visits fall in lockdown and June (see "Step 3" below). Needs the world with the `relatives` network |
 | `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
 | `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) all three matrix files are written from; `--fit-betas` writes the one in `templates_second/` |
 | `scripts/visit_rates.py` | Share of people in Household visits per day: `estimate` finds hosting rates that meet the survey targets, `measure` reads a run's encounter log. Needs the arrays `scripts/extract_visit_world.py` writes from the world (on Hamilton: `/nobackup/klcn31/covid_fit_check/visits/world`) |
@@ -151,3 +151,20 @@ About two thirds of people aged 25 and over in households have relatives (63-76%
 | In Friend visits, average day | half | 12.9% |
 
 Someone in both kinds on one day counts in both. The log holds only hosts and guests, so who else was at home is drawn by `visit_rates.py`, and the shares are partly modelled. A visit has 1.4 guests on average on weekdays and 1.5 at weekends. The run peaked at 124 GiB on 16 ranks. Run: `/nobackup/klcn31/covid_fit_check/visits/both_rates`; world: `/nobackup/klcn31/covid_fit/gb_2020_relatives/world_state_gb_2020_relatives.h5`.
+
+### Step 3, lockdown reduction (accepted 2026-12-20)
+
+Two Policies in `templates_second/policies.yaml` cut both kinds of visit: `household_visits_lockdown_uk` (23 March to 31 May, compliance 0.75) and `household_visits_june_uk` (June, compliance 0.53). Target: 90% and 70% fewer people going to someone else's home. Two short runs (jobs 19912929 and 19912930, 18 min each) compared the guests agreed each day with those who went:
+
+| Phase | Target | Weekday | Weekend | Whole week |
+|---|---|---|---|---|
+| 23-30 March | 90% | 91.1% | 90.3% | **90.8%** |
+| 28-31 May | 90% | 91.1% | 90.3% | **90.8%** |
+| 1-8 June | 70% | 72.5% | 70.8% | **71.8%** |
+
+- On 20-21 March, before any Policy on visits, every agreed guest went.
+- The falls are slightly above target, as expected: shielding also stops some visits (6% on 22 March, its first day). Compliance was left as it is, because the targets are themselves estimates.
+- Family visits fall more than Friend visits (about 92% against 90% in lockdown, 75% against 70% in June), because they have fewer guests.
+- The host is away for about 23-26% of guests still going in lockdown, and 17-20% in June: JUNE2 lets a visit go ahead with any two people.
+- The runs had almost no infections, so any further fall from symptom isolation isn't measured.
+- JUNE2 logs visits when they are agreed, before Policies act, so its own log can't show the falls. The runs used a separate build of `0072654` that also logs who attends. The patch, build, configs and `measure_fall.py` are in `/nobackup/klcn31/covid_fit_check/visits/lockdown/`.

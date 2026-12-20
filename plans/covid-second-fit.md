@@ -144,7 +144,7 @@ They can run alongside the first Fit. Nothing decided so far needs a JUNE2 chang
 |---|---|---|
 | 1. Slot split, no visits | Full length, at the first check Trial's values and seed | Weekly deaths close to that Trial's; hybrid workers make one choice per day |
 | 2. Visit rates | A few simulated weeks in February, encounters logged: Friend visits, then both kinds | 25% of people in visits per day (21% weekdays, 32% weekends), split 50/50 |
-| 3. Lockdown reduction | Short runs starting just before 23 March and 1 June, encounters logged | Falls of 90% and 70% in people going on visits |
+| 3. Lockdown reduction | Short runs starting just before 23 March and 1 June, attendance logged by a test build (JUNE2 logs visits before Policies act) | Falls of 90% and 70% in people going on visits |
 | 4. Full model | Full length, infections recorded, at the provisional initial values | Visits' and grocery's shares of infections; run time and memory within limits |
 | 5. Check Trial | One Trial through `june-fit` | The whole pipeline works |
 
