@@ -2,8 +2,16 @@
 # All schedule types share the SAME time slot boundaries
 # Weekday 09:00-17:00 is split at 13:00 for everyone, so that people with no work or school can make daytime
 # Household visits of about half a day (plans/covid-household-visits.md)
+#
+# household_visit is offered only through coordinated_encounters.yaml (coordinated_only), on weekday evenings, at
+# weekends, and on weekday daytimes for people with no work or school. Its participation is the chance per day that a
+# person hosts a Friend visit (rate_source: participation), not the share of people in visits.
 
-day_type_cycle: [weekday, weekday, weekday, weekday, weekday, weekend, weekend]  # Mon-Fri, Sat-Sun
+# JUNE2 starts this cycle on the run's first day, whatever its date, so it is rotated here to start on the right day of the
+# week. With ignition_offset 0 the run starts on 2020-02-06 (simulation.yaml), a Thursday: 3 days after a Monday.
+{% set week = ['weekday'] * 5 + ['weekend'] * 2 -%}
+{% set first = (3 + ignition_offset) % 7 -%}
+day_type_cycle: [{{ (week[first:] + week[:first]) | join(', ') }}]
 
 default_schedule_type: "has_primary_activity"
 
@@ -42,6 +50,274 @@ schedule_types:
       - property: "activities.primary_activity.length"
         operator: "=="
         value: 0
+
+    weekday:
+      - name: "morning"
+        start: "08:00"
+        end: "09:00"
+        allowed_activities: ["residence"]
+
+      - name: "daytime_leisure_morning"
+        start: "09:00"
+        end: "13:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "daytime_leisure_afternoon"
+        start: "13:00"
+        end: "17:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "evening_commute"
+        start: "17:00"
+        end: "18:00"
+        allowed_activities: ["leisure","residence"]
+
+      - name: "evening"
+        start: "18:00"
+        end: "21:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "night"
+        start: "21:00"
+        end: "08:00"
+        allowed_activities: ["residence"]
+
+    weekend:
+      - name: "morning"
+        start: "08:00"
+        end: "12:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "day"
+        start: "12:00"
+        end: "16:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "afternoon"
+        start: "16:00"
+        end: "18:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "evening"
+        start: "18:00"
+        end: "21:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "night"
+        start: "21:00"
+        end: "08:00"
+        allowed_activities: ["residence"]
+
+    participation:
+      household_visit:
+        weekday: 0.0495
+        weekend: 0.0707
+      leisure:
+        weekday: 0.4
+        weekend: 0.5
+      residence:
+        weekday: 1.0
+        weekend: 1.0
+
+  # -------------------------------------------------------------------------
+  # Has primary_activity (workers). Split into three priority-ordered variants
+  # selected by `properties.work_mode` so attendance can be tuned per mode.
+  # MAY's distributors place EVERY worker
+  # with a workplace_sgu into a primary_activity venue regardless of
+  # work_mode; the schedule layer gates whether the worker actually attends.
+  # work_mode values emitted by MAY: Normal, Hybrid, From_Home, Other, "" (non-
+  # workers fall to no_primary_activity at priority 10).
+  #
+  # All variants share identical slot lists (anchored on this fallback type).
+  # Only `participation` differs — Normal 1.0, Hybrid 0.6, From_Home 0.
+  # -------------------------------------------------------------------------
+  has_primary_activity:
+    priority: 0
+
+    # No selection criteria = matches everyone as fallback
+    # (Normal workers, Other, and any worker without a work_mode override).
+    selection: []
+
+    weekday: &has_primary_activity_weekday
+      - name: "morning_commute"
+        start: "08:00"
+        end: "09:00"
+        allowed_activities: ["commute", "no_venue", "residence"]
+
+      - name: "primary_activity_morning"
+        start: "09:00"
+        end: "13:00"
+        allowed_activities: ["primary_activity", "residence"]
+
+      - name: "primary_activity_afternoon"
+        start: "13:00"
+        end: "17:00"
+        allowed_activities: ["primary_activity", "residence"]
+
+      - name: "evening_commute"
+        start: "17:00"
+        end: "18:00"
+        allowed_activities: ["commute", "no_venue", "residence"]
+
+      - name: "evening"
+        start: "18:00"
+        end: "21:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "night"
+        start: "21:00"
+        end: "08:00"
+        allowed_activities: ["residence"]
+
+    weekend: &has_primary_activity_weekend
+      - name: "morning"
+        start: "08:00"
+        end: "12:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "day"
+        start: "12:00"
+        end: "16:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "afternoon"
+        start: "16:00"
+        end: "18:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "evening"
+        start: "18:00"
+        end: "21:00"
+        allowed_activities: ["leisure", "residence"]
+        coordinated_only_activities: ["household_visit"]
+
+      - name: "night"
+        start: "21:00"
+        end: "08:00"
+        allowed_activities: ["residence"]
+
+    participation:
+      household_visit:
+        weekday: 0.0214
+        weekend: 0.0306
+      primary_activity:
+        weekday: 1.0
+        weekend: 0.0
+      commute:
+        weekday: 1.0
+        weekend: 0.0
+      # Individual-mode commuters (walk/bike/car/etc) have no transport_line
+      # venue, so `commute` is unavailable for them; they pass through to
+      # `no_venue` (in transit, no FOI) instead of going home.
+      no_venue:
+        weekday: 1.0
+        weekend: 0.0
+      leisure:
+        weekday: 0.3
+        weekend: 0.5
+      residence:
+        weekday: 1.0
+        weekend: 1.0
+
+  # Hybrid workers: attend office (and therefore commute) ~60% of weekdays.
+  # 0.6 is a starting guess — calibrate against empirical hybrid-work
+  # attendance data.
+  has_primary_activity_hybrid:
+    priority: 2
+    selection:
+      - property: "properties.work_mode"
+        operator: "=="
+        value: "Hybrid"
+
+    # Link commute / no_venue / primary_activity via a single per-day dice
+    # roll. If a Hybrid worker is "in" today they commute (or transit
+    # individually) AND attend the office; if not, they stay at residence all
+    # weekday. Implies hybrid (re-rolled at runtime, not frozen by the
+    # precomputed-schedule fast path used by Normal workers).
+    linked_activities: ["commute", "no_venue", "primary_activity"]
+
+    weekday: *has_primary_activity_weekday
+    weekend: *has_primary_activity_weekend
+
+    participation:
+      household_visit:
+        weekday: 0.0214
+        weekend: 0.0306
+      primary_activity:
+        weekday: 0.6
+        weekend: 0.0
+      commute:
+        weekday: 0.6
+        weekend: 0.0
+      no_venue:
+        weekday: 0.6
+        weekend: 0.0
+      leisure:
+        weekday: 0.3
+        weekend: 0.5
+      residence:
+        weekday: 1.0
+        weekend: 1.0
+
+  # From_Home workers: never attend their assigned workplace, never commute.
+  # MAY still assigns them a primary_activity venue — this schedule simply
+  # zeroes participation so they remain at residence on weekdays.
+  has_primary_activity_from_home:
+    priority: 3
+    selection:
+      - property: "properties.work_mode"
+        operator: "=="
+        value: "From_Home"
+
+    weekday: *has_primary_activity_weekday
+    weekend: *has_primary_activity_weekend
+
+    participation:
+      household_visit:
+        weekday: 0.0214
+        weekend: 0.0306
+      primary_activity:
+        weekday: 0.0
+        weekend: 0.0
+      commute:
+        weekday: 0.0
+        weekend: 0.0
+      no_venue:
+        weekday: 0.0
+        weekend: 0.0
+      leisure:
+        weekday: 0.3
+        weekend: 0.5
+      residence:
+        weekday: 1.0
+        weekend: 1.0
+
+  # -------------------------------------------------------------------------
+  # Under-10s: the two types above without household_visit, and otherwise the same. They neither host nor accept a
+  # Household visit, because an invitation needs the activity in the invitee's slot. They still go on their parent's
+  # visits through the follow rule in coordinated_encounters.yaml.
+  # -------------------------------------------------------------------------
+  no_primary_activity_under_10:
+    priority: 11
+
+    selection:
+      - property: "activities.primary_activity.length"
+        operator: "=="
+        value: 0
+      - property: "age"
+        operator: "<"
+        value: 10
 
     weekday:
       - name: "morning"
@@ -108,26 +384,15 @@ schedule_types:
         weekday: 1.0
         weekend: 1.0
 
-  # -------------------------------------------------------------------------
-  # Has primary_activity (workers). Split into three priority-ordered variants
-  # selected by `properties.work_mode` so attendance can be tuned per mode.
-  # MAY's distributors place EVERY worker
-  # with a workplace_sgu into a primary_activity venue regardless of
-  # work_mode; the schedule layer gates whether the worker actually attends.
-  # work_mode values emitted by MAY: Normal, Hybrid, From_Home, Other, "" (non-
-  # workers fall to no_primary_activity at priority 10).
-  #
-  # All variants share identical slot lists (anchored on this fallback type).
-  # Only `participation` differs — Normal 1.0, Hybrid 0.6, From_Home 0.
-  # -------------------------------------------------------------------------
-  has_primary_activity:
-    priority: 0
+  has_primary_activity_under_10:
+    priority: 4
 
-    # No selection criteria = matches everyone as fallback
-    # (Normal workers, Other, and any worker without a work_mode override).
-    selection: []
+    selection:
+      - property: "age"
+        operator: "<"
+        value: 10
 
-    weekday: &has_primary_activity_weekday
+    weekday:
       - name: "morning_commute"
         start: "08:00"
         end: "09:00"
@@ -158,7 +423,7 @@ schedule_types:
         end: "08:00"
         allowed_activities: ["residence"]
 
-    weekend: &has_primary_activity_weekend
+    weekend:
       - name: "morning"
         start: "08:00"
         end: "12:00"
@@ -191,78 +456,8 @@ schedule_types:
       commute:
         weekday: 1.0
         weekend: 0.0
-      # Individual-mode commuters (walk/bike/car/etc) have no transport_line
-      # venue, so `commute` is unavailable for them; they pass through to
-      # `no_venue` (in transit, no FOI) instead of going home.
       no_venue:
         weekday: 1.0
-        weekend: 0.0
-      leisure:
-        weekday: 0.3
-        weekend: 0.5
-      residence:
-        weekday: 1.0
-        weekend: 1.0
-
-  # Hybrid workers: attend office (and therefore commute) ~60% of weekdays.
-  # 0.6 is a starting guess — calibrate against empirical hybrid-work
-  # attendance data.
-  has_primary_activity_hybrid:
-    priority: 2
-    selection:
-      - property: "properties.work_mode"
-        operator: "=="
-        value: "Hybrid"
-
-    # Link commute / no_venue / primary_activity via a single per-day dice
-    # roll. If a Hybrid worker is "in" today they commute (or transit
-    # individually) AND attend the office; if not, they stay at residence all
-    # weekday. Implies hybrid (re-rolled at runtime, not frozen by the
-    # precomputed-schedule fast path used by Normal workers).
-    linked_activities: ["commute", "no_venue", "primary_activity"]
-
-    weekday: *has_primary_activity_weekday
-    weekend: *has_primary_activity_weekend
-
-    participation:
-      primary_activity:
-        weekday: 0.6
-        weekend: 0.0
-      commute:
-        weekday: 0.6
-        weekend: 0.0
-      no_venue:
-        weekday: 0.6
-        weekend: 0.0
-      leisure:
-        weekday: 0.3
-        weekend: 0.5
-      residence:
-        weekday: 1.0
-        weekend: 1.0
-
-  # From_Home workers: never attend their assigned workplace, never commute.
-  # MAY still assigns them a primary_activity venue — this schedule simply
-  # zeroes participation so they remain at residence on weekdays.
-  has_primary_activity_from_home:
-    priority: 3
-    selection:
-      - property: "properties.work_mode"
-        operator: "=="
-        value: "From_Home"
-
-    weekday: *has_primary_activity_weekday
-    weekend: *has_primary_activity_weekend
-
-    participation:
-      primary_activity:
-        weekday: 0.0
-        weekend: 0.0
-      commute:
-        weekday: 0.0
-        weekend: 0.0
-      no_venue:
-        weekday: 0.0
         weekend: 0.0
       leisure:
         weekday: 0.3

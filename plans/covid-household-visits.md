@@ -63,6 +63,9 @@ Known limits:
   Count these in the test run.
 - Children follow one fixed parent, the household's lowest-ID adult.
 
+**Care home residents** can be guests on Friend visits until 15 May 2020, the day the Health Secretary spoke of a
+"protective ring" around care homes, and not from then on. They never host. Applied across GB.
+
 ### When
 
 - **Own activity,** not `leisure`. `stay_at_home_*` then leaves visits alone, but the symptom-isolation Policies must

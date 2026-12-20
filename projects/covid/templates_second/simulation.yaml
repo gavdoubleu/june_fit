@@ -1,7 +1,8 @@
 time:
     # Two days before the earliest Ignition (2020-02-08), moved with it by the
     # Fit parameter ignition_offset. The end is fixed for every Trial: the
-    # Scoring window ends 2020-06-30.
+    # Scoring window ends 2020-06-30. schedules.yaml works out the day of the
+    # week from this start, so change both together.
     start_date : "{{ '2020-02-06' | shift_days(ignition_offset) }}"
     end_date : "2020-06-30"
 

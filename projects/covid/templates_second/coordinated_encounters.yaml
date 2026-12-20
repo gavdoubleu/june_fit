@@ -101,6 +101,25 @@ coordinated_encounters:
       log: true
 
   encounters:
+    # Friend visits (plans/covid-household-visits.md): friends come to the host's home for one slot, and mix there with
+    # whoever is at home by the household contact matrix. The rate is the host's participation in household_visit
+    # (schedules.yaml): one roll a day, so at most one visit hosted a day. People living in a care home, student dorm or
+    # boarding school have no household, so they can be guests but never host. Care home residents stop being guests on
+    # 15 May (care_home_residents_no_visits in policies.yaml).
+    - name: "friend_visits"
+      priority: 5
+      enabled: true
+      network: "friendships"
+      trigger_slots: ["household_visit"]
+      allowed_venues: ["household"]
+      rate_source: participation
+      # [GUESS] 2 guests on average. JUNE2 raises a draw of 0 to 1, so the mean of the draw is below 2
+      invite_distribution:
+        type: poisson
+        mean: 1.84
+      acceptance_probability: 1.0
+      is_virtual: false
+
     - name: "social_encounters"
       priority: 10
       enabled: true

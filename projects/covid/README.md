@@ -11,9 +11,10 @@ Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was l
 | `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
 | `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
 | `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
-| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, and `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`. Visits are not in yet |
+| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend visits are added (hosting rates re-estimated after a run measured them about 5% low, new rates not yet run; care home residents stop being guests on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). Family visits and the lockdown reduction are not in yet |
 | `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
 | `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) all three matrix files are written from; `--fit-betas` writes the one in `templates_second/` |
+| `scripts/visit_rates.py` | Share of people in Household visits per day: `estimate` finds hosting rates that meet the survey targets, `measure` reads a run's encounter log. Needs the arrays `scripts/extract_visit_world.py` writes from the world (on Hamilton: `/nobackup/klcn31/covid_fit_check/visits/world`) |
 | `evaluate.py` | The Evaluator: scores one run's daily deaths per Region against the Targets (see "Evaluator" below) |
 | `data/regional-death-targets.csv` | The Targets: daily deaths per Region, 2020-03-01 → 2020-06-30. Provenance in `data/regional-death-targets-provenance.json`. Written by `data/build_targets.py ~/Work/my_june` |
 | `data/region-codes.csv` | Region code → Region name and level-0 geo unit id. Written by `data/build_region_lookup.py` |
@@ -102,3 +103,19 @@ From `projects/covid/` in the `covid` worktree, on login1, in tmux so the fitter
 tmux new -d -s covid-first "OMP_NUM_THREADS=1 PYTHONUNBUFFERED=1 ../../.venv/bin/june-fit fit fit.yaml 2>&1 | tee ~/Work/covid_first_fitter.log"
 ../../.venv/bin/june-fit status fit.yaml
 ```
+
+## The second Fit: tests before launch
+
+Steps are those of `plans/covid-second-fit.md`.
+
+### Step 1, slot split (accepted 2026-12-20)
+
+Splitting weekday 09:00-17:00 at 13:00, without visits, against the same configs unsplit. Deaths in the Scoring window, at the check Trial's values (Infectiousness 0.42, Ignition offset 0):
+
+| Seed | Unsplit | Split | Change |
+|---|---|---|---|
+| The check Trial's | 41,198 | 38,787 | -5.9% |
+| 1001 | 40,853 | 39,711 | -2.8% |
+| 1002 | 38,746 | 38,726 | -0.1% |
+
+Between seeds 1001 and 1002 the unsplit deaths differ by 5.2%, so any effect of the split is within seed noise. Three seeds can't rule out a fall of a few percent. Hybrid workers still make one choice per day. Runs: `/nobackup/klcn31/covid_fit_check/slot_split` and `/nobackup/klcn31/covid_fit_check/noise`.

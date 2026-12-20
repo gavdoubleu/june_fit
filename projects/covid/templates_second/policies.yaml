@@ -128,7 +128,7 @@ policies:
       start_date: "2020-03-12"
 
       symptoms: ["mild"]
-      override_activities: ["primary_activity", "commute", "leisure"]
+      override_activities: ["primary_activity", "commute", "leisure", "household_visit"]
       replacement: "residence"
 
       # [ONS] 41.2% of adults reported self-isolating, 27 Mar - 6 Apr 2020.
@@ -145,7 +145,7 @@ policies:
       start_date: "2020-03-12"
 
       symptoms: ["severe"]
-      override_activities: ["primary_activity", "commute", "leisure"]
+      override_activities: ["primary_activity", "commute", "leisure", "household_visit"]
       replacement: "residence"
 
       # [GUESS] No direct measurement. Set above the mild rate on the
@@ -1294,3 +1294,34 @@ policies:
 #
 # Exceeding 128 in either list throws at load naming the first policy that
 # would never take effect. Recount before adding.
+
+    # =========================================================================
+    # CARE HOME RESIDENTS STOP VISITING FRIENDS - 15 May 2020 onward
+    # =========================================================================
+    # Residents can be guests on Friend visits (coordinated_encounters.yaml)
+    # until the day the Health Secretary told the Downing Street press
+    # conference "we've tried to throw a protective ring around our care homes",
+    # 15 May 2020. The date is the user's choice. It is separate from
+    # care_home_visiting_ban_uk, which stops visits TO care homes from 20 March.
+    #
+    # Applied across GB, though the statement was about England. The end date is
+    # past the end of the run.
+    #
+    # KEEP LAST. Compliance is drawn from a hash of person id and policy index,
+    # so inserting a policy higher up would redraw who complies with every
+    # policy after it.
+    # -------------------------------------------------------------------------
+    - name: "care_home_residents_no_visits"
+
+      start_date: "2020-05-15"
+      end_date: "2020-07-31"
+
+      override_activities: ["household_visit"]
+      replacement: "residence"
+
+      compliance_rate: 1.0  # [DECIDED] no exceptions
+
+      applies_to:
+        - property: "activities.residence.venue_type"
+          operator: "=="
+          value: "care_home"

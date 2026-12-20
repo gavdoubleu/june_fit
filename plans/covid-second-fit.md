@@ -109,6 +109,12 @@ back, the agreed design is:
   rows, one per transmission mode, with no venue filter. These need `compliance_rate: 1`.
 - The start date is not fitted, because it would trade off against the Ignition offset.
 
+### Weekends fall on their real dates
+
+JUNE2 starts its week on the run's first day, so the first Fit simulates 2020-02-06, a Thursday, as a Monday, and the
+Ignition offset moves its weekends. Here `schedules.yaml` rotates the week to match the start date. Part of any difference
+in loss from the first Fit comes from this.
+
 ### Policies: only visits are new
 
 Compliance is already high: 100% for pubs, gyms and cinemas, 97% for schools, 83 to 100% for office workers. Most
