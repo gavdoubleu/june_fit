@@ -59,8 +59,9 @@ execution:
     nodes: 1
     ntasks: 16
     cpus_per_task: 1
-    # Memory limits a 256 GB node to 2 Trials
-    mem: 128G
+    # Trial 2 (Infectiousness 1.51) peaked at 126.6 GiB; the rest is headroom. Nodes offer jobs 250 GB, so one
+    # Trial fits per node, as it did at 128G
+    mem: 144G
 
 minimiser:
   sampler: GPSampler
