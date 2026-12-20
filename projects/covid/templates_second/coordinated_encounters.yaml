@@ -120,6 +120,23 @@ coordinated_encounters:
       acceptance_probability: 1.0
       is_virtual: false
 
+    # Family visits: the same, between parents and adult children living apart, on the invented `relatives` network
+    # (scripts/build_relatives.py), so this needs the world that has it. Grandchildren aged 10-17 can be guests. Before
+    # Friend visits in priority, which only means a host's Friend visit that day takes another slot.
+    - name: "family_visits"
+      priority: 4
+      enabled: true
+      network: "relatives"
+      trigger_slots: ["family_visit"]
+      allowed_venues: ["household"]
+      rate_source: participation
+      # [GUESS] as for Friend visits; capped at the number of relatives
+      invite_distribution:
+        type: poisson
+        mean: 1.84
+      acceptance_probability: 1.0
+      is_virtual: false
+
     - name: "social_encounters"
       priority: 10
       enabled: true

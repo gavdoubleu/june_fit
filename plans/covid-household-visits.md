@@ -1,8 +1,9 @@
 # Report: household visits in the COVID model
 
-> Decisions from the design session of 2026-12-18. Nothing is built yet. Open inputs are marked `[GUESS]`. Terms:
+> Decisions from the design session of 2026-12-18. Both kinds of visit are built and their rates measured
+> (`projects/covid/README.md`, "Step 2"); the lockdown reduction is not. Open inputs are marked `[GUESS]`. Terms:
 > `projects/covid/CONTEXT.md`. Evidence: `research/covid-household-visits-evidence.md`. Engine behaviour was read from
-> JUNE2 at `0072654`, not tested by a run.
+> JUNE2 at `0072654`.
 
 ## In short
 
@@ -59,8 +60,7 @@ found as `[GUESS]`.
 
 Known limits:
 
-- Invitations can't be filtered by age. A 10-year-old may invite a 9-year-old, who is then pulled back to their parent.
-  Count these in the test run.
+- Invitations can't be filtered by age, but under-10s have their own schedules without visits, so they always refuse.
 - Children follow one fixed parent, the household's lowest-ID adult.
 
 **Care home residents** can be guests on Friend visits until 15 May 2020, the day the Health Secretary spoke of a

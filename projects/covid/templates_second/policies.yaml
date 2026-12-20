@@ -128,7 +128,7 @@ policies:
       start_date: "2020-03-12"
 
       symptoms: ["mild"]
-      override_activities: ["primary_activity", "commute", "leisure", "household_visit"]
+      override_activities: ["primary_activity", "commute", "leisure", "household_visit", "family_visit"]
       replacement: "residence"
 
       # [ONS] 41.2% of adults reported self-isolating, 27 Mar - 6 Apr 2020.
@@ -145,7 +145,7 @@ policies:
       start_date: "2020-03-12"
 
       symptoms: ["severe"]
-      override_activities: ["primary_activity", "commute", "leisure", "household_visit"]
+      override_activities: ["primary_activity", "commute", "leisure", "household_visit", "family_visit"]
       replacement: "residence"
 
       # [GUESS] No direct measurement. Set above the mild rate on the

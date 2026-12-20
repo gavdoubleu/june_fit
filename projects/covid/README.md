@@ -11,10 +11,11 @@ Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was l
 | `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
 | `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
 | `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
-| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend visits are added (hosting rates re-estimated after a run measured them about 5% low, new rates not yet run; care home residents stop being guests on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). Family visits and the lockdown reduction are not in yet |
+| `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend and Family visits are added (measured on target, see "Step 2" below; care home residents stop being guests on Friend visits on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). The lockdown reduction is not in yet. Needs the world with the `relatives` network |
 | `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
 | `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) all three matrix files are written from; `--fit-betas` writes the one in `templates_second/` |
 | `scripts/visit_rates.py` | Share of people in Household visits per day: `estimate` finds hosting rates that meet the survey targets, `measure` reads a run's encounter log. Needs the arrays `scripts/extract_visit_world.py` writes from the world (on Hamilton: `/nobackup/klcn31/covid_fit_check/visits/world`) |
+| `scripts/build_relatives.py` | The `relatives` network for Family visits: `link` invents it, `write` adds it to a copy of the world (see "Step 2" below) |
 | `evaluate.py` | The Evaluator: scores one run's daily deaths per Region against the Targets (see "Evaluator" below) |
 | `data/regional-death-targets.csv` | The Targets: daily deaths per Region, 2020-03-01 → 2020-06-30. Provenance in `data/regional-death-targets-provenance.json`. Written by `data/build_targets.py ~/Work/my_june` |
 | `data/region-codes.csv` | Region code → Region name and level-0 geo unit id. Written by `data/build_region_lookup.py` |
@@ -119,3 +120,34 @@ Splitting weekday 09:00-17:00 at 13:00, without visits, against the same configs
 | 1002 | 38,746 | 38,726 | -0.1% |
 
 Between seeds 1001 and 1002 the unsplit deaths differ by 5.2%, so any effect of the split is within seed noise. Three seeds can't rule out a fall of a few percent. Hybrid workers still make one choice per day. Runs: `/nobackup/klcn31/covid_fit_check/slot_split` and `/nobackup/klcn31/covid_fit_check/noise`.
+
+### Step 2, visit rates (accepted 2026-12-20)
+
+**The `relatives` network.** The world doesn't record relatives, so `scripts/build_relatives.py` invents every link: parents and their adult children living in different households, plus grandchildren aged 10-17 in their grandparents' lists. On Hamilton the network is in `/nobackup/klcn31/covid_fit_check/visits/relatives_by_people` (seed 2020). An earlier attempt in `visits/relatives` is flawed and must not be used: it left 13% of children unplaced, mostly those with a parent over 150 km away.
+
+| Input | Source |
+|---|---|
+| Distance to a mother living elsewhere; share of adults with one (38.7% in GB, 3.7% abroad) | ONS ad hoc 12685: Understanding Society wave 9, England 2017-18, by travel time |
+| Number of children | ONS, Childbearing for women born in different years 2020, women born in 1949 |
+| Km for each travel time; mothers' survival by the child's age (fitted to the 38.7%); spread of the age gap; split of three or more children | `[GUESS]` |
+
+20.0M of 51.6M adults were to get a parental home, and 95.5% of them did. Half of mothers are dead at a child's age of 51, which looks early, so links may thin out too soon with age. The age gap averages 28 years (quartiles 24, 28, 31).
+
+| Distance (km) | 0-8 | 8-25 | 25-60 | 60-150 | 150-500 |
+|---|---|---|---|---|---|
+| Wanted share of links | 38.5% | 19.9% | 12.1% | 10.9% | 18.6% |
+| Placed | 39.4% | 19.9% | 10.9% | 10.4% | 19.3% |
+
+About two thirds of people aged 25 and over in households have relatives (63-76% by age group), with 1.0 to 1.7 entries per person on average, counting those with none.
+
+**Measured shares.** 13 simulated days from 2020-02-06 with encounters logged, at the rates now in `schedules.yaml`. Share of people aged 15 and over in a Household visit, unless stated:
+
+| | Target | Measured |
+|---|---|---|
+| Weekday | 21% | 21.2% |
+| Weekend | 32% | 32.4% |
+| Over-65s, average day | 32.4% | 32.5% |
+| In Family visits, average day | half | 13.0% |
+| In Friend visits, average day | half | 12.9% |
+
+Someone in both kinds on one day counts in both. The log holds only hosts and guests, so who else was at home is drawn by `visit_rates.py`, and the shares are partly modelled. A visit has 1.4 guests on average on weekdays and 1.5 at weekends. The run peaked at 124 GiB on 16 ranks. Run: `/nobackup/klcn31/covid_fit_check/visits/both_rates`; world: `/nobackup/klcn31/covid_fit/gb_2020_relatives/world_state_gb_2020_relatives.h5`.
