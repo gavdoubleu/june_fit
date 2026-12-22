@@ -11,6 +11,7 @@ Status, 2026-12-18: the check Trial passed, and the first Fit (`fit.yaml`) was l
 | `templates/` | JUNE2 configs for 2020-02-01 → 2020-07-31: policy timeline, Ignitions, disease, contacts. The future Fit renders them per Trial |
 | `templates/infection_outcome_rates_covid19.csv` | Outcome rates rebuilt from evidence. Read by `disease.yaml` from its own directory |
 | `templates/contact_matrices.yaml` | JUNE1's contacts with every beta 1.0; transmission is scaled by Infectiousness. Written by `scripts/build_contact_matrices.py --unit-beta` |
+| `fit_second.yaml`, `fit_second_check.yaml` | The second Fit (Study `covid_2020_second`) and its one-Trial check (see "Step 4" below for the values and limits) |
 | `templates_second/` | The second Fit's templates (`plans/covid-second-fit.md`), in progress. Against `templates/`: weekday 09:00-17:00 is split at 13:00, `contact_matrices.yaml` takes the Fit parameters `non_residential_factor` and `grocery_beta`, Friend and Family visits are added (measured on target, see "Step 2" below; care home residents stop being guests on Friend visits on 15 May), and weekends fall on their real dates (in `templates/` every run starts on a Monday). Visits fall in lockdown and June (see "Step 3" below). Needs the world with the `relatives` network |
 | `contact_matrices_june1.yaml` | Reference copy, not loaded: the same contacts with JUNE1's betas, i.e. the matrices trying to mimic JUNE1. Written by `scripts/build_contact_matrices.py` |
 | `scripts/build_contact_matrices.py` | The JUNE1 parameters (beta, tau, alpha, C, p per venue) all three matrix files are written from; `--fit-betas` writes the one in `templates_second/` |
@@ -168,3 +169,30 @@ Two Policies in `templates_second/policies.yaml` cut both kinds of visit: `house
 - The host is away for about 23-26% of guests still going in lockdown, and 17-20% in June: JUNE2 lets a visit go ahead with any two people.
 - The runs had almost no infections, so any further fall from symptom isolation isn't measured.
 - JUNE2 logs visits when they are agreed, before Policies act, so its own log can't show the falls. The runs used a separate build of `0072654` that also logs who attends. The patch, build, configs and `measure_fall.py` are in `/nobackup/klcn31/covid_fit_check/visits/lockdown/`.
+
+### Step 4, full model (accepted 2026-12-22)
+
+One full-length run of `templates_second/` with infections recorded, at the provisional values (Infectiousness 0.44, Non-residential factor 1.5, Grocery beta 0.5, Ignition offset 0) and the first check Trial's seed. Job 19914492: 2 h 40 on 16 ranks, peak 112 GiB. Loss 22,124; the first Fit's best is 21,387, at offset -4. Run, `measure_infections.py`, `reweight.py` and `measure.out`: `/nobackup/klcn31/covid_fit_check/full_model`.
+
+Weekly GB deaths:
+
+| | Observed | Step 4 | First check Trial |
+|---|---|---|---|
+| Growth, weeks of 8 → 15 → 22 March | ×8.2, ×4.3 | ×4.5, ×3.0 | ×3.2, ×2.4 |
+| Week of 12 April → week of 10 May | -65% | -54% | -16% |
+| Total, March to June | 55,286 | 75,292 | 41,198 |
+
+Share of infections, and R by infectors' date of infection:
+
+| | Early (15 Feb - 6 Mar) | Lockdown (April-May) |
+|---|---|---|
+| Household | 18% | 65% |
+| Grocery | 1.9% | 12.5% |
+| Care home | 0.5% | 11% |
+| Household visits | 0.9% | 0.5% |
+| R | 3.60 | 0.66 (ratio 5.4) |
+
+- Visits' share is small but accepted as plausible, the more so as visits fall in lockdown. Of visit infections, 46% are in Friend visits, 33% in Family visits and 22% of children taken along or people at home.
+- Grocery's lockdown share matches the plan's estimate of 12%, far below the third at which the factor would be suspect.
+- **Initial values** for `fit_second.yaml`, by reweighting the infections (first order, no immunity or saturation): Infectiousness 0.40, factor 2.0, Grocery beta 0.5 give an early R of 4.1 and a lockdown R of 0.62, for faster early growth, a steeper fall and fewer deaths. Bounds unchanged; their top corner gives an early R of about 23.
+- **Limits:** 6 h and 180G per Trial, against the first Fit's 3 h and 144G. There, Trials took up to 1.7 times and used up to 1.3 times its check Trial's 1 h 44 and 104 GiB, and 5 of 155 hit 3 h.

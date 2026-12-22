@@ -33,17 +33,19 @@ Infectiousness 0.45, and recorded every infection. There, R from April to late M
 
 | Fit parameter | Bounds | Scale | Initial | Against the first Fit |
 |---|---|---|---|---|
-| Non-residential factor | 0.5 to 5 | log | 1.5 | new |
+| Non-residential factor | 0.5 to 5 | log | 2.0 | new |
 | Grocery beta | 0.1 to 2 | log | 0.5 | new |
-| Infectiousness | 0.1 to 1.0 | log | 0.44 | bounds were 0.1 to 2.0, initial 0.42 |
+| Infectiousness | 0.1 to 1.0 | log | 0.40 | bounds were 0.1 to 2.0, initial 0.42 |
 | Ignition offset | −21 to +14 whole days | linear | 0 | unchanged |
 
-- **All initial values are provisional** until test step 4. At factor 1.5, Grocery beta 0.5 and Infectiousness 0.44, the
-  estimates without visits are an early R of 3.7, a lockdown R of 0.70 and a ratio of 5.3.
+- **Initial values were set after test step 4** (2026-12-22). It ran at the provisional values (factor 1.5, Grocery beta
+  0.5, Infectiousness 0.44): early R 3.6, lockdown R 0.66. Early growth was too slow, lockdown deaths fell too little and
+  total deaths were 36% too high. All three point to a higher factor and lower Infectiousness. Reweighting its
+  infections, factor 2.0 and Infectiousness 0.40 give an early R of 4.1 and a lockdown R of 0.62.
+- **Bounds are unchanged by step 4.** Their top corner (Infectiousness 1.0, factor 5, Grocery beta 2) gives an early R
+  of about 23 by reweighting, beyond any first-Fit Trial. The Trial time limit is set for it (`fit_second.yaml`).
 - **Infectiousness upper bound:** at 1.0 the estimated early R is already 6.6 at factor 1 and 11 at factor 2. Higher
   values would mostly give slow runs that may hit the time limit.
-- **Final initial values and bounds** come from reweighting the infections of test step 4, not from the first Fit. Its
-  best Ignition offset is a useful extra check if known by then.
 
 ### What the Non-residential factor multiplies
 

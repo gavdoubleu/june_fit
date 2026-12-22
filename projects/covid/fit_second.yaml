@@ -1,0 +1,65 @@
+# The second COVID Fit (plans/covid-second-fit.md): the first Fit (fit.yaml) plus Household visits, weekends on their
+# real dates, the weekday slot split, and two new Fit parameters, the Non-residential factor and the Grocery beta.
+# Runs alongside the first Fit from its own templates and trial root; the Evaluator and its settings are the first
+# Fit's, so best losses compare. No Seeded Trials: the first Fit's Trials had no visits.
+# fit_second_check.yaml is this file with its own name and trial_root, and n_trials: 1.
+name: covid_2020_second
+templates: templates_second
+# The outcome-rates CSV is copied, not rendered
+render_glob: ["*.yaml"]
+seed: 2020
+seed_policy: per_trial
+trial_root: /nobackup/klcn31/covid_fit/trials_second
+
+# Initial values from reweighting test step 4's infections (README, "Step 4"): at these, early R ≈ 4.1 and lockdown
+# R ≈ 0.62, against 3.6 and 0.66 at the provisional values, whose run grew too slowly early and had 36% too many deaths.
+params:
+  # Median (lognormal scale) of disease.yaml's max_infectiousness; s: 0.5 stays fixed
+  infectiousness: {bounds: [0.1, 1.0], scale: log, initial: 0.40}
+  # Whole days added to every Ignition date and to the run start; the run end and Policy dates stay put
+  ignition_offset: {bounds: [-21, 14], type: int, initial: 0}
+  # Beta of every non-residential venue but grocery, relative to household (scripts/build_contact_matrices.py)
+  non_residential_factor: {bounds: [0.5, 5.0], scale: log, initial: 2.0}
+  # Grocery's beta relative to household. Trades off against the factor: don't interpret it
+  grocery_beta: {bounds: [0.1, 2.0], scale: log, initial: 0.5}
+
+run_vars:
+  # Same build as the first Fit (JUNE2 0072654); don't rebuild while either Fit runs
+  disease_sim: /home/klcn31/Work/JUNE/JUNE2/build/disease_sim
+  # gb_2020 plus the relatives network for Family visits; same people, so data/region-lookup.npz still matches
+  world: /nobackup/klcn31/covid_fit/gb_2020_relatives/world_state_gb_2020_relatives.h5
+  domain_decomposition_dir: /home/klcn31/Work/JUNE/JUNE2/data/domain_decomposition/2021
+  evaluator_python: /home/klcn31/Work/june_fit-covid/.venv/bin/python
+  data_dir: data
+
+run: >-
+  OMP_NUM_THREADS=1 /nobackup/klcn31/micromamba/envs/june2/bin/mpiexec -n 16 {disease_sim} --world {world}
+  --config {config_dir}/simulation.yaml --runs-dir {trial_dir} --run-id run --seed {seed}
+
+# Unchanged from fit.yaml
+evaluate: >-
+  {evaluator_python} evaluate.py --trial-dir {trial_dir} --data {data_dir} --out {result_path} --run-id run
+  --window-start 2020-03-01 --window-end 2020-06-30
+  --design-effect-rho 0.02 --cluster-population 180000 --expected-count-floor 1.0
+
+execution:
+  backend: slurm
+  max_concurrent: 10
+  poll_interval: 60
+  smoke_run_alone: true
+  slurm:
+    partition: shared
+    # Step 4 took 2 h 40. In the first Fit, high-R Trials took up to 1.7 times its check Trial's 1 h 44, and 5 of
+    # 155 hit 3 h; this Fit's upper corner (early R ≈ 23) is beyond the first Fit's
+    time: '06:00:00'
+    nodes: 1
+    ntasks: 16
+    cpus_per_task: 1
+    # Step 4 peaked at 112 GiB. The first Fit's peak was 1.3 times its check Trial's, so ≈ 145 GiB here. Still one
+    # Trial per node
+    mem: 180G
+
+minimiser:
+  sampler: GPSampler
+  n_trials: 200
+  max_hours: 168
