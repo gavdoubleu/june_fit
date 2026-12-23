@@ -150,6 +150,14 @@ They can run alongside the first Fit. Nothing decided so far needs a JUNE2 chang
 | 4. Full model | Full length, infections recorded, at the provisional initial values | Visits' and grocery's shares of infections; run time and memory within limits |
 | 5. Check Trial | One Trial through `june-fit` | The whole pipeline works |
 
+**Step 5 passed** (2026-12-22, `fit_second_check.yaml`, job 19943869). One Trial at the initial values (Infectiousness
+0.40, factor 2.0, Grocery beta 0.5, offset 0, seed 24264267): run and Evaluator both exit 0, status `ok`, run ended
+2020-06-30. 2 h 20 and 110 GiB peak, within the 6 h and 180G limits. Loss 51,518, against 22,124 for step 4, mostly
+the South East (19,752) and London (10,341). Deaths 108,534 against 55,286 observed, 96% too high (step 4: 36%); every
+Region over except Yorkshire and The Humber (3,578 vs 4,744) and the North East (2,927 vs 2,818). Reweighting step 4's
+infections did not predict this rise; the seed also differs from step 4's. Trial: `/nobackup/klcn31/covid_fit_check/
+trials_second/trial-0001`.
+
 Encounter logging stays off in full-length runs and Trials, because the file would be very large.
 
 ## Reading the result
