@@ -33,15 +33,17 @@ Infectiousness 0.45, and recorded every infection. There, R from April to late M
 
 | Fit parameter | Bounds | Scale | Initial | Against the first Fit |
 |---|---|---|---|---|
-| Non-residential factor | 0.5 to 5 | log | 2.0 | new |
+| Non-residential factor | 0.5 to 5 | log | 1.5 | new |
 | Grocery beta | 0.1 to 2 | log | 0.5 | new |
-| Infectiousness | 0.1 to 1.0 | log | 0.40 | bounds were 0.1 to 2.0, initial 0.42 |
+| Infectiousness | 0.1 to 1.0 | log | 0.44 | bounds were 0.1 to 2.0, initial 0.42 |
 | Ignition offset | −21 to +14 whole days | linear | 0 | unchanged |
 
 - **Initial values were set after test step 4** (2026-12-22). It ran at the provisional values (factor 1.5, Grocery beta
   0.5, Infectiousness 0.44): early R 3.6, lockdown R 0.66. Early growth was too slow, lockdown deaths fell too little and
   total deaths were 36% too high. All three point to a higher factor and lower Infectiousness. Reweighting its
   infections, factor 2.0 and Infectiousness 0.40 give an early R of 4.1 and a lockdown R of 0.62.
+- **Initial values went back to step 4's after step 5** (2026-12-23). The check Trial at the reweighted values had a loss
+  of 51,518 against step 4's 22,124, and 96% too many deaths against 36%.
 - **Bounds are unchanged by step 4.** Their top corner (Infectiousness 1.0, factor 5, Grocery beta 2) gives an early R
   of about 23 by reweighting, beyond any first-Fit Trial. The Trial time limit is set for it (`fit_second.yaml`).
 - **Infectiousness upper bound:** at 1.0 the estimated early R is already 6.6 at factor 1 and 11 at factor 2. Higher
@@ -150,7 +152,7 @@ They can run alongside the first Fit. Nothing decided so far needs a JUNE2 chang
 | 4. Full model | Full length, infections recorded, at the provisional initial values | Visits' and grocery's shares of infections; run time and memory within limits |
 | 5. Check Trial | One Trial through `june-fit` | The whole pipeline works |
 
-**Step 5 passed** (2026-12-22, `fit_second_check.yaml`, job 19943869). One Trial at the initial values (Infectiousness
+**Step 5 passed** (2026-12-22, `fit_second_check.yaml`, job 19943869). One Trial at the then initial values (Infectiousness
 0.40, factor 2.0, Grocery beta 0.5, offset 0, seed 24264267): run and Evaluator both exit 0, status `ok`, run ended
 2020-06-30. 2 h 20 and 110 GiB peak, within the 6 h and 180G limits. Loss 51,518, against 22,124 for step 4, mostly
 the South East (19,752) and London (10,341). Deaths 108,534 against 55,286 observed, 96% too high (step 4: 36%); every

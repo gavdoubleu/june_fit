@@ -2,7 +2,8 @@
 # real dates, the weekday slot split, and two new Fit parameters, the Non-residential factor and the Grocery beta.
 # Runs alongside the first Fit from its own templates and trial root; the Evaluator and its settings are the first
 # Fit's, so best losses compare. No Seeded Trials: the first Fit's Trials had no visits.
-# fit_second_check.yaml is this file with its own name and trial_root, and n_trials: 1.
+# fit_second_check.yaml is this file with its own name and trial_root, n_trials: 1, and the initial values its Trial ran
+# at (0.40, 2.0, 0.5, 0), since replaced here.
 name: covid_2020_second
 templates: templates_second
 # The outcome-rates CSV is copied, not rendered
@@ -11,15 +12,15 @@ seed: 2020
 seed_policy: per_trial
 trial_root: /nobackup/klcn31/covid_fit/trials_second
 
-# Initial values from reweighting test step 4's infections (README, "Step 4"): at these, early R ≈ 4.1 and lockdown
-# R ≈ 0.62, against 3.6 and 0.66 at the provisional values, whose run grew too slowly early and had 36% too many deaths.
+# Initial values are test step 4's: loss 22,124, early R 3.6, lockdown R 0.66, 36% too many deaths. The values from
+# reweighting its infections (0.40, 2.0, 0.5) did worse in the check Trial: loss 51,518, 96% too many deaths.
 params:
   # Median (lognormal scale) of disease.yaml's max_infectiousness; s: 0.5 stays fixed
-  infectiousness: {bounds: [0.1, 1.0], scale: log, initial: 0.40}
+  infectiousness: {bounds: [0.1, 1.0], scale: log, initial: 0.44}
   # Whole days added to every Ignition date and to the run start; the run end and Policy dates stay put
   ignition_offset: {bounds: [-21, 14], type: int, initial: 0}
   # Beta of every non-residential venue but grocery, relative to household (scripts/build_contact_matrices.py)
-  non_residential_factor: {bounds: [0.5, 5.0], scale: log, initial: 2.0}
+  non_residential_factor: {bounds: [0.5, 5.0], scale: log, initial: 1.5}
   # Grocery's beta relative to household. Trades off against the factor: don't interpret it
   grocery_beta: {bounds: [0.1, 2.0], scale: log, initial: 0.5}
 
