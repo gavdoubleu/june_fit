@@ -160,6 +160,9 @@ Region over except Yorkshire and The Humber (3,578 vs 4,744) and the North East 
 infections did not predict this rise; the seed also differs from step 4's. Trial: `/nobackup/klcn31/covid_fit_check/
 trials_second/trial-0001`.
 
+**Launched on a newer JUNE2 build** (2026-12-23): `e26dc84` (`encounter-plan-rework`), not the `0072654` of steps 1 to 5
+and the first Fit. The steps were not rerun: the user knows the changes and expects roughly identical results.
+
 Encounter logging stays off in full-length runs and Trials, because the file would be very large.
 
 ## Reading the result

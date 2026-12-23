@@ -25,7 +25,8 @@ params:
   grocery_beta: {bounds: [0.1, 2.0], scale: log, initial: 0.5}
 
 run_vars:
-  # Same build as the first Fit (JUNE2 0072654); don't rebuild while either Fit runs
+  # JUNE2 e26dc84 (encounter-plan-rework); the first Fit and this Fit's test steps used 0072654. Don't rebuild while
+  # this Fit runs
   disease_sim: /home/klcn31/Work/JUNE/JUNE2/build/disease_sim
   # gb_2020 plus the relatives network for Family visits; same people, so data/region-lookup.npz still matches
   world: /nobackup/klcn31/covid_fit/gb_2020_relatives/world_state_gb_2020_relatives.h5
